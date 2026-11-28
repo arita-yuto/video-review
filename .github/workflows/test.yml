@@ -65,9 +65,8 @@ jobs:
         id: run_tests
         run: |
           mkdir -p test-results
-          # Exclude integration tests that require external services (LLM, MCP)
-          # not available in CI. They are covered by skipIf guards but we exclude
-          # the files explicitly to keep CI output clean.
+          # Exclude integration tests whose external service is not up in this job;
+          # tus-nextcloud runs in storage-test. They would only skip here.
           npm run test:hono -- --ignore="tests/server/routes/videos/vcs-summary.integration.test.ts" --ignore="tests/server/lib/storage/tus-nextcloud.integration.test.ts"
       - name: Publish test report
         if: always()
@@ -82,6 +81,63 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: hono-junit-report
+          path: tests/test-results/junit.xml
+
+  storage-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Use Node.js
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version: "24.22.3"
+          cache: "npm"
+      - name: Install dependencies
+        run: npm ci
+      - name: Start storage services
+        # The same services a developer starts locally, so their definition stays in compose.yml.
+        run: docker compose --profile s3 --profile nextcloud up -d ministack nextcloud-data
+      - name: Wait for storage services
+        run: |
+          wait_for() {
+            service_name="$1"
+            health_url="$2"
+            ready_pattern="$3"
+
+            for attempt in $(seq 1 90); do
+              if curl -fsS --max-time 5 "$health_url" 2>/dev/null | grep -q "$ready_pattern"; then
+                echo "$service_name is ready"
+                return 0
+              fi
+
+              sleep 2
+            done
+
+            echo "::error::$service_name was not ready at $health_url after 180 seconds"
+            curl -sS --max-time 5 "$health_url" || true
+            return 1
+          }
+
+          wait_for "MiniStack" "http://127.0.0.1:4566/_ministack/health" '"services"'
+          wait_for "Nextcloud" "http://127.0.0.1:8080/status.php" '"installed":true'
+      - name: Run storage integration tests
+        run: npx vitest run tests/server/lib/storage/driver-contract.integration.test.ts tests/server/lib/storage/tus-nextcloud.integration.test.ts
+        env:
+          # A service that is down fails the run instead of skipping its tests.
+          STORAGE_TESTS_REQUIRED: "1"
+      - name: Publish test report
+        if: always()
+        uses: dorny/test-reporter@v3.2.0
+        with:
+          name: Storage Tests
+          path: tests/test-results/junit.xml
+          reporter: java-junit
+          fail-on-error: true
+      - name: Upload junit report
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: storage-junit-report
           path: tests/test-results/junit.xml
 
   # CI otherwise stops at the build and unit tests; this catches wiring a server-side test cannot see.

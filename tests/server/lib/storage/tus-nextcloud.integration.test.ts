@@ -6,20 +6,12 @@ import { Readable } from "node:stream";
 import { NextCloudDriver } from "@/server/lib/storage/drivers/nextcloud";
 import { NextcloudTusStore } from "@/server/lib/storage/tus/nextcloud-store";
 
-// Runs against the nextcloud service in compose.yml. Skipped unless it is up, and excluded
-// from CI the same way the other integration tests are.
+import { storageTargetIsUp } from "./storage-target-is-up";
+
+// Runs against the nextcloud service in compose.yml (profile nextcloud).
 const BASE_URL = process.env.NEXTCLOUD_TEST_URL ?? "http://127.0.0.1:8080";
 
-async function nextcloudIsUp() {
-    try {
-        const res = await fetch(`${BASE_URL}/status.php`);
-        return res.ok;
-    } catch {
-        return false;
-    }
-}
-
-const available = await nextcloudIsUp();
+const available = await storageTargetIsUp("Nextcloud", `${BASE_URL}/status.php`);
 const payload = Buffer.from(Array.from({ length: 900_000 }, (_, i) => i % 251));
 
 describe.skipIf(!available)("NextcloudTusStore against a real Nextcloud", () => {

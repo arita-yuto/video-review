@@ -110,18 +110,6 @@ services:
         condition: service_healthy
 
   # Only with --profile nextcloud: the Nextcloud storage driver's test target.
-  nextcloud-db:
-    profiles: [nextcloud]
-    image: mariadb:10.6
-    restart: always
-    environment:
-      MYSQL_ROOT_PASSWORD: root
-      MYSQL_DATABASE: nextcloud
-      MYSQL_USER: nextcloud
-      MYSQL_PASSWORD: nextcloud
-    volumes:
-      - nextcloud-db:/var/lib/mysql
-
   nextcloud-data:
     profiles: [nextcloud]
     image: nextcloud:29
@@ -129,17 +117,13 @@ services:
     ports:
       - "8080:80"
     environment:
-      MYSQL_HOST: nextcloud-db
-      MYSQL_DATABASE: nextcloud
-      MYSQL_USER: nextcloud
-      MYSQL_PASSWORD: nextcloud
+      # SQLite lets Nextcloud install itself without a database container.
+      SQLITE_DATABASE: nextcloud
       NEXTCLOUD_ADMIN_USER: admin
       NEXTCLOUD_ADMIN_PASSWORD: admin
       NEXTCLOUD_TRUSTED_DOMAINS: "127.0.0.1 nextcloud-data"
     volumes:
       - nextcloud-data:/var/www/html
-    depends_on:
-      - nextcloud-db
 
   # Only with --profile smtp: a relay for the email integration.
   smtp:
@@ -158,5 +142,4 @@ services:
 volumes:
   videoreview-db:
   videoreview-storage:
-  nextcloud-db:
   nextcloud-data:
