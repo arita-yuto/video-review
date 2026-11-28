@@ -10,6 +10,7 @@ export class NextCloudDriver implements FileDriver {
     readonly davUploadsURL: string;
     readonly authHeader: string;
     readonly rootPath: string;
+    private readonly rootCreation: Promise<void>;
 
     constructor(baseURL: string, userName: string, password: string, rootPath: string = "video-review") {
         this.davBaseURL = `${baseURL}/remote.php/dav/files/${encodeURIComponent(userName)}`;
@@ -17,7 +18,7 @@ export class NextCloudDriver implements FileDriver {
         const credentials = Buffer.from(`${userName}:${password}`).toString("base64");
         this.authHeader = `Basic ${credentials}`;
         this.rootPath = rootPath;
-        this.createDirectory(rootPath).catch((err) => {
+        this.rootCreation = this.makeCollection(rootPath).catch((err) => {
             console.error("Failed to ensure root dir:", err);
         });
     }
@@ -135,6 +136,12 @@ export class NextCloudDriver implements FileDriver {
     }
 
     async createDirectory(path: string): Promise<void> {
+        // Nextcloud answers 423 to a second MKCOL for a directory that is still being created.
+        await this.rootCreation;
+        await this.makeCollection(path);
+    }
+
+    private async makeCollection(path: string): Promise<void> {
         const url = `${this.davBaseURL}/${encodeURI(path)}`;
         const res = await fetch(url, {
             method: "MKCOL",
