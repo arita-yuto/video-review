@@ -143,8 +143,10 @@ describe.skipIf(!s3IsUp)("S3Driver against MiniStack", () => {
 });
 
 describe.skipIf(!nextcloudIsUp)("NextCloudDriver against a real Nextcloud", () => {
+    let driver: NextCloudDriver;
+
     keepsStoredBytesIntact(async () => {
-        const driver = new NextCloudDriver(NEXTCLOUD_URL, "admin", "admin", `video-review-test-${randomUUID().slice(0, 8)}`);
+        driver = new NextCloudDriver(NEXTCLOUD_URL, "admin", "admin", `video-review-test-${randomUUID().slice(0, 8)}`);
 
         return {
             driver,
@@ -153,4 +155,14 @@ describe.skipIf(!nextcloudIsUp)("NextCloudDriver against a real Nextcloud", () =
             },
         };
     });
+
+    it("stores every upload when several create the same new directory at once", async () => {
+        const storageKeys = Array.from({ length: 4 }, (_, index) => `videos/projectB/scene02/at-once-${index}.mp4`);
+
+        await Promise.all(storageKeys.map((storageKey) => driver.directUploadFromBuffer(storageKey, Readable.from(payload), "video/mp4")));
+
+        for (const storageKey of storageKeys) {
+            expect(await driver.objectSize(storageKey)).toBe(payload.length);
+        }
+    }, 60_000);
 });
