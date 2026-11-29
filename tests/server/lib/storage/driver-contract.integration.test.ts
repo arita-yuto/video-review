@@ -134,6 +134,12 @@ describe.skipIf(!s3IsUp)("S3Driver against MiniStack", () => {
         const stored = Buffer.from(await served.arrayBuffer());
         expect(stored.equals(payload)).toBe(true);
     }, 60_000);
+
+    it("fails an upload the bucket did not take", async () => {
+        const missingBucket = new S3Driver(S3_ENDPOINT, "us-east-1", `video-review-missing-${randomUUID().slice(0, 8)}`);
+
+        await expect(missingBucket.directUploadFromBuffer("avatars/user.png", Readable.from(payload), "image/png")).rejects.toThrow();
+    }, 60_000);
 });
 
 describe.skipIf(!nextcloudIsUp)("NextCloudDriver against a real Nextcloud", () => {
