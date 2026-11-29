@@ -13,7 +13,9 @@
       "redirectUris": [
         "http://127.0.0.1:3489/*",
         "http://localhost:3489/*",
-        "http://127.0.0.1:3491/*"
+        "http://127.0.0.1:3491/*",
+        "http://localhost:3490/*",
+        "http://localhost:3491/*"
       ],
       "webOrigins": [
         "+"

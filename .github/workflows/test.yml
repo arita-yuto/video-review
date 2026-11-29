@@ -173,8 +173,28 @@ jobs:
         run: |
           cp .example.test.env .env.test
           echo "JWT_SECRET=\"$(openssl rand -hex 32)\"" >> .env.test
+      - name: Start Keycloak
+        # The identity provider a developer starts locally, so its definition stays in compose.yml.
+        run: docker compose --profile keycloak up -d keycloak
+      - name: Wait for Keycloak
+        run: |
+          for attempt in $(seq 1 90); do
+            if curl -fsS --max-time 5 http://127.0.0.1:8081/realms/videoreview/.well-known/openid-configuration >/dev/null 2>&1; then
+              echo "Keycloak is ready"
+              exit 0
+            fi
+
+            sleep 2
+          done
+
+          echo "::error::Keycloak was not ready after 180 seconds"
+          docker compose --profile keycloak logs --tail 50 keycloak
+          exit 1
       - name: Run E2E tests
         run: npm run test:e2e
+        env:
+          # Keycloak being down fails the SSO login test instead of skipping it.
+          SSO_TESTS_REQUIRED: "1"
       - name: Publish test report
         if: always()
         uses: dorny/test-reporter@v3.2.0
