@@ -2,8 +2,7 @@
     "bootstrap": {
         "title": "管理者の設定",
         "email": "メールアドレス",
-        "password": "パスワード",
-        "initialize": "初期設定"
+        "password": "パスワード"
     },
     "video-title": {
         "toggleSidePanel": "サイドパネルの表示を切り替え",
@@ -12,18 +11,14 @@
         "noRevision": "リビジョン情報なし",
         "revisionOption": "rev_{revision} ({date})",
         "tagsLabel": "タグ",
-        "noTags": "なし",
         "addTag": "タグを追加",
         "tagInputPlaceholder": "タグを入力...",
-        "summaryLabel": "要約",
-        "noSummary": "なし",
         "guestVisible": "Guestに公開"
     },
     "video-download": {
         "title": "動画ダウンロード",
         "selectRes": "解像度を選択",
         "cancel": "キャンセル",
-        "downloading": "ダウンロード中...",
         "prepare": "ダウンロード",
         "saved": "動画を保存しました"
     },
@@ -153,7 +148,6 @@
     },
     "video-comment-panel": {
         "title": "Comments",
-        "newBadge": "NEW",
         "followPlayback": "再生位置へ",
         "reactionFailed": "リアクション失敗",
         "revisionPlaying": "再生中の Rev",
@@ -187,7 +181,6 @@
     },
     "video-event-panel": {
         "tab": "Events",
-        "openLink": "リンクを開く",
         "empty": "イベントはありません"
     },
     "video-event-search": {
@@ -263,8 +256,7 @@
         "administration": "管理",
         "updateAvailable": "{version} 公開中",
         "unprocessedVideos": "{count, plural, one {# video} other {# videos}} to convert",
-        "processingGuide": "サムネイルと低解像度を作成中（ガイドを開く）",
-        "editPrompt": "プロンプト編集"
+        "processingGuide": "サムネイルと低解像度を作成中（ガイドを開く）"
     },
     "release-dialog": {
         "running": "現在 {version}",

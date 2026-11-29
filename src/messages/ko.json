@@ -2,8 +2,7 @@
     "bootstrap": {
         "title": "관리자 등록",
         "email": "이메일",
-        "password": "비밀번호",
-        "initialize": "초기 설정"
+        "password": "비밀번호"
     },
     "video-title": {
         "toggleSidePanel": "사이드 패널 표시 전환",
@@ -12,18 +11,14 @@
         "noRevision": "리비전 정보 없음",
         "revisionOption": "rev_{revision} ({date})",
         "tagsLabel": "태그",
-        "noTags": "없음",
         "addTag": "태그 추가",
         "tagInputPlaceholder": "태그 입력...",
-        "summaryLabel": "요약",
-        "noSummary": "없음",
         "guestVisible": "게스트에게 공개"
     },
     "video-download": {
         "title": "동영상 다운로드",
         "selectRes": "해상도 선택",
         "cancel": "취소",
-        "downloading": "다운로드 중...",
         "prepare": "다운로드",
         "saved": "동영상을 저장했습니다"
     },
@@ -153,7 +148,6 @@
     },
     "video-comment-panel": {
         "title": "댓글",
-        "newBadge": "NEW",
         "followPlayback": "따라가기",
         "reactionFailed": "반응 실패",
         "revisionPlaying": "재생 중인 리비전",
@@ -187,7 +181,6 @@
     },
     "video-event-panel": {
         "tab": "이벤트",
-        "openLink": "링크 열기",
         "empty": "이벤트가 없습니다"
     },
     "video-event-search": {
@@ -263,8 +256,7 @@
         "administration": "관리",
         "updateAvailable": "{version} 사용 가능",
         "unprocessedVideos": "변환 대기 동영상 {count}개",
-        "processingGuide": "썸네일과 저해상도 생성 중 (가이드 열기)",
-        "editPrompt": "프롬프트 편집"
+        "processingGuide": "썸네일과 저해상도 생성 중 (가이드 열기)"
     },
     "release-dialog": {
         "running": "현재 {version}",
