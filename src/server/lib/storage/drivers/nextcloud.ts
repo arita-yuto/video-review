@@ -1,5 +1,6 @@
 import { Buffer } from "node:buffer";
 import { Readable } from "stream";
+import { setTimeout } from "node:timers/promises";
 import { FileDriver } from "@/server/lib/storage/drivers";
 import fs, { createReadStream } from "fs";
 import { lookup } from "mime-types";
@@ -10,7 +11,6 @@ export class NextCloudDriver implements FileDriver {
     readonly davUploadsURL: string;
     readonly authHeader: string;
     readonly rootPath: string;
-    private readonly rootCreation: Promise<void>;
 
     constructor(baseURL: string, userName: string, password: string, rootPath: string = "video-review") {
         this.davBaseURL = `${baseURL}/remote.php/dav/files/${encodeURIComponent(userName)}`;
@@ -18,7 +18,7 @@ export class NextCloudDriver implements FileDriver {
         const credentials = Buffer.from(`${userName}:${password}`).toString("base64");
         this.authHeader = `Basic ${credentials}`;
         this.rootPath = rootPath;
-        this.rootCreation = this.makeCollection(rootPath).catch((err) => {
+        this.createDirectory(rootPath).catch((err) => {
             console.error("Failed to ensure root dir:", err);
         });
     }
@@ -136,27 +136,47 @@ export class NextCloudDriver implements FileDriver {
     }
 
     async createDirectory(path: string): Promise<void> {
-        // Nextcloud answers 423 to a second MKCOL for a directory that is still being created.
-        await this.rootCreation;
-        await this.makeCollection(path);
-    }
-
-    private async makeCollection(path: string): Promise<void> {
         const url = `${this.davBaseURL}/${encodeURI(path)}`;
-        const res = await fetch(url, {
-            method: "MKCOL",
-            headers: this.getHeaders(),
-        });
+        const attempts = 20;
+        let status = 0;
 
-        // 201: created
-        // 405: already exists
-        if (res.status === 201 || res.status === 405) {
-            return;
+        for (let attempt = 0; attempt < attempts; attempt++) {
+            const res = await fetch(url, {
+                method: "MKCOL",
+                headers: this.getHeaders(),
+            });
+            status = res.status;
+
+            // 201: created
+            // 405: already exists
+            if (status === 201 || status === 405) {
+                return;
+            }
+
+            // Nextcloud answers 423 or 403 while another request is creating the same directory.
+            if (status !== 423 && status !== 403) {
+                break;
+            }
+
+            if (await this.directoryExists(url)) {
+                return;
+            }
+
+            await setTimeout(100);
         }
 
         throw new Error(
-            `Failed to ensure root dir (${path}): ${res.status}`
+            `Failed to ensure root dir (${path}): ${status}`
         );
+    }
+
+    private async directoryExists(url: string): Promise<boolean> {
+        const res = await fetch(url, {
+            method: "PROPFIND",
+            headers: this.getHeaders({ Depth: "0" }),
+        });
+
+        return res.status === 207;
     }
 
     getHeaders(extraHeaders: Record<string, string> = {}): Record<string, string> {
