@@ -79,31 +79,27 @@ export class S3Driver implements FileDriver {
     async directUploadFromBuffer(storageKey: string, src: Readable, contentType: string, cacheControl?: string): Promise<void> {
         if (!this.s3 || !this.bucket) return Promise.reject(undefined);
 
-        try {
-            const command = new PutObjectCommand({
-                Bucket: this.bucket,
-                Key: storageKey,
-                Body: src,
-                ContentType: contentType,
-                CacheControl: cacheControl,
-                ...(this.endpoint
-                    ? { ChecksumCRC32: "" }
-                    : {}
-                ),
-            });
-            await this.s3.send(command);
-        } catch (e) { return; }
+        const command = new PutObjectCommand({
+            Bucket: this.bucket,
+            Key: storageKey,
+            Body: src,
+            ContentType: contentType,
+            CacheControl: cacheControl,
+            ...(this.endpoint
+                ? { ChecksumCRC32: "" }
+                : {}
+            ),
+        });
+        await this.s3.send(command);
     }
 
     async directUploadFromFile(storageKey: string, src: string): Promise<void> {
         if (!this.s3 || !this.bucket) return Promise.reject(undefined);
 
-        try {
-            await this.directUploadFromBuffer(
-                storageKey,
-                createReadStream(src),
-                lookup(src) || "application/octet-stream");
-        } catch (e) { return; }
+        await this.directUploadFromBuffer(
+            storageKey,
+            createReadStream(src),
+            lookup(src) || "application/octet-stream");
     }
 
     async uploadURL(session_id: string, storageKey: string, contentType: string): Promise<string> {
