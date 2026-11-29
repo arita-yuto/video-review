@@ -43,7 +43,7 @@ services:
   # Only with --profile keycloak: an identity provider to try the SSO login against.
   # The realm, a client and a test user come from docker/keycloak/realm.json.
   keycloak:
-    image: quay.io/keycloak/keycloak:26.4
+    image: quay.io/keycloak/keycloak:26.8
     container_name: videoreview-keycloak
     profiles: [keycloak]
     command: start-dev --import-realm
@@ -112,7 +112,7 @@ services:
   # Only with --profile nextcloud: the Nextcloud storage driver's test target.
   nextcloud-data:
     profiles: [nextcloud]
-    image: nextcloud:29
+    image: nextcloud:35
     restart: always
     ports:
       - "8080:80"
