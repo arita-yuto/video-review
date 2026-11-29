@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import "@/styles/globals.css";
-import "@xyflow/react/dist/style.css";
 import { LocaleProvider } from "../locale-provider";
 import { env } from "@/lib/env";
 

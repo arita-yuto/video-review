@@ -1,7 +1,6 @@
 import { Geist, Geist_Mono } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner"
 import "@/styles/globals.css";
-import "@xyflow/react/dist/style.css";
 
 const geistMono = Geist_Mono({
     variable: "--font-geist-mono",

@@ -2,8 +2,7 @@
     "bootstrap": {
         "title": "Register an administrator",
         "email": "Email",
-        "password": "Password",
-        "initialize": "Initialize"
+        "password": "Password"
     },
     "video-title": {
         "toggleSidePanel": "Show or hide the side panel",
@@ -12,18 +11,14 @@
         "noRevision": "No revision info",
         "revisionOption": "rev_{revision} ({date})",
         "tagsLabel": "Tags",
-        "noTags": "None",
         "addTag": "Add tag",
         "tagInputPlaceholder": "Add tag...",
-        "summaryLabel": "Summary",
-        "noSummary": "None",
         "guestVisible": "Visible to guests"
     },
     "video-download": {
         "title": "Download video",
         "selectRes": "Select resolution",
         "cancel": "Cancel",
-        "downloading": "Downloading...",
         "prepare": "Download",
         "saved": "Video saved"
     },
@@ -153,7 +148,6 @@
     },
     "video-comment-panel": {
         "title": "Comments",
-        "newBadge": "NEW",
         "followPlayback": "Follow",
         "reactionFailed": "Reaction failed",
         "revisionPlaying": "Playing Rev",
@@ -187,7 +181,6 @@
     },
     "video-event-panel": {
         "tab": "Events",
-        "openLink": "Open link",
         "empty": "No events"
     },
     "video-event-search": {
@@ -263,8 +256,7 @@
         "administration": "Administration",
         "updateAvailable": "{version} available",
         "unprocessedVideos": "{count, plural, one {# video} other {# videos}} to convert",
-        "processingGuide": "Making thumbnails and lower resolutions (opens the guide)",
-        "editPrompt": "Edit prompt"
+        "processingGuide": "Making thumbnails and lower resolutions (opens the guide)"
     },
     "release-dialog": {
         "running": "Running {version}",
