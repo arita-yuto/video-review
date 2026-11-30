@@ -97,10 +97,12 @@ Open http://localhost:3489 and register the first administrator.
 
 ## Used by
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://video-review-assets.pages.dev/used-by/akatsuki-games-white.png" />
-  <img src="https://video-review-assets.pages.dev/used-by/akatsuki-games.png" alt="Akatsuki Games" height="100" />
-</picture>
+<a href="https://games.aktsk.jp/">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://video-review-assets.pages.dev/used-by/akatsuki-games-white.png" />
+    <img src="https://video-review-assets.pages.dev/used-by/akatsuki-games.png" alt="Akatsuki Games" height="100" />
+  </picture>
+</a>
 
 ## Support · Contributing · License
 
