@@ -98,8 +98,8 @@ http://localhost:3489 を開き、管理者アカウントを作成します
 ## Used by
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/public/images/used-by/akatsuki-games-white.png" />
-  <img src="docs/public/images/used-by/akatsuki-games.png" alt="Akatsuki Games" height="100" />
+  <source media="(prefers-color-scheme: dark)" srcset="https://video-review-assets.pages.dev/used-by/akatsuki-games-white.png" />
+  <img src="https://video-review-assets.pages.dev/used-by/akatsuki-games.png" alt="Akatsuki Games" height="100" />
 </picture>
 
 ## 導入の相談・Contributing・License
