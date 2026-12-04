@@ -31,6 +31,9 @@ namespace VideoReview.Editor.API
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
+                // The CLI writes UTF-8; the default is the console code page.
+                StandardOutputEncoding = Encoding.UTF8,
+                StandardErrorEncoding = Encoding.UTF8,
                 CreateNoWindow = true,
             };
 
