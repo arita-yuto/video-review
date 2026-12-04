@@ -78,7 +78,7 @@ export const chatRouter = createRouter()
             email: caller?.email ?? undefined,
             userName: caller?.displayName ?? comment.userName,
             screenshot,
-            sceneLink: scenePath ? createOpenSceneLink(await getUrlSchema(), scenePath) ?? undefined : undefined,
+            sceneLink: scenePath ? createOpenSceneLink(await getUrlSchema(), scenePath, comment.videoId) ?? undefined : undefined,
             videoLink: createVideoCommentLink(baseURL, comment.videoId, comment.id) ?? undefined,
         };
         const notifiedProviders: ChatProviders[] = [];
