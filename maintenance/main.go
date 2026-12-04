@@ -85,6 +85,30 @@ var commands = map[string]Command{
 		Run:  RunPatchVideo,
 		Desc: "Update mutable video metadata (e.g. vcsWatchPaths)",
 	},
+	"check-connection": {
+		Run:  RunCheckConnection,
+		Desc: "Check that the server URL and API token reach the server",
+	},
+	"get-issue-status": {
+		Run:  RunGetIssueStatus,
+		Desc: "Get the tracker status of the issues on a video's comments",
+	},
+	"get-issue-transitions": {
+		Run:  RunGetIssueTransitions,
+		Desc: "List the transitions of a comment's issue",
+	},
+	"transition-issue": {
+		Run:  RunTransitionIssue,
+		Desc: "Move a comment's issue with a transition",
+	},
+	"get-external-links": {
+		Run:  RunGetExternalLinks,
+		Desc: "Get the tracker links of a comment",
+	},
+	"get-avatar": {
+		Run:  RunGetAvatar,
+		Desc: "Write a user's avatar to a file",
+	},
 	"upgrade": {
 		Run:      RunUpgrade,
 		Desc:     "Update a zip install or a docker compose install to the latest release",

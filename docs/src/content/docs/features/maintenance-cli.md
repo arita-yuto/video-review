@@ -98,6 +98,22 @@ Note: ffmpeg is needed on the PC that runs the CLI.
 ##### Get comments
 > go run . get-comments --video_id {uuid}
 
+##### Check the connection
+> go run . check-connection
+
+##### Get the Jira issues of a video's comments
+> go run . get-issue-status --video_id {uuid}  
+> go run . get-external-links --comment_id {uuid}
+
+##### Move a comment's Jira issue
+> go run . get-issue-transitions --comment_id {uuid}  
+> go run . transition-issue --comment_id {uuid} --transition_id {id}
+
+##### Save a user's avatar
+> go run . get-avatar --email "user@example.com" --out_path "avatar.png"
+
+Note: nothing is written when the user has no avatar.
+
 ##### Set tags and a summary
 > go run . annotate-video-rev --video_rev_id {uuid} --tags "A,B,C" --summary "summary text"
 
