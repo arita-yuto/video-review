@@ -13,9 +13,9 @@ func RunExportUsers(cmd string, args []string) {
 	fs.Parse(args)
 
 	if *file == "" {
-		fmt.Println("file is required")
+		fmt.Fprintln(os.Stderr, "file is required")
 		fs.Usage()
-		return
+		os.Exit(1)
 	}
 
 	csv, err := FetchRaw(FetchOptions{

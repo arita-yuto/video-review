@@ -3,6 +3,7 @@ package commands
 import (
 	"flag"
 	"fmt"
+	"os"
 	. "videoreview-maintenance/internal/lib"
 )
 
@@ -14,9 +15,9 @@ func RunAnnotateVideoRev(cmd string, args []string) {
 	fs.Parse(args)
 
 	if *videoId == "" {
-		fmt.Println("videoId required")
+		fmt.Fprintln(os.Stderr, "videoId required")
 		fs.Usage()
-		return
+		os.Exit(1)
 	}
 
 	// Send only the flags that were given so the server leaves the other field untouched.

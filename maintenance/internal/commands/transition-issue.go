@@ -3,6 +3,7 @@ package commands
 import (
 	"flag"
 	"fmt"
+	"os"
 	. "videoreview-maintenance/internal/lib"
 )
 
@@ -13,9 +14,9 @@ func RunTransitionIssue(cmd string, args []string) {
 	fs.Parse(args)
 
 	if *commentId == "" || *transitionId == "" {
-		fmt.Println("comment_id and transition_id are required")
+		fmt.Fprintln(os.Stderr, "comment_id and transition_id are required")
 		fs.Usage()
-		return
+		os.Exit(1)
 	}
 
 	Fetch(FetchOptions{

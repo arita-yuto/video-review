@@ -19,9 +19,9 @@ func RunGetAvatar(cmd string, args []string) {
 	fs.Parse(args)
 
 	if *email == "" || *outPath == "" {
-		fmt.Println("email and out_path are required")
+		fmt.Fprintln(os.Stderr, "email and out_path are required")
 		fs.Usage()
-		return
+		os.Exit(1)
 	}
 
 	query := map[string]string{"email": *email}

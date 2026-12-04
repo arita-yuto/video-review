@@ -155,6 +155,10 @@ func main() {
 	}
 
 	args := fs.Args()
+	if len(args) == 0 {
+		printUsage()
+		os.Exit(1)
+	}
 	cmd := args[0]
 
 	c, ok := commands[cmd]
@@ -175,11 +179,13 @@ func main() {
 		}
 
 		if baseURL == "" {
-			panic("VIDEO_REVIEW_SERVER_URL is not set")
+			fmt.Fprintln(os.Stderr, "VIDEO_REVIEW_SERVER_URL is not set")
+			os.Exit(1)
 		}
 
 		if apiToken == "" {
-			panic("VIDEO_REVIEW_API_TOKEN is not set")
+			fmt.Fprintln(os.Stderr, "VIDEO_REVIEW_API_TOKEN is not set")
+			os.Exit(1)
 		}
 
 		GlobalConfig = Config{
@@ -192,8 +198,8 @@ func main() {
 }
 
 func printUsage() {
-	fmt.Println("Usage:")
+	fmt.Fprintln(os.Stderr, "Usage:")
 	for name, c := range commands {
-		fmt.Printf("  %s\t%s\n", name, c.Desc)
+		fmt.Fprintf(os.Stderr, "  %s\t%s\n", name, c.Desc)
 	}
 }
