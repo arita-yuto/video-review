@@ -106,3 +106,6 @@ InitTestScene*.unity*
 
 # VideoReview binary
 /[Aa]ssets/VideoReview/Editor/API/bin/**/*
+
+# VideoReview server URL entered while developing the plugin
+/ProjectSettings/VideoReviewSettings.asset
