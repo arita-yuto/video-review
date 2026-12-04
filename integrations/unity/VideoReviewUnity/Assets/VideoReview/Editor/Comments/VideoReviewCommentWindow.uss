@@ -1,0 +1,271 @@
+/* The dark palette of the web app (:root in src/styles/globals.css). */
+.video-review, .game-view-toast-layer {
+    --background: #181818;
+    --foreground: #e0e0e0;
+    --foreground-80: rgba(224, 224, 224, 0.8);
+    --card: #202020;
+    --card-foreground: #e0e0e0;
+    --primary: #ff8800;
+    --primary-20: rgba(255, 136, 0, 0.2);
+    --muted: #303030;
+    --muted-foreground: #888888;
+    --destructive: #ee3300;
+    --border: #333333;
+    --warning: #eae60b;
+    --warning-40: rgba(234, 230, 11, 0.4);
+    --status-new: #555555;
+    --status-indeterminate: #855c00;
+    --status-done: #17692f;
+    --info: #4aa3ff;
+    --revision-1: #fee391;
+    --revision-2: #fec44f;
+    --revision-3: #fe9929;
+    --revision-4: #d95f0e;
+}
+
+.video-review {
+    flex-grow: 1;
+    background-color: var(--background);
+    color: var(--foreground);
+}
+
+.review-header {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    padding: 6px 8px;
+    border-bottom-width: 1px;
+    border-bottom-color: var(--border);
+}
+
+.review-header__status {
+    flex-grow: 1;
+    flex-shrink: 1;
+    color: var(--muted-foreground);
+    white-space: normal;
+}
+
+.review-header__status--error {
+    color: var(--destructive);
+}
+
+.video-list {
+    flex-grow: 1;
+    border-right-width: 1px;
+    border-right-color: var(--border);
+}
+
+.video-list__search {
+    width: auto;
+    flex-shrink: 0;
+    margin: 6px 8px;
+}
+
+.video-folder .unity-foldout__text {
+    color: var(--muted-foreground);
+}
+
+.video-item {
+    padding: 4px 8px;
+    border-radius: 6px;
+    color: var(--foreground);
+}
+
+.video-item:hover {
+    background-color: var(--muted);
+}
+
+.video-item--selected {
+    background-color: var(--primary-20);
+    color: var(--primary);
+}
+
+.comment-list {
+    flex-grow: 1;
+    padding: 8px;
+}
+
+.timeline-card {
+    flex-shrink: 0;
+    margin-bottom: 8px;
+    padding: 12px 0;
+    border-width: 1px;
+    border-left-width: 4px;
+    border-radius: 14px;
+    border-color: var(--border);
+    background-color: var(--card);
+    color: var(--card-foreground);
+}
+
+.timeline-card:hover {
+    background-color: var(--muted);
+}
+
+/* Before --selected, so a selected card keeps its own look while active. */
+.timeline-card--active {
+    border-color: var(--foreground);
+}
+
+.timeline-card--selected {
+    border-color: var(--primary);
+    background-color: var(--primary-20);
+}
+
+.timeline-card--selected:hover {
+    background-color: var(--primary-20);
+}
+
+/* A revision's colour by how many revisions it is behind the latest; two classes so the selected border does not paint over the bar. */
+.timeline-card.revision-age-0 {
+    border-left-color: var(--revision-1);
+}
+
+.timeline-card.revision-age-1 {
+    border-left-color: var(--revision-2);
+}
+
+.timeline-card.revision-age-2 {
+    border-left-color: var(--revision-3);
+}
+
+.timeline-card.revision-age-3 {
+    border-left-color: var(--revision-4);
+}
+
+.timeline-card__header {
+    flex-direction: row;
+    align-items: center;
+    padding: 0 12px;
+}
+
+.avatar {
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    margin-right: 12px;
+    border-radius: 16px;
+    background-color: var(--muted);
+}
+
+.timeline-card__content {
+    flex-direction: row;
+    align-items: flex-start;
+    margin-top: 8px;
+    padding: 0 12px;
+}
+
+.timeline-card__footer {
+    flex-direction: row;
+    justify-content: flex-end;
+    align-items: center;
+    margin-top: 8px;
+    padding: 0 12px;
+}
+
+.comment-author {
+    flex-shrink: 1;
+}
+
+.comment-author__name {
+    font-size: 14px;
+    -unity-font-style: bold;
+}
+
+.comment-date-revision {
+    font-size: 12px;
+    color: var(--muted-foreground);
+}
+
+.time-badge {
+    flex-shrink: 0;
+    margin-right: 6px;
+    padding: 0 4px;
+    border-radius: 4px;
+    font-size: 12px;
+    background-color: var(--warning-40);
+    color: var(--warning);
+}
+
+.comment-text {
+    flex-shrink: 1;
+    font-size: 14px;
+    color: var(--foreground-80);
+    white-space: normal;
+}
+
+.issue-chip {
+    flex-direction: row;
+    align-items: center;
+    height: 24px;
+    padding: 0 8px;
+    border-radius: 12px;
+    font-size: 12px;
+    background-color: var(--foreground);
+}
+
+.issue-chip__status {
+    margin-right: 4px;
+    font-size: 13px;
+}
+
+/* The status tone per tracker category, as the web chip's icon, softened to read on the light chip. */
+.issue-chip__status--new {
+    color: var(--status-new);
+}
+
+.issue-chip__status--indeterminate {
+    color: var(--status-indeterminate);
+}
+
+.issue-chip__status--done {
+    color: var(--status-done);
+}
+
+.issue-chip__key {
+    color: var(--info);
+    -unity-font-style: bold;
+}
+
+.issue-chip:hover .issue-chip__key {
+    color: var(--primary);
+}
+
+.open-chip {
+    height: 24px;
+    margin-left: 6px;
+    padding: 0 8px;
+    border-radius: 12px;
+    font-size: 12px;
+    -unity-text-align: middle-center;
+    -unity-font-style: bold;
+    background-color: var(--foreground);
+    color: var(--background);
+}
+
+.open-chip:hover {
+    color: var(--primary);
+}
+
+.game-view-toast-layer {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 24px;
+    align-items: center;
+}
+
+.game-view-toast {
+    max-width: 70%;
+    padding: 6px 12px;
+    border-radius: 6px;
+    background-color: rgba(24, 24, 24, 0.85);
+    color: var(--foreground);
+    font-size: 13px;
+    white-space: normal;
+    transition-property: opacity;
+    transition-duration: 0.3s;
+}
+
+.game-view-toast--hidden {
+    opacity: 0;
+}
