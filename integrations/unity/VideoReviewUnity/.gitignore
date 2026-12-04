@@ -104,8 +104,9 @@ InitTestScene*.unity*
 /[Aa]ssets/[Ii]nit[Tt]est[Ss]cene*.unity*
 
 
-# VideoReview binary
-/[Aa]ssets/VideoReview/Editor/API/bin/**/*
+# VideoReview CLI, which the release zip ships
+/[Aa]ssets/VideoReview/Editor/API/bin/
+/[Aa]ssets/VideoReview/Editor/API/bin.meta
 
 # VideoReview server URL entered while developing the plugin
 /ProjectSettings/VideoReviewSettings.asset

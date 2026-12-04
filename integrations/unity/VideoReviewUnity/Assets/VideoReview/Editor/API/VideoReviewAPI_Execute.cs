@@ -21,6 +21,7 @@ namespace VideoReview.Editor.API
         {
             var executablePath = ResolveExecutablePath(cliRootOverride);
             EnsureExecutablePermissionIfNeeded(executablePath);
+            RemoveQuarantineIfNeeded(executablePath);
 
             var allArgs = BuildArguments(command, args, serverUrl, apiToken);
             var psi = new ProcessStartInfo
@@ -90,7 +91,7 @@ namespace VideoReview.Editor.API
             var platformDir = Path.Combine(root, "bin", GetPlatformDirectoryName());
             if (!Directory.Exists(platformDir))
             {
-                throw new FileNotFoundException($"VideoReview CLI directory not found: {platformDir}");
+                throw new FileNotFoundException($"No CLI binary in {platformDir}. Put {GetReleaseBinaryName()} there.");
             }
 
             var files = Directory
@@ -180,26 +181,42 @@ namespace VideoReview.Editor.API
                 return;
             }
 
+            RunSystemCommand("/bin/chmod", $"+x {Quote(executablePath)}");
+        }
+
+        private static void RemoveQuarantineIfNeeded(string executablePath)
+        {
+            if (Application.platform != RuntimePlatform.OSXEditor)
+            {
+                return;
+            }
+
+            // A zip downloaded in a browser marks the CLI quarantined, and Gatekeeper blocks the unnotarized binary.
+            RunSystemCommand("/usr/bin/xattr", $"-d com.apple.quarantine {Quote(executablePath)}");
+        }
+
+        private static void RunSystemCommand(string fileName, string arguments)
+        {
             try
             {
-                using var chmod = new Process
+                using var tool = new Process
                 {
                     StartInfo = new ProcessStartInfo
                     {
-                        FileName = "/bin/chmod",
-                        Arguments = $"+x {Quote(executablePath)}",
+                        FileName = fileName,
+                        Arguments = arguments,
                         UseShellExecute = false,
                         RedirectStandardOutput = true,
                         RedirectStandardError = true,
                         CreateNoWindow = true,
                     }
                 };
-                chmod.Start();
-                chmod.WaitForExit(5000);
+                tool.Start();
+                tool.WaitForExit(5000);
             }
             catch (Exception e)
             {
-                UnityEngine.Debug.LogWarning($"[VideoReview] Failed to chmod CLI binary: {e.Message}");
+                UnityEngine.Debug.LogWarning($"[VideoReview] Failed to run {fileName} on the CLI binary: {e.Message}");
             }
         }
 
