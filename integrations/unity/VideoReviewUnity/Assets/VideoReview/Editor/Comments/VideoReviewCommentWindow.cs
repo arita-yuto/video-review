@@ -76,7 +76,7 @@ namespace VideoReview.Editor.Comments
             header.Add(showOnScreen);
 
             header.Add(new Button(LoadVideos) { text = "Reload" });
-            header.Add(new Button(VideoReviewSettings.OpenPreferences) { text = "Settings" });
+            header.Add(new Button(VideoReviewSettings.OpenSettings) { text = "Settings" });
 
             _videoList = new VideoList();
             _videoList.VideoSelected += ShowVideo;

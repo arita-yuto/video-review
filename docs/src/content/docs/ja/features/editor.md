@@ -111,7 +111,7 @@ CLI のバイナリを次の場所に置いてから使います
 
 | エディタ | CLI を置く場所 | Server URL と API Token を入れる場所 |
 |---|---|---|
-| Unity | `Assets/VideoReview/Editor/API/bin/<Windows / Mac / Linux>/` | Edit → Preferences → VideoReview |
+| Unity | `Assets/VideoReview/Editor/API/bin/<Windows / Mac / Linux>/` | Edit → Project Settings → VideoReview |
 | Unreal Engine | `Plugins/VideoReview/Source/VideoReviewEditor/bin/<Windows / Mac / Linux>/` | メニュー Window → VideoReview API Test |
 
 UE のウィンドウはデバッグウィンドウで、Apply を押すと、動画の一覧やアップロード（scene_path 付き）などをエディタから試せます

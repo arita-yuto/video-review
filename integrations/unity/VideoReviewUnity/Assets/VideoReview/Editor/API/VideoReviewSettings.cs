@@ -6,8 +6,6 @@ namespace VideoReview.Editor.API
     [InitializeOnLoad]
     public static class VideoReviewSettings
     {
-        private const string PrefPrefix = "VideoReview.Settings.";
-        private const string PreferencesPath = "Preferences/VideoReview";
         private const string ProjectSettingsPath = "Project/VideoReview";
 
         // What VideoReviewAPI starts with: the environment variables, or empty.
@@ -19,51 +17,41 @@ namespace VideoReview.Editor.API
         private static string _connectionStatus = string.Empty;
         private static bool _connectionFailed;
         private static int _checkRequest;
-        private static double _checkDueTime;
 
         static VideoReviewSettings()
         {
-            CarryOverTestWindowPrefs();
             Apply();
         }
 
-        public static void OpenPreferences()
+        public static void OpenSettings()
         {
-            SettingsService.OpenUserPreferences(PreferencesPath);
-        }
-
-        [SettingsProvider]
-        public static SettingsProvider CreateProvider()
-        {
-            _provider = new SettingsProvider(PreferencesPath, SettingsScope.User)
-            {
-                label = "VideoReview",
-                activateHandler = (_, _) => CheckConnection(),
-                guiHandler = _ => DrawPreferences(),
-            };
-
-            return _provider;
+            SettingsService.OpenProjectSettings(ProjectSettingsPath);
         }
 
         [SettingsProvider]
         public static SettingsProvider CreateProjectProvider()
         {
-            return new SettingsProvider(ProjectSettingsPath, SettingsScope.Project)
+            _provider = new SettingsProvider(ProjectSettingsPath, SettingsScope.Project)
             {
                 label = "VideoReview",
+                activateHandler = (_, _) => CheckConnection(),
                 guiHandler = _ => DrawProjectSettings(),
             };
+
+            return _provider;
         }
 
         private static void DrawProjectSettings()
         {
+            var projectSettings = VideoReviewProjectSettings.instance;
+
             EditorGUI.BeginChangeCheck();
 
             string serverUrl;
 
             using (new EditorGUI.DisabledScope(_environmentServerUrl.Length > 0))
             {
-                var shownServerUrl = _environmentServerUrl.Length > 0 ? VideoReviewAPI.ServerUrl : VideoReviewProjectSettings.instance.ServerUrl;
+                var shownServerUrl = _environmentServerUrl.Length > 0 ? VideoReviewAPI.ServerUrl : projectSettings.ServerUrl;
                 // Saved once on Enter or focus loss, since the file is committed.
                 serverUrl = EditorGUILayout.DelayedTextField("Server URL", shownServerUrl);
 
@@ -73,50 +61,12 @@ namespace VideoReview.Editor.API
                 }
             }
 
-            if (EditorGUI.EndChangeCheck())
-            {
-                SaveProjectServerUrl(serverUrl);
-            }
-        }
-
-        private static void SaveProjectServerUrl(string serverUrl)
-        {
-            var projectSettings = VideoReviewProjectSettings.instance;
-
-            if (_environmentServerUrl.Length > 0 || serverUrl.Trim() == projectSettings.ServerUrl)
-            {
-                return;
-            }
-
-            projectSettings.SetServerUrl(serverUrl.Trim());
-            Apply();
-        }
-
-        private static void DrawPreferences()
-        {
-            EditorGUI.BeginChangeCheck();
-
-            string serverUrl;
             string apiToken;
-            var projectServerUrl = VideoReviewProjectSettings.instance.ServerUrl;
-
-            using (new EditorGUI.DisabledScope(_environmentServerUrl.Length > 0 || projectServerUrl.Length > 0))
-            {
-                serverUrl = EditorGUILayout.TextField("Server URL", VideoReviewAPI.ServerUrl);
-
-                if (_environmentServerUrl.Length > 0)
-                {
-                    EditorGUILayout.LabelField(" ", "From VIDEO_REVIEW_SERVER_URL", EditorStyles.miniLabel);
-                }
-                else if (projectServerUrl.Length > 0)
-                {
-                    EditorGUILayout.LabelField(" ", "From Project Settings", EditorStyles.miniLabel);
-                }
-            }
 
             using (new EditorGUI.DisabledScope(_environmentApiToken.Length > 0))
             {
-                apiToken = EditorGUILayout.PasswordField("API Token", VideoReviewAPI.ApiToken);
+                var shownApiToken = _environmentApiToken.Length > 0 ? VideoReviewAPI.ApiToken : projectSettings.ApiToken;
+                apiToken = EditorGUILayout.PasswordField("API Token", shownApiToken);
 
                 if (_environmentApiToken.Length > 0)
                 {
@@ -150,50 +100,27 @@ namespace VideoReview.Editor.API
 
         private static void Save(string serverUrl, string apiToken, int timeoutMs)
         {
-            var savedServerUrl = VideoReviewAPI.ServerUrl;
-            var savedApiToken = VideoReviewAPI.ApiToken;
+            var projectSettings = VideoReviewProjectSettings.instance;
 
-            // A field set by a higher source is not saved, so unsetting that source returns to the saved value.
-            if (_environmentServerUrl.Length == 0 && VideoReviewProjectSettings.instance.ServerUrl.Length == 0)
+            // A field set by an environment variable is not saved, so unsetting the variable returns to the saved value.
+            if (_environmentServerUrl.Length == 0 && serverUrl.Trim() != projectSettings.ServerUrl)
             {
-                SaveIfEdited("ServerUrl", savedServerUrl, serverUrl.Trim());
+                projectSettings.SetServerUrl(serverUrl.Trim());
             }
 
-            if (_environmentApiToken.Length == 0)
+            if (_environmentApiToken.Length == 0 && apiToken.Trim() != projectSettings.ApiToken)
             {
-                SaveIfEdited("ApiToken", savedApiToken, apiToken.Trim());
+                projectSettings.SetApiToken(apiToken.Trim());
             }
 
-            if (Mathf.Max(1000, timeoutMs) != VideoReviewAPI.TimeoutMs)
+            var editedTimeoutMs = Mathf.Max(1000, timeoutMs);
+
+            if (editedTimeoutMs != VideoReviewAPI.TimeoutMs)
             {
-                EditorPrefs.SetInt(PrefPrefix + "TimeoutMs", Mathf.Max(1000, timeoutMs));
+                projectSettings.SetTimeoutMs(editedTimeoutMs == _defaultTimeoutMs ? 0 : editedTimeoutMs);
             }
 
             Apply();
-
-            if (VideoReviewAPI.ServerUrl != savedServerUrl || VideoReviewAPI.ApiToken != savedApiToken)
-            {
-                ScheduleCheck();
-            }
-        }
-
-        // The text fields save on every keystroke, so the check waits for typing to pause.
-        private static void ScheduleCheck()
-        {
-            _checkDueTime = EditorApplication.timeSinceStartup + 0.5;
-            EditorApplication.update -= CheckWhenDue;
-            EditorApplication.update += CheckWhenDue;
-        }
-
-        private static void CheckWhenDue()
-        {
-            if (EditorApplication.timeSinceStartup < _checkDueTime)
-            {
-                return;
-            }
-
-            EditorApplication.update -= CheckWhenDue;
-            CheckConnection();
         }
 
         private static async void CheckConnection()
@@ -219,70 +146,15 @@ namespace VideoReview.Editor.API
             _provider?.Repaint();
         }
 
-        private static void SaveIfEdited(string name, string current, string edited)
-        {
-            if (edited == current)
-            {
-                return;
-            }
-
-            if (edited.Length == 0)
-            {
-                EditorPrefs.DeleteKey(PrefPrefix + name);
-            }
-            else
-            {
-                EditorPrefs.SetString(PrefPrefix + name, edited);
-            }
-        }
-
-        // VideoReviewAPI keeps plain statics because EditorPrefs cannot be read off the main thread.
+        // VideoReviewAPI keeps plain statics because the project settings cannot be loaded off the main thread.
         private static void Apply()
         {
-            var serverUrl = EditorPrefs.GetString(PrefPrefix + "ServerUrl", string.Empty);
-            var apiToken = EditorPrefs.GetString(PrefPrefix + "ApiToken", string.Empty);
+            var projectSettings = VideoReviewProjectSettings.instance;
 
-            var projectServerUrl = VideoReviewProjectSettings.instance.ServerUrl;
-
-            // An environment variable wins over the project setting, which wins over the saved value.
-            if (_environmentServerUrl.Length > 0)
-            {
-                VideoReviewAPI.ServerUrl = _environmentServerUrl;
-            }
-            else if (projectServerUrl.Length > 0)
-            {
-                VideoReviewAPI.ServerUrl = projectServerUrl;
-            }
-            else
-            {
-                VideoReviewAPI.ServerUrl = serverUrl;
-            }
-
-            VideoReviewAPI.ApiToken = _environmentApiToken.Length > 0 ? _environmentApiToken : apiToken;
-            VideoReviewAPI.TimeoutMs = EditorPrefs.GetInt(PrefPrefix + "TimeoutMs", _defaultTimeoutMs);
-        }
-
-        private static void CarryOverTestWindowPrefs()
-        {
-            const string testWindowPrefix = "VideoReview.API.Test.";
-
-            foreach (var name in new[] { "ServerUrl", "ApiToken" })
-            {
-                if (!EditorPrefs.HasKey(PrefPrefix + name) && EditorPrefs.HasKey(testWindowPrefix + name))
-                {
-                    EditorPrefs.SetString(PrefPrefix + name, EditorPrefs.GetString(testWindowPrefix + name));
-                }
-            }
-
-            if (!EditorPrefs.HasKey(PrefPrefix + "TimeoutMs") && EditorPrefs.HasKey(testWindowPrefix + "TimeoutMs"))
-            {
-                EditorPrefs.SetInt(PrefPrefix + "TimeoutMs", EditorPrefs.GetInt(testWindowPrefix + "TimeoutMs"));
-            }
-
-            foreach (var name in new[] { "ServerUrl", "ApiToken", "TimeoutMs" })
-            {
-                EditorPrefs.DeleteKey(testWindowPrefix + name);
-            }
+            // An environment variable wins over the project setting.
+            VideoReviewAPI.ServerUrl = _environmentServerUrl.Length > 0 ? _environmentServerUrl : projectSettings.ServerUrl;
+            VideoReviewAPI.ApiToken = _environmentApiToken.Length > 0 ? _environmentApiToken : projectSettings.ApiToken;
+            VideoReviewAPI.TimeoutMs = projectSettings.TimeoutMs > 0 ? projectSettings.TimeoutMs : _defaultTimeoutMs;
         }
     }
 }

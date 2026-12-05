@@ -16,7 +16,7 @@ namespace VideoReviewTests
         [OneTimeSetUp]
         public void RequireTheServerVariables()
         {
-            // Otherwise Preferences or Project Settings choose the server, and the tests would upload there.
+            // Otherwise Project Settings choose the server, and the tests would upload there.
             if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("VIDEO_REVIEW_SERVER_URL"))
                 || string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("VIDEO_REVIEW_API_TOKEN")))
             {

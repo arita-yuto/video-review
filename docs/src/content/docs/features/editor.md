@@ -110,7 +110,7 @@ Both plugins call the VideoReview API through the maintenance CLI, so put the CL
 
 | Editor | Where the CLI goes | Where to enter the Server URL and the API Token |
 |---|---|---|
-| Unity | `Assets/VideoReview/Editor/API/bin/<Windows / Mac / Linux>/` | Edit → Preferences → VideoReview |
+| Unity | `Assets/VideoReview/Editor/API/bin/<Windows / Mac / Linux>/` | Edit → Project Settings → VideoReview |
 | Unreal Engine | `Plugins/VideoReview/Source/VideoReviewEditor/bin/<Windows / Mac / Linux>/` | Menu Window → VideoReview API Test |
 
 The UE window is a debug window: press Apply, and you can list videos or upload one (with a scene_path) from the editor.
