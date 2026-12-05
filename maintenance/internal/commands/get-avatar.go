@@ -74,7 +74,6 @@ func RunGetAvatar(cmd string, args []string) {
 	fmt.Println(*outPath)
 }
 
-// Nil when the download fails, so the caller falls back to the integration avatar.
 func downloadAvatar(avatarURL string) []byte {
 	if strings.HasPrefix(avatarURL, "/") {
 		b, err := FetchRaw(FetchOptions{
