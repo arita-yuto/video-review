@@ -3,6 +3,7 @@ package commands
 import (
 	"flag"
 	"fmt"
+	"os"
 	"strings"
 	. "videoreview-maintenance/internal/lib"
 )
@@ -14,9 +15,9 @@ func RunPatchVideo(cmd string, args []string) {
 	fs.Parse(args)
 
 	if *videoId == "" {
-		fmt.Println("video_id is required")
+		fmt.Fprintln(os.Stderr, "video_id is required")
 		fs.Usage()
-		return
+		os.Exit(1)
 	}
 
 	payload := map[string]any{}
@@ -33,9 +34,9 @@ func RunPatchVideo(cmd string, args []string) {
 	}
 
 	if len(payload) == 0 {
-		fmt.Println("at least one field to update is required (e.g. --vcs_watch_paths)")
+		fmt.Fprintln(os.Stderr, "at least one field to update is required (e.g. --vcs_watch_paths)")
 		fs.Usage()
-		return
+		os.Exit(1)
 	}
 
 	Fetch(FetchOptions{

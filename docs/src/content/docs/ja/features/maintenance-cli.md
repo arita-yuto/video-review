@@ -98,6 +98,22 @@ VCS の変更を見るファイルを一緒に登録するときは `--vcs_watch
 ##### コメントを取得
 > go run . get-comments --video_id {uuid}  
 
+##### 接続を確認
+> go run . check-connection
+
+##### 動画のコメントの Jira 課題を取得
+> go run . get-issue-status --video_id {uuid}  
+> go run . get-external-links --comment_id {uuid}
+
+##### コメントの Jira 課題を移動
+> go run . get-issue-transitions --comment_id {uuid}  
+> go run . transition-issue --comment_id {uuid} --transition_id {id}
+
+##### ユーザーのアイコンを保存
+> go run . get-avatar --email "user@example.com" --out_path "avatar.png"
+
+※ アイコンがないユーザーのときは何も書き出しません
+
 ##### タグと要約を追加
 > go run . annotate-video-rev --video_rev_id {uuid} --tags "A,B,C" --summary "summary text"
 

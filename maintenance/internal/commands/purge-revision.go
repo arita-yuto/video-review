@@ -3,6 +3,7 @@ package commands
 import (
 	"flag"
 	"fmt"
+	"os"
 	. "videoreview-maintenance/internal/lib"
 )
 
@@ -13,9 +14,9 @@ func RunPurgeRevision(cmd string, args []string) {
 	fs.Parse(args)
 
 	if *videoId == "" || *revision == -1 {
-		fmt.Println("videoId and revision are required")
+		fmt.Fprintln(os.Stderr, "videoId and revision are required")
 		fs.Usage()
-		return
+		os.Exit(1)
 	}
 
 	Fetch(FetchOptions{

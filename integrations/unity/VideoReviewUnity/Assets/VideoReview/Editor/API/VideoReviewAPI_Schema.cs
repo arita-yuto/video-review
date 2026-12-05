@@ -186,6 +186,29 @@ namespace VideoReview.Editor.API
         }
     }
 
+    [Serializable]
+    public sealed class VideoReviewIssue
+    {
+        public string key;
+        public string summary;
+        public VideoReviewIssueStatus status;
+    }
+
+    [Serializable]
+    public sealed class VideoReviewIssueStatus
+    {
+        public string name;
+        // new, indeterminate or done, as in src/lib/issue-types.ts.
+        public string category;
+    }
+
+    [Serializable]
+    public sealed class VideoReviewIssueTransition
+    {
+        public string id;
+        public string name;
+    }
+
     internal static class VideoReviewJson
     {
         [Serializable]

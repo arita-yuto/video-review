@@ -3,6 +3,7 @@ package commands
 import (
 	"flag"
 	"fmt"
+	"os"
 	. "videoreview-maintenance/internal/lib"
 )
 
@@ -13,9 +14,9 @@ func RunBootstrap(cmd string, args []string) {
 	fs.Parse(args)
 
 	if *email == "" || *pass == "" {
-		fmt.Println("email, pass are required")
+		fmt.Fprintln(os.Stderr, "email, pass are required")
 		fs.Usage()
-		return
+		os.Exit(1)
 	}
 
 	Fetch(FetchOptions{

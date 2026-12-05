@@ -86,9 +86,9 @@ export function DownloadButton({ videoId, videoRevId }: { videoId: string | null
     );
 }
 
-export function OpenSceneButton({ scenePath }: { scenePath: string | null }) {
+export function OpenSceneButton({ videoId, scenePath }: { videoId: string | null, scenePath: string | null }) {
     const urlSchema = useConfigStore(s => s.urlSchema);
-    const link = scenePath ? createOpenSceneLink(urlSchema, scenePath) : null;
+    const link = videoId && scenePath ? createOpenSceneLink(urlSchema, scenePath, videoId) : null;
     if (!link) {
         return <></>
     }

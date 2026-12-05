@@ -10,6 +10,7 @@ namespace VideoReview.Editor.Receiver
     {
         public string action;
         public string scene;
+        public string video;
     }
 
     public class MessageDispatcher
@@ -48,7 +49,7 @@ namespace VideoReview.Editor.Receiver
             {
                 if (handler.Action == msg.action)
                 {
-                    handler.Handle(msg.scene);
+                    handler.Handle(msg);
                     return;
                 }
             }
