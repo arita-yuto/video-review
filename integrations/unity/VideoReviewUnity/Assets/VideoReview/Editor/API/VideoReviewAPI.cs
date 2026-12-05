@@ -1,5 +1,4 @@
 using System;
-using System.Threading.Tasks;
 
 namespace VideoReview.Editor.API
 {
@@ -13,25 +12,22 @@ namespace VideoReview.Editor.API
 
         public static int TimeoutMs { get; set; } = 300000;
 
-        // Null when ServerUrl and ApiToken reach the server; otherwise the error.
-        public static async Task<string> CheckConnection()
+        public static VideoReviewResponse<VideoReviewSimpleMessage> CheckConnection()
         {
             if (string.IsNullOrWhiteSpace(ServerUrl))
             {
-                return "Server URL is not set";
+                return new VideoReviewResponse<VideoReviewSimpleMessage> { success = false, parseError = "Server URL is not set" };
             }
 
             if (string.IsNullOrWhiteSpace(ApiToken))
             {
-                return "API Token is not set";
+                return new VideoReviewResponse<VideoReviewSimpleMessage> { success = false, parseError = "API Token is not set" };
             }
 
             const int CheckTimeoutMs = 10000;
 
             // Short, so a check against an unreachable server fails fast.
-            var (_, error) = await ExecuteAsync(CheckTimeoutMs, "check-connection");
-
-            return error;
+            return ParseText(ExecuteQuietly(CheckTimeoutMs, "check-connection"));
         }
     }
 }

@@ -5,10 +5,11 @@ using UnityEditor;
 using UnityEditor.UIElements;
 using UnityEngine.UIElements;
 using VideoReview.Editor.API;
+using VideoReview.Editor.Review;
 
-namespace VideoReview.Editor.Comments
+namespace VideoReview.Editor.CommentWindow
 {
-    public sealed class VideoList : VisualElement
+    public sealed class VideoList : VisualElement, IReviewListener
     {
         private sealed class Folder
         {
@@ -58,24 +59,47 @@ namespace VideoReview.Editor.Comments
             Add(_tree);
         }
 
-        public void SetVideos(VideoReviewVideo[] videos)
+        public void OnVideosLoaded(VideoReviewVideo[] videos)
         {
             _videos = videos;
             Rebuild();
+            ScrollToSelectedItem();
         }
 
-        public void Select(VideoReviewVideo video)
+        public void OnVideoChanged(VideoReviewVideo video, IReadOnlyList<VideoReviewComment> comments)
         {
+            // A click here, or the comments loading for the same video, leaves the list as it is.
+            if (video.id == _selectedVideoId)
+            {
+                return;
+            }
+
             _selectedVideoId = video.id;
             Rebuild();
+            ScrollToSelectedItem();
+        }
 
+        public void OnActiveCommentsChanged(IReadOnlyList<VideoReviewComment> activeComments)
+        {
+        }
+
+        private void ScrollToSelectedItem()
+        {
             var item = _selectedItem;
 
-            // After layout, so the item has a position to scroll to.
-            if (item != null)
+            if (item == null)
             {
-                schedule.Execute(() => _tree.ScrollTo(item));
+                return;
             }
+
+            // After layout, so the item has a position to scroll to; skipped once another item is selected.
+            schedule.Execute(() =>
+            {
+                if (item == _selectedItem)
+                {
+                    _tree.ScrollTo(item);
+                }
+            });
         }
 
         private void Rebuild()

@@ -12,11 +12,11 @@ namespace VideoReview.Editor.API
         private static readonly string _environmentServerUrl = VideoReviewAPI.ServerUrl.Trim();
         private static readonly string _environmentApiToken = VideoReviewAPI.ApiToken.Trim();
         private static readonly int _defaultTimeoutMs = VideoReviewAPI.TimeoutMs;
+        private static readonly VideoReviewRequests _connectionRequests = new VideoReviewRequests();
 
         private static SettingsProvider _provider;
         private static string _connectionStatus = string.Empty;
         private static bool _connectionFailed;
-        private static int _checkRequest;
 
         static VideoReviewSettings()
         {
@@ -123,20 +123,13 @@ namespace VideoReview.Editor.API
             Apply();
         }
 
-        private static async void CheckConnection()
+        private static void CheckConnection()
         {
-            var request = ++_checkRequest;
+            // A later check owns the status.
+            _connectionRequests.Cancel();
             ShowConnection("Checking...", false);
 
-            var error = await VideoReviewAPI.CheckConnection();
-
-            // A later check owns the status.
-            if (request != _checkRequest)
-            {
-                return;
-            }
-
-            ShowConnection(error ?? "Connected", error != null);
+            _connectionRequests.Send(VideoReviewAPI.CheckConnection, _ => ShowConnection("Connected", false), error => ShowConnection(error, true));
         }
 
         private static void ShowConnection(string status, bool failed)

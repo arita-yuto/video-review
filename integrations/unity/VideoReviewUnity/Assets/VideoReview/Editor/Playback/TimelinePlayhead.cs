@@ -1,6 +1,6 @@
 using UnityEditor.Timeline;
 
-namespace VideoReview.Editor.Comments
+namespace VideoReview.Editor.Playback
 {
     public static class TimelinePlayhead
     {

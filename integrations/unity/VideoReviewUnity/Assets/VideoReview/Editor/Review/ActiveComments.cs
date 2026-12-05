@@ -1,17 +1,19 @@
 using System;
 using System.Collections.Generic;
+using VideoReview.Editor.API;
+using VideoReview.Editor.Playback;
 
-namespace VideoReview.Editor.Comments
+namespace VideoReview.Editor.Review
 {
     public sealed class ActiveComments
     {
-        public event Action<IReadOnlyList<CommentCard>> Changed;
+        public event Action<IReadOnlyList<VideoReviewComment>> Changed;
 
         private double? _activeTime;
 
-        public void FollowPlayhead(IReadOnlyList<CommentCard> cards)
+        public void FollowPlayhead(IReadOnlyList<VideoReviewComment> comments)
         {
-            var activeTime = Playhead.TryGetTime(out var position) ? ActiveTime(cards, position) : null;
+            var activeTime = Playhead.TryGetTime(out var position) ? ActiveTime(comments, position) : null;
 
             if (activeTime == _activeTime)
             {
@@ -19,20 +21,17 @@ namespace VideoReview.Editor.Comments
             }
 
             _activeTime = activeTime;
-            var activeCards = new List<CommentCard>();
+            var activeComments = new List<VideoReviewComment>();
 
-            foreach (var card in cards)
+            foreach (var comment in comments)
             {
-                var active = activeTime.HasValue && GroupTime(card) == activeTime.Value;
-                card.SetActive(active);
-
-                if (active)
+                if (activeTime.HasValue && GroupTime(comment) == activeTime.Value)
                 {
-                    activeCards.Add(card);
+                    activeComments.Add(comment);
                 }
             }
 
-            Changed?.Invoke(activeCards);
+            Changed?.Invoke(activeComments);
         }
 
         public void Reset()
@@ -41,15 +40,15 @@ namespace VideoReview.Editor.Comments
         }
 
         // As the web player: the last comment time at or before the position, else the next one, within 0.3 s.
-        private static double? ActiveTime(IReadOnlyList<CommentCard> cards, double position)
+        private static double? ActiveTime(IReadOnlyList<VideoReviewComment> comments, double position)
         {
             const double ActiveWindowSeconds = 0.3;
             double? before = null;
             double? after = null;
 
-            foreach (var card in cards)
+            foreach (var comment in comments)
             {
-                var time = GroupTime(card);
+                var time = GroupTime(comment);
 
                 if (time <= position)
                 {
@@ -76,9 +75,9 @@ namespace VideoReview.Editor.Comments
         }
 
         // Comments at the same hundredth of a second are active together, as on the web.
-        private static double GroupTime(CommentCard card)
+        private static double GroupTime(VideoReviewComment comment)
         {
-            return Math.Round(card.Comment.time, 2);
+            return Math.Round(comment.time, 2);
         }
     }
 }

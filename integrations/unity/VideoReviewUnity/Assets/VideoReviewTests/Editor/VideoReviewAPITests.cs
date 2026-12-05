@@ -28,14 +28,14 @@ namespace VideoReviewTests
         [UnitySetUp]
         public IEnumerator RequireAConnection()
         {
-            var check = VideoReviewAPI.CheckConnection();
+            var check = Task.Run(() => VideoReviewAPI.CheckConnection());
 
             while (!check.IsCompleted)
             {
                 yield return null;
             }
 
-            Assert.IsNull(check.Result, $"Cannot reach the server: {check.Result}");
+            Assert.IsTrue(check.Result.success, $"Cannot reach the server: {Describe(check.Result)}");
         }
 
         [Test]
@@ -97,7 +97,7 @@ namespace VideoReviewTests
         }
 
         [Test]
-        public async Task CheckConnectionReportsAWrongToken()
+        public void CheckConnectionReportsAWrongToken()
         {
             var apiToken = VideoReviewAPI.ApiToken;
 
@@ -105,7 +105,7 @@ namespace VideoReviewTests
             {
                 VideoReviewAPI.ApiToken = "wrong-token";
 
-                Assert.IsNotNull(await VideoReviewAPI.CheckConnection());
+                Assert.IsFalse(VideoReviewAPI.CheckConnection().success);
             }
             finally
             {

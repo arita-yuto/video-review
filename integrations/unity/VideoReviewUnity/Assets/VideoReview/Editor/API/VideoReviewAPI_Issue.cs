@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Threading.Tasks;
 using UnityEngine;
 
 namespace VideoReview.Editor.API
@@ -13,73 +12,59 @@ namespace VideoReview.Editor.API
             public string jira;
         }
 
-        // Empty when the request fails or no tracker is configured.
-        public static async Task<List<VideoReviewIssue>> GetIssues(string videoId)
+        // Empty when no tracker is configured.
+        public static VideoReviewResponse<VideoReviewIssue[]> GetIssues(string videoId)
         {
-            var (body, _) = await ExecuteAsync("get-issue-status", "--video_id", videoId);
-
-            if (body == null)
+            var result = ExecuteQuietly(TimeoutMs, "get-issue-status", "--video_id", videoId);
+            var response = new VideoReviewResponse<VideoReviewIssue[]>
             {
-                return new List<VideoReviewIssue>();
+                success = result.success,
+                command = result,
+                data = Array.Empty<VideoReviewIssue>(),
+            };
+
+            if (result.success)
+            {
+                response.data = ParseIssues(result.stdOut).ToArray();
             }
 
-            return ParseIssues(body);
+            return response;
         }
 
-        public static async Task<(VideoReviewIssueTransition[] transitions, string error)> GetIssueTransitions(string commentId)
+        public static VideoReviewResponse<VideoReviewIssueTransition[]> GetIssueTransitions(string commentId)
         {
-            var (body, error) = await ExecuteAsync("get-issue-transitions", "--comment_id", commentId);
-
-            if (body == null)
-            {
-                return (null, error);
-            }
-
-            if (!VideoReviewJson.TryParseArray<VideoReviewIssueTransition>(body, out var transitions, out var parseError))
-            {
-                return (null, parseError);
-            }
-
-            return (transitions, null);
+            return ParseArray<VideoReviewIssueTransition>(ExecuteQuietly(TimeoutMs, "get-issue-transitions", "--comment_id", commentId));
         }
 
         // The tracker's refusal comes back as the error, in the server's words.
-        public static async Task<(VideoReviewIssueStatus status, string error)> TransitionIssue(string commentId, string transitionId)
+        public static VideoReviewResponse<VideoReviewIssueStatus> TransitionIssue(string commentId, string transitionId)
         {
-            var (body, error) = await ExecuteAsync("transition-issue", "--comment_id", commentId, "--transition_id", transitionId);
-
-            if (body == null)
-            {
-                return (null, error);
-            }
-
-            if (!VideoReviewJson.TryParseObject<VideoReviewIssueStatus>(body, out var status, out var parseError))
-            {
-                return (null, parseError);
-            }
-
-            return (status, null);
+            return ParseObject<VideoReviewIssueStatus>(ExecuteQuietly(TimeoutMs, "transition-issue", "--comment_id", commentId, "--transition_id", transitionId));
         }
 
-        // The url is null with no error when no tracker is configured.
-        public static async Task<(string url, string error)> GetIssueUrl(string commentId)
+        // Null data with success when no tracker is configured.
+        public static VideoReviewResponse<string> GetIssueUrl(string commentId)
         {
-            var (body, error) = await ExecuteAsync("get-external-links", "--comment_id", commentId);
+            var result = ExecuteQuietly(TimeoutMs, "get-external-links", "--comment_id", commentId);
+            var response = new VideoReviewResponse<string> { success = result.success, command = result };
 
-            if (body == null)
+            if (!result.success)
             {
-                return (null, error);
+                return response;
             }
 
             try
             {
-                var url = JsonUtility.FromJson<ExternalLinksResponse>(body)?.jira;
-                return (string.IsNullOrEmpty(url) ? null : url, null);
+                var url = JsonUtility.FromJson<ExternalLinksResponse>(result.stdOut)?.jira;
+                response.data = string.IsNullOrEmpty(url) ? null : url;
             }
             catch (ArgumentException exception)
             {
-                return (null, exception.Message);
+                response.success = false;
+                response.parseError = exception.Message;
             }
+
+            return response;
         }
 
         // JsonUtility cannot read an object keyed by issue key, so each top-level value is cut out and read alone; every value carries its own key.

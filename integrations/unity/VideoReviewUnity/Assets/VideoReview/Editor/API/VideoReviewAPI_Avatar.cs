@@ -1,56 +1,42 @@
 using System;
 using System.IO;
-using System.Threading.Tasks;
-using UnityEngine;
 
 namespace VideoReview.Editor.API
 {
     public static partial class VideoReviewAPI
     {
-        // Null when the user has no avatar or a request fails; the caller destroys the texture.
-        public static async Task<Texture2D> GetAvatar(string email)
+        // The image file's bytes; null data when the user has no avatar.
+        public static VideoReviewResponse<byte[]> GetAvatar(string email)
         {
-            if (string.IsNullOrEmpty(email) || string.IsNullOrWhiteSpace(ServerUrl))
+            if (string.IsNullOrEmpty(email))
             {
-                return null;
+                return new VideoReviewResponse<byte[]> { success = true };
             }
 
-            var path = Path.Combine(Application.temporaryCachePath, $"video-review-avatar-{Guid.NewGuid():N}");
+            if (string.IsNullOrWhiteSpace(ServerUrl))
+            {
+                return new VideoReviewResponse<byte[]> { success = false, parseError = "Server URL is not set" };
+            }
+
+            var path = Path.Combine(Path.GetTempPath(), $"video-review-avatar-{Guid.NewGuid():N}");
 
             try
             {
-                var (_, error) = await ExecuteAsync("get-avatar", "--email", email, "--out_path", path);
+                var result = ExecuteQuietly(TimeoutMs, "get-avatar", "--email", email, "--out_path", path);
+                var response = new VideoReviewResponse<byte[]> { success = result.success, command = result };
 
                 // The CLI writes no file when the user has no avatar.
-                if (error != null || !File.Exists(path))
+                if (result.success && File.Exists(path))
                 {
-                    return null;
+                    response.data = File.ReadAllBytes(path);
                 }
 
-                return DecodeImage(File.ReadAllBytes(path));
+                return response;
             }
             finally
             {
                 File.Delete(path);
             }
-        }
-
-        private static Texture2D DecodeImage(byte[] bytes)
-        {
-            if (bytes == null || bytes.Length == 0)
-            {
-                return null;
-            }
-
-            var texture = new Texture2D(2, 2) { hideFlags = HideFlags.DontSave };
-
-            if (!texture.LoadImage(bytes))
-            {
-                UnityEngine.Object.DestroyImmediate(texture);
-                return null;
-            }
-
-            return texture;
         }
     }
 }

@@ -6,9 +6,9 @@ using UnityEngine;
 using UnityEngine.Playables;
 using Object = UnityEngine.Object;
 
-namespace VideoReview.Editor.Comments
+namespace VideoReview.Editor.Playback
 {
-    // Reading the time and moving it go through ActiveSource, so a card click moves the playback the window follows.
+    // Reading the time and moving it go through ActiveSource, so a card click moves the playback the review follows.
     public static class Playhead
     {
         private static MonoBehaviour _playingCutscene;

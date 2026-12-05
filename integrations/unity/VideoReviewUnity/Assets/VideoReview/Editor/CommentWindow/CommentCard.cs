@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.UIElements;
 using VideoReview.Editor.API;
 
-namespace VideoReview.Editor.Comments
+namespace VideoReview.Editor.CommentWindow
 {
     public sealed class CommentCard : VisualElement
     {

@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using VideoReview.Editor.Comments;
+using VideoReview.Editor.CommentWindow;
 using VideoReview.Editor.Utility;
 
 namespace VideoReview.Editor.Receiver.Actions

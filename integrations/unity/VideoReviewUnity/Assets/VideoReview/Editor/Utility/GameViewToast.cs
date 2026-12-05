@@ -3,7 +3,7 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
 
-namespace VideoReview.Editor.Comments
+namespace VideoReview.Editor.Utility
 {
     // Drawn by the editor over the Game view, so the game and its build know nothing of it.
     public static class GameViewToast
@@ -13,7 +13,7 @@ namespace VideoReview.Editor.Comments
 
         private static IVisualElementScheduledItem _hideTimer;
 
-        public static void Show(string text, StyleSheet styleSheet)
+        public static void Show(string text)
         {
             var root = GameView()?.rootVisualElement;
 
@@ -22,7 +22,7 @@ namespace VideoReview.Editor.Comments
                 return;
             }
 
-            var toast = root.Q(LayerName)?.Q<Label>() ?? AddToast(root, styleSheet);
+            var toast = root.Q(LayerName)?.Q<Label>() ?? AddToast(root);
             toast.text = text;
             toast.RemoveFromClassList("game-view-toast--hidden");
 
@@ -37,10 +37,10 @@ namespace VideoReview.Editor.Comments
             GameView()?.rootVisualElement.Q(LayerName)?.RemoveFromHierarchy();
         }
 
-        private static Label AddToast(VisualElement root, StyleSheet styleSheet)
+        private static Label AddToast(VisualElement root)
         {
             var layer = new VisualElement { name = LayerName, pickingMode = PickingMode.Ignore };
-            layer.styleSheets.Add(styleSheet);
+            layer.styleSheets.Add(LoadStyleSheet());
             layer.AddToClassList("game-view-toast-layer");
 
             var toast = new Label { pickingMode = PickingMode.Ignore };
@@ -49,6 +49,14 @@ namespace VideoReview.Editor.Comments
             root.Add(layer);
 
             return toast;
+        }
+
+        // Found by name, so the folder can be moved.
+        private static StyleSheet LoadStyleSheet()
+        {
+            var guid = AssetDatabase.FindAssets($"{nameof(GameViewToast)} t:StyleSheet").First();
+
+            return AssetDatabase.LoadAssetAtPath<StyleSheet>(AssetDatabase.GUIDToAssetPath(guid));
         }
 
         // GameView is internal to the editor, so it is looked up by its type name.
