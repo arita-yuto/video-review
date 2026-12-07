@@ -5,7 +5,7 @@ import { oidc } from "@/server/lib/integrations/oidc";
 import { slack } from "@/server/lib/integrations/slack";
 import { webhook } from "@/server/lib/integrations/webhook";
 import { email } from "@/server/lib/integrations/email";
-import { vcsGitHub } from "@/server/lib/integrations/vcs";
+import { vcsGitHub, vcsGitLab } from "@/server/lib/integrations/vcs";
 import { llmClaude, llmGemini, llmOllama, llmOpenAI } from "@/server/lib/integrations/llm";
 import { llmProviderRouter } from "@/server/routes/admin/settings/llm-provider";
 import { vcsProviderRouter } from "@/server/routes/admin/settings/vcs-provider";
@@ -21,6 +21,7 @@ export const settingsRouter = createRouter()
     .route("/email", integrationRouter(email))
     .route("/vcs-provider", vcsProviderRouter)
     .route("/vcs-github", integrationRouter(vcsGitHub))
+    .route("/vcs-gitlab", integrationRouter(vcsGitLab))
     .route("/mcp-guide", mcpGuideRouter)
     .route("/llm-provider", llmProviderRouter)
     .route("/llm-claude", integrationRouter(llmClaude))

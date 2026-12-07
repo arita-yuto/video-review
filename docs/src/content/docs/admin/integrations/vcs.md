@@ -3,7 +3,7 @@ title: "VCS"
 sidebar:
   order: 4
 ---
-With a repository connected, the Changes tab of a video's side panel shows the commits and pull requests tied to that revision.
+With a repository connected, the Changes tab of a video's side panel shows the commits and pull requests (merge requests on GitLab) tied to that revision.
 With the AI features on, it shows a summary of them too ([AI Features Guide](/video-review/features/ai/)).
 
 <img src="/video-review/images/admin/integrations/vcs/vcs-section.webp" />
@@ -12,11 +12,23 @@ With the AI features on, it shows a summary of them too ([AI Features Guide](/vi
 
 | Field | Meaning |
 |---|---|
-| Provider | GitHub |
+| Provider | GitHub or GitLab |
+| Token | A personal access token that can read the repository (GitLab: scope `read_api`) |
+| Branch | The branch whose commits are followed (e.g. `main`) |
+
+GitHub also takes:
+
+| Field | Meaning |
+|---|---|
 | Owner | The repository's owner (an organization or a user) |
 | Repository | The repository name |
-| Token | A personal access token that can read the repository |
-| Branch | The branch whose commits are followed (e.g. `main`) |
+
+GitLab also takes:
+
+| Field | Meaning |
+|---|---|
+| URL | The GitLab server, e.g. `https://gitlab.com` or your own GitLab's URL |
+| Project | The project's path (`group/project`) or its numeric ID |
 
 1. Pick the Provider and fill in the fields.
 2. Press Test & save.
@@ -24,7 +36,7 @@ With the AI features on, it shows a summary of them too ([AI Features Guide](/vi
 Only settings that reach the repository are saved, and that Provider becomes the one in use, marked `●`.
 To switch to another VCS, press `Use this provider`.
 
-Note: once the token is saved, Owner, Repository and Token cannot be changed; press Reset to drop it and enter it again.
+Note: once the token is saved, the Token (on GitLab, the URL too) cannot be changed; press Reset to drop it and enter it again.
 
 ---
 

@@ -507,6 +507,8 @@
                 "inUse": "in use",
                 "owner": "Owner",
                 "repo": "Repository",
+                "baseUrl": "URL",
+                "project": "Project",
                 "token": "Token",
                 "branch": "Branch",
                 "switchFailed": "Failed to switch the provider.",
