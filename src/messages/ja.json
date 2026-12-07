@@ -467,7 +467,7 @@
             "slack": {
                 "title": "Slack",
                 "token": "Token",
-                "channel": "Channel",
+                "channel": "Channel ID",
                 "team": "Team"
             },
             "testAndSave": "Test & save",

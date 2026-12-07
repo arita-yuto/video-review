@@ -19,12 +19,25 @@ const envMock = vi.hoisted(() => ({
 
 const authorizeMock = vi.hoisted(() => vi.fn());
 const sendMailMock = vi.hoisted(() => vi.fn(async () => ({})));
+const slackMock = vi.hoisted(() => ({
+    authTest: vi.fn(),
+    getUploadURLExternal: vi.fn(),
+    postMessage: vi.fn(),
+    completeUploadExternal: vi.fn(),
+}));
 
 type Where = { where: { key: string } };
 
 vi.mock("@/server/lib/env", () => ({ env: envMock }));
 vi.mock("@/server/lib/token", () => ({ authorize: authorizeMock }));
 vi.mock("nodemailer", () => ({ default: { createTransport: () => ({ sendMail: sendMailMock }) } }));
+vi.mock("@slack/web-api", () => ({
+    WebClient: class {
+        auth = { test: slackMock.authTest };
+        files = { getUploadURLExternal: slackMock.getUploadURLExternal, completeUploadExternal: slackMock.completeUploadExternal };
+        chat = { postMessage: slackMock.postMessage };
+    },
+}));
 vi.mock("@/server/lib/db", () => ({
     prisma: {
         systemSetting: {
@@ -197,6 +210,67 @@ describe("admin integration settings", () => {
         expect((await res.json()).result.ok).toBe(true);
         expect(sendMailMock).toHaveBeenCalledWith(expect.objectContaining({ to: "admin@example.com", from: "noreply@example.com" }));
         expect(db.settings.get("email.host")).toBe("relay.example");
+    });
+
+    describe("slack", () => {
+        const SLACK_TOKEN = "xoxb-test-token";
+
+        beforeEach(() => {
+            slackMock.authTest.mockReset().mockResolvedValue({ ok: true, team: "studio" });
+            slackMock.getUploadURLExternal.mockReset().mockResolvedValue({ ok: true, upload_url: "https://files.slack.example/upload", file_id: "F1" });
+            slackMock.postMessage.mockReset().mockResolvedValue({ ok: true, ts: "1700000000.000100", channel: "C123" });
+            slackMock.completeUploadExternal.mockReset().mockResolvedValue({ ok: true });
+            vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200 })));
+        });
+
+        it("posts a test message with a file to the entered channel, then saves", async () => {
+            const res = await testAndSave({ token: SLACK_TOKEN, channel: "C123" }, "slack");
+
+            expect((await res.json()).result).toEqual({ ok: true, team: "studio" });
+            expect(slackMock.postMessage).toHaveBeenCalledWith(expect.objectContaining({ channel: "C123" }));
+            expect(slackMock.completeUploadExternal).toHaveBeenCalledWith(expect.objectContaining({ channel_id: "C123" }));
+            expect(db.settings.get("slack.channel")).toBe("C123");
+            expect(db.secrets.get("slack.token")).toBeDefined();
+        });
+
+        it("saves nothing when the channel refuses the post, and says what to do", async () => {
+            slackMock.postMessage.mockRejectedValue(Object.assign(new Error("not_in_channel"), { data: { error: "not_in_channel" } }));
+
+            const res = await testAndSave({ token: SLACK_TOKEN, channel: "C123" }, "slack");
+
+            const { result } = await res.json();
+            expect(result.ok).toBe(false);
+            expect(result.error).toContain("invite the Slack app to the channel");
+            expect(db.settings.size).toBe(0);
+            expect(db.secrets.has("slack.token")).toBe(false);
+        });
+
+        it("names the scope the Slack app lacks", async () => {
+            slackMock.getUploadURLExternal.mockRejectedValue(Object.assign(new Error("missing_scope"), { data: { error: "missing_scope", needed: "files:write" } }));
+
+            const res = await testAndSave({ token: SLACK_TOKEN, channel: "C123" }, "slack");
+
+            expect((await res.json()).result.error).toContain("files:write");
+            expect(slackMock.postMessage).not.toHaveBeenCalled();
+        });
+
+        it("saves a token without a channel after checking the token alone", async () => {
+            const res = await testAndSave({ token: SLACK_TOKEN }, "slack");
+
+            expect((await res.json()).result.ok).toBe(true);
+            expect(slackMock.postMessage).not.toHaveBeenCalled();
+            expect(db.secrets.get("slack.token")).toBeDefined();
+        });
+
+        it("checks the connection dot without posting again", async () => {
+            await testAndSave({ token: SLACK_TOKEN, channel: "C123" }, "slack");
+            slackMock.postMessage.mockClear();
+
+            const res = await app.request("/settings/slack/status");
+
+            expect(await res.json()).toEqual({ configured: true, ok: true });
+            expect(slackMock.postMessage).not.toHaveBeenCalled();
+        });
     });
 
     it("never sends the env token to a url sent in Test & save", async () => {
