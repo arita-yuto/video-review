@@ -58,7 +58,7 @@ export function IntegrationForm({ title, settings, submitLabel, children }: {
                     {busy && <Spinner />}
                     {!busy && confirmReset && <span className="text-sm">{t("integrations.resetConfirm")}</span>}
                     {!confirmReset && status && "message" in status && (
-                        <span className={`block text-sm truncate ${status.state === "ok" ? "text-success" : "text-destructive"}`} title={status.message}>
+                        <span className={`block text-sm wrap-break-word ${status.state === "ok" ? "text-success" : "text-destructive"}`}>
                             {status.message}
                         </span>
                     )}
