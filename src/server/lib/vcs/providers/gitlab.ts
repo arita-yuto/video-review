@@ -58,13 +58,41 @@ export class GitLabProvider implements VCSProvider {
     }
 
     async fetchMergeFiles(mergeId: string): Promise<string[]> {
-        const diffs = await this.get<GitLabDiff[]>(`/merge_requests/${mergeId}/diffs?per_page=100`);
-        return diffs.map(d => d.new_path);
+        const files: string[] = [];
+        let page = 1;
+        const perPage = 100;
+
+        while (true) {
+            const path = `/merge_requests/${mergeId}/diffs?per_page=${perPage}&page=${page}`;
+            const { data: diffs, hasNext } = await this.get<GitLabDiff[]>(path);
+            files.push(...diffs.map(d => d.new_path));
+
+            if (!hasNext) {
+                break;
+            }
+            page++;
+        }
+
+        return files;
     }
 
     async fetchCommitFiles(hash: string): Promise<string[]> {
-        const diffs = await this.get<GitLabDiff[]>(`/repository/commits/${hash}/diff?per_page=100`);
-        return diffs.map(d => d.new_path);
+        const files: string[] = [];
+        let page = 1;
+        const perPage = 100;
+
+        while (true) {
+            const path = `/repository/commits/${hash}/diff?per_page=${perPage}&page=${page}`;
+            const { data: diffs, hasNext } = await this.get<GitLabDiff[]>(path);
+            files.push(...diffs.map(d => d.new_path));
+
+            if (!hasNext) {
+                break;
+            }
+            page++;
+        }
+
+        return files;
     }
 
     private async fetchMergeRequests(from: Date | undefined, to: Date, branch: string): Promise<PullRequest[]> {
@@ -79,10 +107,7 @@ export class GitLabProvider implements VCSProvider {
                 `/merge_requests?state=merged&target_branch=${encodeURIComponent(branch)}${fromParam}` +
                 `&merged_before=${to.toISOString()}&per_page=${perPage}&page=${page}`;
 
-            const mergeRequests = await this.get<GitLabMR[]>(path);
-            if (mergeRequests.length === 0) {
-                break;
-            }
+            const { data: mergeRequests, hasNext } = await this.get<GitLabMR[]>(path);
 
             for (const mr of mergeRequests) {
                 if (!mr.merged_at) {
@@ -107,7 +132,7 @@ export class GitLabProvider implements VCSProvider {
                 });
             }
 
-            if (mergeRequests.length < perPage) {
+            if (!hasNext) {
                 break;
             }
             page++;
@@ -129,10 +154,7 @@ export class GitLabProvider implements VCSProvider {
                 `/repository/commits?ref_name=${encodeURIComponent(branch)}${sinceParam}${untilParam}` +
                 `&per_page=${perPage}&page=${page}`;
 
-            const commitPage = await this.get<GitLabCommit[]>(path);
-            if (commitPage.length === 0) {
-                break;
-            }
+            const { data: commitPage, hasNext } = await this.get<GitLabCommit[]>(path);
 
             for (const c of commitPage) {
                 if (BOT_ACCOUNT.test(c.author_email)) {
@@ -151,7 +173,7 @@ export class GitLabProvider implements VCSProvider {
                 });
             }
 
-            if (commitPage.length < perPage) {
+            if (!hasNext) {
                 break;
             }
             page++;
@@ -160,7 +182,7 @@ export class GitLabProvider implements VCSProvider {
         return results;
     }
 
-    private async get<T>(path: string): Promise<T> {
+    private async get<T>(path: string): Promise<{ data: T; hasNext: boolean }> {
         const url = `${this.config.baseUrl}/api/v4/projects/${encodeURIComponent(this.config.project)}${path}`;
         const res = await fetch(url, { headers: { "PRIVATE-TOKEN": this.config.token } });
         if (!res.ok) {
@@ -169,6 +191,7 @@ export class GitLabProvider implements VCSProvider {
             const reason = body?.message ?? body?.error ?? res.statusText;
             throw new ServerError(`GitLab API error: ${res.status} ${reason} — ${url}`, 502);
         }
-        return res.json() as Promise<T>;
+        const data = await res.json() as T;
+        return { data, hasNext: res.headers.get("link")?.includes('rel="next"') ?? false };
     }
 }

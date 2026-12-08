@@ -32,7 +32,10 @@ const commitHashes = {
     inRange: "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
     beforeRange: "b2c3d4e5f60718293a4b5c6d7e8f901234567890",
     bot: "c3d4e5f60718293a4b5c6d7e8f9012345678901a",
+    manyFiles: "d4e5f60718293a4b5c6d7e8f9012345678901a2b",
 };
+
+const manyFiles = Array.from({ length: 150 }, (_, i) => `Assets/Generated/Level${String(i).padStart(3, "0")}.asset`);
 
 const scenario: { merges: ScenarioMerge[]; commits: ScenarioCommit[] } = {
     merges: [
@@ -91,6 +94,15 @@ const scenario: { merges: ScenarioMerge[]; commits: ScenarioCommit[] } = {
             labels: [],
             files: ["Assets/Hotfix.cs"],
         },
+        {
+            id: 107,
+            title: "Regenerate level assets",
+            author: "alice",
+            mergedAt: "2026-03-18T10:00:00.000Z",
+            targetBranch: "main",
+            labels: [],
+            files: manyFiles,
+        },
     ],
     commits: [
         {
@@ -120,6 +132,15 @@ const scenario: { merges: ScenarioMerge[]; commits: ScenarioCommit[] } = {
             branch: "main",
             files: ["package.json"],
         },
+        {
+            hash: commitHashes.manyFiles,
+            title: "Regenerate level assets",
+            author: "alice",
+            authorEmail: "alice@example.com",
+            date: "2026-03-18T12:00:00.000Z",
+            branch: "main",
+            files: manyFiles,
+        },
     ],
 };
 
@@ -147,18 +168,62 @@ const expected = {
     commitFiles: ["Assets/Player/Move.cs"],
 };
 
-function jsonResponse(data: unknown) {
-    return { ok: true, status: 200, statusText: "OK", json: async () => data };
+type LinkStyle = "github" | "gitlab";
+
+function jsonResponse(data: unknown, headers = new Headers()) {
+    return { ok: true, status: 200, statusText: "OK", headers, json: async () => data };
 }
 
 function notFound() {
-    return { ok: false, status: 404, statusText: "Not Found", json: async () => ({ message: "404 Not Found" }) };
+    return { ok: false, status: 404, statusText: "Not Found", headers: new Headers(), json: async () => ({ message: "404 Not Found" }) };
 }
 
-function paginate<T>(items: T[], params: URLSearchParams): T[] {
-    const perPage = Number(params.get("per_page") ?? 30);
-    const page = Number(params.get("page") ?? 1);
-    return items.slice((page - 1) * perPage, page * perPage);
+// GitHub sends Link only when there is more than one page; GitLab always sends first and last.
+function linkHeader(url: URL, page: number, lastPage: number, style: LinkStyle): Headers {
+    const headers = new Headers();
+
+    if (style === "github" && lastPage <= 1) {
+        return headers;
+    }
+
+    const pageUrl = (n: number) => {
+        const target = new URL(url);
+        target.searchParams.set("page", String(n));
+        return `<${target}>`;
+    };
+
+    const links: string[] = [];
+
+    if (page > 1) {
+        links.push(`${pageUrl(page - 1)}; rel="prev"`);
+    }
+
+    if (page < lastPage) {
+        links.push(`${pageUrl(page + 1)}; rel="next"`);
+    }
+
+    if (style === "gitlab" || page > 1) {
+        links.push(`${pageUrl(1)}; rel="first"`);
+    }
+
+    if (style === "gitlab" || page < lastPage) {
+        links.push(`${pageUrl(lastPage)}; rel="last"`);
+    }
+
+    headers.set("link", links.join(", "));
+    return headers;
+}
+
+function paginate<T>(items: T[], url: URL, style: LinkStyle, defaultPerPage = 30) {
+    const perPage = Number(url.searchParams.get("per_page") ?? defaultPerPage);
+    const page = Number(url.searchParams.get("page") ?? 1);
+    const lastPage = Math.max(1, Math.ceil(items.length / perPage));
+    return { items: items.slice((page - 1) * perPage, page * perPage), headers: linkHeader(url, page, lastPage, style) };
+}
+
+function paginatedResponse<T>(items: T[], url: URL, style: LinkStyle) {
+    const { items: pageItems, headers } = paginate(items, url, style);
+    return jsonResponse(pageItems, headers);
 }
 
 function githubDate(iso: string): string {
@@ -225,14 +290,14 @@ function githubServer(world: typeof scenario) {
                 list = [...list].sort((a, b) => b.updated_at.localeCompare(a.updated_at));
             }
 
-            return jsonResponse(paginate(list, params));
+            return paginatedResponse(list, url, "github");
         }
 
         const pullFiles = path.match(/^\/pulls\/(\d+)\/files$/);
 
         if (pullFiles) {
             const merge = world.merges.find(m => m.id === Number(pullFiles[1]));
-            return merge ? jsonResponse(paginate(merge.files.map(filename => ({ filename })), params)) : notFound();
+            return merge ? paginatedResponse(merge.files.map(filename => ({ filename })), url, "github") : notFound();
         }
 
         if (path === "/commits") {
@@ -254,14 +319,19 @@ function githubServer(world: typeof scenario) {
             }
 
             list = [...list].sort((a, b) => b.commit.author.date.localeCompare(a.commit.author.date));
-            return jsonResponse(paginate(list, params));
+            return paginatedResponse(list, url, "github");
         }
 
         const commitDetail = path.match(/^\/commits\/([0-9a-f]{40})$/);
 
         if (commitDetail) {
             const commit = world.commits.find(c => c.hash === commitDetail[1]);
-            return commit ? jsonResponse({ sha: commit.hash, files: commit.files.map(filename => ({ filename })) }) : notFound();
+            if (!commit) {
+                return notFound();
+            }
+
+            const { items: files, headers } = paginate(commit.files.map(filename => ({ filename })), url, "github", 300);
+            return jsonResponse({ sha: commit.hash, files }, headers);
         }
 
         return notFound();
@@ -328,14 +398,14 @@ function gitlabServer(world: typeof scenario) {
                 list = list.filter(mr => mr.merged_at !== null && new Date(mr.merged_at) <= new Date(mergedBefore));
             }
 
-            return jsonResponse(paginate(list, params));
+            return paginatedResponse(list, url, "gitlab");
         }
 
         const mergeDiffs = path.match(/^\/merge_requests\/(\d+)\/diffs$/);
 
         if (mergeDiffs) {
             const merge = world.merges.find(m => m.id === Number(mergeDiffs[1]));
-            return merge ? jsonResponse(paginate(merge.files.map(new_path => ({ new_path })), params)) : notFound();
+            return merge ? paginatedResponse(merge.files.map(new_path => ({ new_path })), url, "gitlab") : notFound();
         }
 
         if (path === "/repository/commits") {
@@ -357,14 +427,14 @@ function gitlabServer(world: typeof scenario) {
             }
 
             list = [...list].sort((a, b) => b.committed_date.localeCompare(a.committed_date));
-            return jsonResponse(paginate(list, params));
+            return paginatedResponse(list, url, "gitlab");
         }
 
         const commitDiff = path.match(/^\/repository\/commits\/([0-9a-f]{40})\/diff$/);
 
         if (commitDiff) {
             const commit = world.commits.find(c => c.hash === commitDiff[1]);
-            return commit ? jsonResponse(paginate(commit.files.map(new_path => ({ new_path })), params)) : notFound();
+            return commit ? paginatedResponse(commit.files.map(new_path => ({ new_path })), url, "gitlab") : notFound();
         }
 
         return notFound();
@@ -445,5 +515,12 @@ describe.each(providers)("$name provider", ({ provider, server }) => {
 
         expect(await provider.fetchMergeFiles!("101")).toEqual(expected.mergeFiles);
         expect(await provider.fetchCommitFiles!(commitHashes.inRange)).toEqual(expected.commitFiles);
+    });
+
+    it("returns every changed file when a merge or a commit changes more files than fit on one page", async () => {
+        vi.stubGlobal("fetch", vi.fn(server));
+
+        expect(await provider.fetchMergeFiles!("107")).toEqual(manyFiles);
+        expect(await provider.fetchCommitFiles!(commitHashes.manyFiles)).toEqual(manyFiles);
     });
 });
