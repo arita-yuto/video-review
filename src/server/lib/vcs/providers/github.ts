@@ -45,7 +45,7 @@ export class GitHubProvider implements VCSProvider {
     async getChanges(params: GetChangesParams): Promise<ChangeSet> {
         const branch = params.branch ?? this.config.branch ?? "main";
         const [pullRequests, commits] = await Promise.all([
-            this.fetchPullRequests(params.from, params.to),
+            this.fetchPullRequests(params.from, params.to, branch),
             this.fetchCommits(params.from, params.to, branch),
         ]);
         return {
@@ -70,7 +70,7 @@ export class GitHubProvider implements VCSProvider {
         return (data.files ?? []).map(f => f.filename);
     }
 
-    private async fetchPullRequests(from: Date | undefined, to: Date): Promise<PullRequest[]> {
+    private async fetchPullRequests(from: Date | undefined, to: Date, branch: string): Promise<PullRequest[]> {
         const results: PullRequest[] = [];
         let page = 1;
         const perPage = 100;
@@ -82,7 +82,7 @@ export class GitHubProvider implements VCSProvider {
         outer: while (true) {
             const url =
                 `https://api.github.com/repos/${this.config.owner}/${this.config.repo}/pulls` +
-                `?state=closed&sort=updated&direction=desc&per_page=${perPage}&page=${page}`;
+                `?state=closed&base=${encodeURIComponent(branch)}&sort=updated&direction=desc&per_page=${perPage}&page=${page}`;
 
             const data = await this.get<GitHubPR[]>(url);
             if (data.length === 0) break;

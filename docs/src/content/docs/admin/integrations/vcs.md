@@ -10,25 +10,23 @@ With the AI features on, it shows a summary of them too ([AI Features Guide](/vi
 
 ## 1. Connect and save
 
-| Field | Meaning |
-|---|---|
-| Provider | GitHub or GitLab |
-| Token | A personal access token that can read the repository (GitLab: scope `read_api`) |
-| Branch | The branch whose commits are followed (e.g. `main`) |
-
-GitHub also takes:
+### GitHub
 
 | Field | Meaning |
 |---|---|
 | Owner | The repository's owner (an organization or a user) |
 | Repository | The repository name |
+| Token | A personal access token that can read the repository |
+| Branch | The branch whose commits and merges are followed (e.g. `main`) |
 
-GitLab also takes:
+### GitLab
 
 | Field | Meaning |
 |---|---|
 | URL | The GitLab server, e.g. `https://gitlab.com` or your own GitLab's URL |
 | Project | The project's path (`group/project`) or its numeric ID |
+| Token | A personal access token with the scope `read_api` |
+| Branch | The branch whose commits and merges are followed (e.g. `main`) |
 
 1. Pick the Provider and fill in the fields.
 2. Press Test & save.

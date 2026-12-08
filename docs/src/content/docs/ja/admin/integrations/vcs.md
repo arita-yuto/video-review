@@ -10,25 +10,23 @@ AI 機能を有効にしていると、その要約も出ます（[AI 機能ガ�
 
 ## 1. Test & save で接続
 
-| 項目 | 内容 |
-|---|---|
-| Provider | GitHub か GitLab |
-| Token | リポジトリを読める Personal access token（GitLab はスコープ `read_api`） |
-| Branch | コミットを辿るブランチ（例 `main`） |
-
-GitHub ではさらに次を入れます
+### GitHub
 
 | 項目 | 内容 |
 |---|---|
 | Owner | リポジトリのオーナー（組織名かユーザー名） |
 | Repository | リポジトリ名 |
+| Token | リポジトリを読める Personal access token |
+| Branch | コミットとマージを辿るブランチ（例 `main`） |
 
-GitLab ではさらに次を入れます
+### GitLab
 
 | 項目 | 内容 |
 |---|---|
 | URL | GitLab のサーバー（例 `https://gitlab.com`、自前の GitLab ならその URL） |
 | Project | プロジェクトのパス（`group/project`）か数字の ID |
+| Token | スコープ `read_api` の Personal access token |
+| Branch | コミットとマージを辿るブランチ（例 `main`） |
 
 1. Provider を選び、項目を入力します
 2. Test & save を押します

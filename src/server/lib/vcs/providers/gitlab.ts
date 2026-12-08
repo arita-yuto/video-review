@@ -21,9 +21,9 @@ type GitLabMR = {
 
 type GitLabCommit = {
     id: string;
-    short_id: string;
     title: string;
     author_name: string;
+    author_email: string;
     committed_date: string;
     web_url: string;
 };
@@ -31,6 +31,9 @@ type GitLabCommit = {
 type GitLabDiff = {
     new_path: string;
 };
+
+// Project and group access tokens act as bot users named project_<id>_bot_<suffix>, also the local part of their commit email.
+const BOT_ACCOUNT = /^(project|group)_\d+_bot/;
 
 export class GitLabProvider implements VCSProvider {
     readonly name: string;
@@ -86,8 +89,7 @@ export class GitLabProvider implements VCSProvider {
                     continue;
                 }
 
-                // Project and group access tokens act as bot users named project_<id>_bot_<suffix>.
-                if (mr.author && /^(project|group)_\d+_bot/.test(mr.author.username)) {
+                if (mr.author && BOT_ACCOUNT.test(mr.author.username)) {
                     continue;
                 }
 
@@ -133,9 +135,13 @@ export class GitLabProvider implements VCSProvider {
             }
 
             for (const c of commitPage) {
+                if (BOT_ACCOUNT.test(c.author_email)) {
+                    continue;
+                }
+
                 results.push({
                     hash: c.id,
-                    shortHash: c.short_id,
+                    shortHash: c.id.slice(0, 7),
                     message: c.title,
                     author: c.author_name,
                     committedAt: new Date(c.committed_date),
