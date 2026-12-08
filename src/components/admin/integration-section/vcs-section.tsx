@@ -9,10 +9,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { FieldRow, IntegrationForm } from "@/components/admin/integration-section/integration-form";
 import { useIntegrationSettings } from "@/components/admin/integration-section/use-integration-settings";
 
-type Provider = "github";
+type Provider = "github" | "gitlab";
 
-const PROVIDERS: { value: Provider; label: string }[] = [
-    { value: "github", label: "GitHub" },
+const PROVIDERS: { value: Provider; label: string; fields: string[] }[] = [
+    { value: "github", label: "GitHub", fields: ["owner", "repo", "token", "branch"] },
+    { value: "gitlab", label: "GitLab", fields: ["baseUrl", "project", "token", "branch"] },
 ];
 
 // Each provider keeps its own settings; only the one in use is used.
@@ -64,7 +65,7 @@ function ProviderForm({ provider, inUse, switchFailed, onPick, onUse }: {
 
     const field = (name: string) => {
         const props = settings.field(name);
-        return <FieldRow label={t(name)} htmlFor={props.id}><Input {...props} /></FieldRow>;
+        return <FieldRow key={name} label={t(name)} htmlFor={props.id}><Input {...props} /></FieldRow>;
     };
 
     return (
@@ -87,10 +88,7 @@ function ProviderForm({ provider, inUse, switchFailed, onPick, onUse }: {
                 </Button>
             </FieldRow>
 
-            {field("owner")}
-            {field("repo")}
-            {field("token")}
-            {field("branch")}
+            {PROVIDERS.find(({ value }) => value === provider)!.fields.map(field)}
             {switchFailed && <p className="text-sm text-destructive">{t("switchFailed")}</p>}
         </IntegrationForm>
     );

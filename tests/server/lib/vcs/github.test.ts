@@ -41,14 +41,24 @@ function makeCommit(overrides: Partial<{
     };
 }
 
+function pageResponse(url: string, data: object[], hasNext: boolean) {
+    const headers = new Headers();
+
+    if (hasNext) {
+        const next = new URL(url);
+        next.searchParams.set("page", String(Number(next.searchParams.get("page") ?? 1) + 1));
+        headers.set("link", `<${next}>; rel="next"`);
+    }
+
+    return { ok: true, headers, json: async () => data };
+}
+
+// Each page answers a separate listing (PRs, then commits), so none of them links to a next page.
 function mockFetch(...pages: object[][]) {
     let call = 0;
-    return vi.fn(async () => {
+    return vi.fn(async (url: string) => {
         const data = pages[Math.min(call++, pages.length - 1)];
-        return {
-            ok: true,
-            json: async () => data,
-        };
+        return pageResponse(url, data, false);
     });
 }
 
@@ -56,13 +66,11 @@ function mockFetchByUrl(prPages: object[][], commitPages: object[][]) {
     const prCall = { count: 0 };
     const commitCall = { count: 0 };
     return vi.fn(async (url: string) => {
-        let data: object[];
-        if ((url as string).includes("/pulls")) {
-            data = prPages[Math.min(prCall.count++, prPages.length - 1)];
-        } else {
-            data = commitPages[Math.min(commitCall.count++, commitPages.length - 1)];
-        }
-        return { ok: true, json: async () => data };
+        const isPulls = url.includes("/pulls");
+        const pages = isPulls ? prPages : commitPages;
+        const call = isPulls ? prCall : commitCall;
+        const index = Math.min(call.count++, pages.length - 1);
+        return pageResponse(url, pages[index], index < pages.length - 1);
     });
 }
 
@@ -225,8 +233,7 @@ describe("GitHubProvider", () => {
         const from = new Date("2026-03-10T00:00:00Z");
         const to   = new Date("2026-03-20T00:00:00Z");
 
-        // Fill page 1 with 100 old PRs (updated recently → updated_at check won't break, merged_at check → continue)
-        // This forces page 2 to be fetched, where the in-range PR lives.
+        // Page 1 holds 100 old PRs updated recently and links to page 2, where the in-range PR lives.
         const page1 = Array.from({ length: 100 }, (_, i) =>
             makePR({ number: 200 + i, title: `Old PR ${i}`, merged_at: "2026-01-01T00:00:00Z", updated_at: "2026-03-19T00:00:00Z" })
         );

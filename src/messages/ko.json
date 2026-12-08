@@ -507,6 +507,8 @@
                 "inUse": "사용 중",
                 "owner": "소유자",
                 "repo": "저장소",
+                "baseUrl": "URL",
+                "project": "프로젝트",
                 "token": "토큰",
                 "branch": "브랜치",
                 "switchFailed": "프로바이더 전환에 실패했습니다",

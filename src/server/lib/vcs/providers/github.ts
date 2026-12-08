@@ -45,7 +45,7 @@ export class GitHubProvider implements VCSProvider {
     async getChanges(params: GetChangesParams): Promise<ChangeSet> {
         const branch = params.branch ?? this.config.branch ?? "main";
         const [pullRequests, commits] = await Promise.all([
-            this.fetchPullRequests(params.from, params.to),
+            this.fetchPullRequests(params.from, params.to, branch),
             this.fetchCommits(params.from, params.to, branch),
         ]);
         return {
@@ -56,21 +56,50 @@ export class GitHubProvider implements VCSProvider {
     }
 
     async fetchMergeFiles(mergeId: string): Promise<string[]> {
-        const url =
-            `https://api.github.com/repos/${this.config.owner}/${this.config.repo}/pulls/${mergeId}/files` +
-            `?per_page=100`;
-        const data = await this.get<GitHubFile[]>(url);
-        return data.map(f => f.filename);
+        const files: string[] = [];
+        let page = 1;
+        const perPage = 100;
+
+        while (true) {
+            const url =
+                `https://api.github.com/repos/${this.config.owner}/${this.config.repo}/pulls/${mergeId}/files` +
+                `?per_page=${perPage}&page=${page}`;
+
+            const { data, hasNext } = await this.get<GitHubFile[]>(url);
+            files.push(...data.map(f => f.filename));
+
+            if (!hasNext) {
+                break;
+            }
+            page++;
+        }
+
+        return files;
     }
 
     async fetchCommitFiles(hash: string): Promise<string[]> {
-        const url =
-            `https://api.github.com/repos/${this.config.owner}/${this.config.repo}/commits/${hash}`;
-        const data = await this.get<{ files?: GitHubFile[] }>(url);
-        return (data.files ?? []).map(f => f.filename);
+        const files: string[] = [];
+        let page = 1;
+        const perPage = 100;
+
+        while (true) {
+            const url =
+                `https://api.github.com/repos/${this.config.owner}/${this.config.repo}/commits/${hash}` +
+                `?per_page=${perPage}&page=${page}`;
+
+            const { data, hasNext } = await this.get<{ files?: GitHubFile[] }>(url);
+            files.push(...(data.files ?? []).map(f => f.filename));
+
+            if (!hasNext) {
+                break;
+            }
+            page++;
+        }
+
+        return files;
     }
 
-    private async fetchPullRequests(from: Date | undefined, to: Date): Promise<PullRequest[]> {
+    private async fetchPullRequests(from: Date | undefined, to: Date, branch: string): Promise<PullRequest[]> {
         const results: PullRequest[] = [];
         let page = 1;
         const perPage = 100;
@@ -82,10 +111,9 @@ export class GitHubProvider implements VCSProvider {
         outer: while (true) {
             const url =
                 `https://api.github.com/repos/${this.config.owner}/${this.config.repo}/pulls` +
-                `?state=closed&sort=updated&direction=desc&per_page=${perPage}&page=${page}`;
+                `?state=closed&base=${encodeURIComponent(branch)}&sort=updated&direction=desc&per_page=${perPage}&page=${page}`;
 
-            const data = await this.get<GitHubPR[]>(url);
-            if (data.length === 0) break;
+            const { data, hasNext } = await this.get<GitHubPR[]>(url);
 
             for (const pr of data) {
                 if (from && new Date(pr.updated_at) < from) break outer;
@@ -108,7 +136,9 @@ export class GitHubProvider implements VCSProvider {
                 });
             }
 
-            if (data.length < perPage) break;
+            if (!hasNext) {
+                break;
+            }
             page++;
         }
 
@@ -128,8 +158,7 @@ export class GitHubProvider implements VCSProvider {
                 `https://api.github.com/repos/${this.config.owner}/${this.config.repo}/commits` +
                 `?sha=${branch}${sinceParam}${untilParam}&per_page=${perPage}&page=${page}`;
 
-            const data = await this.get<GitHubCommit[]>(url);
-            if (data.length === 0) break;
+            const { data, hasNext } = await this.get<GitHubCommit[]>(url);
 
             for (const c of data) {
                 if (c.commit?.author?.name.includes("[bot]")) continue;
@@ -146,14 +175,16 @@ export class GitHubProvider implements VCSProvider {
                 });
             }
 
-            if (data.length < perPage) break;
+            if (!hasNext) {
+                break;
+            }
             page++;
         }
 
         return results;
     }
 
-    private async get<T>(url: string): Promise<T> {
+    private async get<T>(url: string): Promise<{ data: T; hasNext: boolean }> {
         const res = await fetch(url, {
             headers: {
                 Authorization: `Bearer ${this.config.token}`,
@@ -167,6 +198,7 @@ export class GitHubProvider implements VCSProvider {
             const reason = body?.message ?? res.statusText;
             throw new ServerError(`GitHub API error: ${res.status} ${reason} — ${url}`, 502);
         }
-        return res.json() as Promise<T>;
+        const data = await res.json() as T;
+        return { data, hasNext: res.headers.get("link")?.includes('rel="next"') ?? false };
     }
 }

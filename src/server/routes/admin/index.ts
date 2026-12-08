@@ -10,7 +10,7 @@ import { usersImportRouter } from "@/server/routes/admin/users-import";
 import { videosExportRouter } from "@/server/routes/admin/videos-export";
 import { videosImportRouter } from "@/server/routes/admin/videos-import";
 import { getVCSProvider } from "@/server/lib/integrations/vcs";
-import { listUTCDays, upsertMerge, upsertCommit } from "@/server/lib/vcs/cache";
+import { limitProviderCall, listUTCDays, upsertMerge, upsertCommit } from "@/server/lib/vcs/cache";
 import { authorize, isInitialized } from "@/server/lib/token";
 import { ServerError } from "@/server/lib/server-error";
 import { errorResponse } from "@/server/lib/openapi/error-response";
@@ -440,7 +440,7 @@ export const adminRouter = createRouter()
                 const dayEnd = new Date(day.getTime() + 86_400_000);
                 let changeSet;
                 try {
-                    changeSet = await provider.getChanges({ from: day, to: dayEnd });
+                    changeSet = await limitProviderCall(() => provider.getChanges({ from: day, to: dayEnd }));
                 } catch (err) {
                     return { day: day.toISOString(), fetched: 0, skipped: 0, failed: 1, errors: [String(err)] };
                 }

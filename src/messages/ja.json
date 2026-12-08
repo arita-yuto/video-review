@@ -507,6 +507,8 @@
                 "inUse": "使用中",
                 "owner": "Owner",
                 "repo": "Repository",
+                "baseUrl": "URL",
+                "project": "Project",
                 "token": "Token",
                 "branch": "Branch",
                 "switchFailed": "使用中の Provider の切り替えに失敗しました",

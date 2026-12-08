@@ -24,6 +24,32 @@ export function listUTCDays(from: Date, to: Date): Date[] {
 
 const dayInFlight = new Map<string, Promise<void>>();
 
+// Caps simultaneous VCS API calls: GitHub's secondary rate limit refuses bursts, and self-hosted servers carry the load.
+let activeProviderCalls = 0;
+const waitingProviderCalls: (() => void)[] = [];
+
+export async function limitProviderCall<T>(call: () => Promise<T>): Promise<T> {
+    const maxProviderCalls = 6;
+
+    if (activeProviderCalls < maxProviderCalls) {
+        activeProviderCalls++;
+    } else {
+        await new Promise<void>(resolve => waitingProviderCalls.push(resolve));
+    }
+
+    try {
+        return await call();
+    } finally {
+        // A waiting call takes over this slot, so the count only drops when nobody is waiting.
+        const next = waitingProviderCalls.shift();
+        if (next) {
+            next();
+        } else {
+            activeProviderCalls--;
+        }
+    }
+}
+
 /**
  * Fetches any UTC days in [rangeFrom, rangeTo] not yet in VCSFetchedRange,
  * then upserts results into VCSCachedMerge / VCSCachedCommit.
@@ -79,7 +105,7 @@ async function fetchDay(provider: VCSProvider, repoName: string, day: Date): Pro
 
     try {
         const dayEnd = addUTCDays(day, 1);
-        const changeSet = await provider.getChanges({ from: day, to: dayEnd });
+        const changeSet = await limitProviderCall(() => provider.getChanges({ from: day, to: dayEnd }));
 
         await Promise.all([
             ...changeSet.pullRequests.map(pr => upsertMerge(provider, repoName, pr)),
@@ -105,7 +131,7 @@ export async function upsertMerge(provider: VCSProvider, repoName: string, pr: P
     const alreadyCached = existing?.filesFetchedAt != null;
     const files = alreadyCached
         ? existing!.files
-        : (provider.fetchMergeFiles ? await provider.fetchMergeFiles(pr.id) : []);
+        : (provider.fetchMergeFiles ? await limitProviderCall(() => provider.fetchMergeFiles!(pr.id)) : []);
     const filesFetchedAt = alreadyCached ? existing!.filesFetchedAt : new Date();
 
     await prisma.vCSCachedMerge.upsert({
@@ -131,7 +157,7 @@ export async function upsertCommit(provider: VCSProvider, repoName: string, comm
     const alreadyCached = existing?.filesFetchedAt != null;
     const files = alreadyCached
         ? existing!.files
-        : (provider.fetchCommitFiles ? await provider.fetchCommitFiles(commit.hash) : []);
+        : (provider.fetchCommitFiles ? await limitProviderCall(() => provider.fetchCommitFiles!(commit.hash)) : []);
     const filesFetchedAt = alreadyCached ? existing!.filesFetchedAt : new Date();
 
     await prisma.vCSCachedCommit.upsert({

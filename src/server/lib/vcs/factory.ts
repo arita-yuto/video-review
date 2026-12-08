@@ -6,7 +6,7 @@ import { PerforceProvider } from "@/server/lib/vcs/providers/perforce";
 
 export type VCSProviderConfig =
     | { provider: "github";   owner: string; repo: string; token: string; branch?: string }
-    | { provider: "gitlab";   projectId: string; token: string; branch?: string }
+    | { provider: "gitlab";   baseUrl: string; project: string; token: string; branch?: string }
     | { provider: "svn";      repoUrl: string; username?: string; password?: string }
     | { provider: "perforce"; serverUrl: string; user: string; token: string };
 
