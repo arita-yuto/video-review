@@ -24,12 +24,15 @@ vi.mock("@/server/lib/token", () => ({
     getApiSecretHash: vi.fn(),
 }));
 vi.mock("@/server/lib/storage", () => ({ VideoReviewStorage: storageMock }));
-vi.mock("@/server/lib/integrations/general", () => ({ getResolutionPresets: vi.fn(async () => []) }));
+vi.mock("@/server/lib/integrations/general", async (importOriginal) => ({
+    ...await importOriginal<typeof import("@/server/lib/integrations/general")>(),
+    getResolutionPresets: vi.fn(async () => []),
+}));
 
-import { maintenanceRouter } from "@/server/routes/admin/maintenance";
+import { api } from "@/server";
 
 function purgeRequest(revision = 2) {
-    return maintenanceRouter.request("http://localhost/video/purge", {
+    return api("/admin/maintenance/video/purge", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ videoId: "video-1", revision: String(revision) }),

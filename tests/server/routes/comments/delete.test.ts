@@ -18,10 +18,10 @@ vi.mock("@/server/lib/token", async (importOriginal) => ({
 }));
 vi.mock("@/server/lib/storage", () => ({ VideoReviewStorage: { deleteObject: deleteObjectMock } }));
 
-import { commentsRouter } from "@/server/routes/comments";
+import { api } from "@/server";
 
 function patch(body: object) {
-    return commentsRouter.request("http://localhost/", {
+    return api("/comments", {
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ id: "comment-1", ...body }),

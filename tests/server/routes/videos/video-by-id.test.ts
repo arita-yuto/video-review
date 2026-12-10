@@ -1,11 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
-import { OpenAPIHono as Hono } from "@hono/zod-openapi";
 import { prisma } from "@/server/lib/db";
-import { videoByIdRouter } from "@/server/routes/videos/[id]";
+import { api } from "@/server";
 
 vi.mock("@/server/lib/token", async (importOriginal) => {
-    const { withAuthorizePass } = await import("../../../mocks/authorize");
+    const { withAuthorizePass } = await import("@tests/mocks/authorize");
     return withAuthorizePass(await importOriginal<typeof import("@/server/lib/token")>());
 });
 
@@ -57,9 +56,6 @@ async function createVideoWithRevisions() {
 
 describe("videos videoByIdRouter (DB)", () => {
     const notFoundId = randomUUID();
-    const app = new Hono();
-    app.route("/videos/:id", videoByIdRouter);
-
     let videoId = "";
 
     beforeAll(async () => {
@@ -82,7 +78,7 @@ describe("videos videoByIdRouter (DB)", () => {
     });
 
     it("returns video with revisions for existing id", async () => {
-        const res = await app.request(`http://localhost/videos/${videoId}`, { method: "GET" });
+        const res = await api(`/videos/${videoId}`, { method: "GET" });
         expect(res.status).toBe(200);
 
         const body = (await res.json()) as { id: string; revisions: Array<{ revision: number }> };
@@ -91,13 +87,13 @@ describe("videos videoByIdRouter (DB)", () => {
     });
 
     it("returns 404 when video is not found", async () => {
-        const res = await app.request(`http://localhost/videos/${notFoundId}`, { method: "GET" });
+        const res = await api(`/videos/${notFoundId}`, { method: "GET" });
         expect(res.status).toBe(404);
         await expect(res.json()).resolves.toEqual({ error: "Video not found" });
     });
 
     it("returns latest revision for existing id", async () => {
-        const res = await app.request(`http://localhost/videos/${videoId}/latest`, { method: "GET" });
+        const res = await api(`/videos/${videoId}/latest`, { method: "GET" });
         expect(res.status).toBe(200);
 
         const body = (await res.json()) as { videoId: string; revision: number };
@@ -106,13 +102,13 @@ describe("videos videoByIdRouter (DB)", () => {
     });
 
     it("returns 404 when latest revision does not exist", async () => {
-        const res = await app.request(`http://localhost/videos/${notFoundId}/latest`, { method: "GET" });
+        const res = await api(`/videos/${notFoundId}/latest`, { method: "GET" });
         expect(res.status).toBe(404);
         await expect(res.json()).resolves.toEqual({ error: "No revisions found" });
     });
 
     it("returns all revisions for existing id in descending order", async () => {
-        const res = await app.request(`http://localhost/videos/${videoId}/revisions`, { method: "GET" });
+        const res = await api(`/videos/${videoId}/revisions`, { method: "GET" });
         expect(res.status).toBe(200);
 
         const body = (await res.json()) as Array<{ revision: number }>;

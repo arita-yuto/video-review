@@ -20,10 +20,10 @@ const authorizeMock = vi.hoisted(() => vi.fn());
 vi.mock("@/server/lib/db", () => ({ prisma: prismaMock }));
 vi.mock("@/server/lib/token", () => ({ authorize: authorizeMock }));
 
-import { userRouter } from "@/server/routes/user";
+import { api } from "@/server";
 
 function updateRequest(body: unknown) {
-    return userRouter.request("http://localhost/update", {
+    return api("/user/update", {
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
@@ -43,10 +43,6 @@ describe("PATCH /update", () => {
     });
 
     it("rejects an unauthenticated caller before touching the database", async () => {
-        // authorize throws; the route lets it propagate to app.onError, so at this
-        // subrouter level the status is Hono's default rather than the mapped 401
-        // (that mapping is covered in tests/server/server-error.test.ts). What
-        // matters here is that no profile write happens.
         authorizeMock.mockRejectedValue(new ServerError("unauthorized", 401));
 
         await updateRequest({ userId: "user-a", displayName: "A renamed" });
@@ -106,9 +102,6 @@ describe("PATCH /update", () => {
 
         const res = await updateRequest({ userId: "user-a", pass: "new-pass-123", currentPass: "wrong-pass" });
 
-        // The guard throws ServerError(403); at this subrouter level the throw surfaces
-        // as Hono's default status (the 403 mapping via app.onError is covered elsewhere).
-        // What matters is that no password write happens.
         expect(res.status).not.toBe(200);
         expect(prismaMock.identity.update).not.toHaveBeenCalled();
     });

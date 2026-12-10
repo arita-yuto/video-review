@@ -20,18 +20,18 @@ vi.mock("@/server/lib/db", () => ({
 }));
 
 // Re-imported per test so each starts with an empty secret cache.
-let adminRouter: typeof import("@/server/routes/admin").adminRouter;
+let api: typeof import("@/server").api;
 
 const OLD_TOKEN = "old-api-token";
 
 function statusRequest(token: string) {
-    return adminRouter.request("http://localhost/maintenance/api-token/status", {
+    return api("/admin/maintenance/api-token/status", {
         headers: { "x-api-token": token },
     });
 }
 
 async function rotate(token: string): Promise<string> {
-    const res = await adminRouter.request("http://localhost/maintenance/api-token/rotate", {
+    const res = await api("/admin/maintenance/api-token/rotate", {
         method: "POST",
         headers: { "x-api-token": token },
     });
@@ -42,7 +42,7 @@ async function rotate(token: string): Promise<string> {
 describe("POST /maintenance/api-token/rotate", () => {
     beforeEach(async () => {
         vi.resetModules();
-        ({ adminRouter } = await import("@/server/routes/admin"));
+        ({ api } = await import("@/server"));
 
         secrets.clear();
         secrets.set("API_TOKEN", hash("sha256", OLD_TOKEN));

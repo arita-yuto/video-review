@@ -9,13 +9,8 @@ vi.mock("@/server/lib/token", async (importOriginal) => ({
 }));
 vi.mock("@/server/lib/storage", () => ({ VideoReviewStorage: { deleteObject: vi.fn(async () => true) } }));
 
-import { OpenAPIHono } from "@hono/zod-openapi";
 import { prisma } from "@/server/lib/db";
-import { handleServerError } from "@/server/lib/server-error";
-import { commentsRouter } from "@/server/routes/comments";
-
-const app = new OpenAPIHono().route("/", commentsRouter);
-app.onError(handleServerError);
+import { api } from "@/server";
 
 // The token's name differs from the User row, which is where userName comes from.
 const viewer = (id: string) => ({
@@ -35,7 +30,7 @@ describe("comment reactions (DB)", () => {
     async function thumbsUp(caller: Caller, pressed: boolean) {
         authorizeMock.mockResolvedValue(caller);
 
-        return app.request(`http://localhost/${commentId}/reactions/thumbsUp`, {
+        return api(`/comments/${commentId}/reactions/thumbsUp`, {
             method: pressed ? "PUT" : "DELETE",
         });
     }

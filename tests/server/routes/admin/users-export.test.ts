@@ -11,7 +11,7 @@ const authorizeMock = vi.hoisted(() => vi.fn());
 vi.mock("@/server/lib/db", () => ({ prisma: prismaMock }));
 vi.mock("@/server/lib/token", () => ({ authorize: authorizeMock }));
 
-import { usersExportRouter } from "@/server/routes/admin/users-export";
+import { api } from "@/server";
 
 describe("GET /users/export", () => {
     beforeEach(() => {
@@ -24,7 +24,7 @@ describe("GET /users/export", () => {
     });
 
     it("lists only password users, with the pass column left empty", async () => {
-        const res = await usersExportRouter.request("http://localhost/");
+        const res = await api("/admin/users/export");
 
         expect(res.status).toBe(200);
         const bytes = new Uint8Array(await res.arrayBuffer());

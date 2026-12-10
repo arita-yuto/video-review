@@ -1,9 +1,8 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
-import { OpenAPIHono } from "@hono/zod-openapi";
 import { prisma } from "@/server/lib/db";
-import { handleServerError, ServerError } from "@/server/lib/server-error";
-import { moveRouter } from "@/server/routes/videos/move";
+import { ServerError } from "@/server/lib/server-error";
+import { api } from "@/server";
 
 // Signed in as an admin unless a test says otherwise; refusing other roles is the real
 // authorize's job, so the mock refuses whenever the route doesn't list the caller's role.
@@ -22,9 +21,6 @@ vi.mock("@/server/lib/token", async (importOriginal) => {
     };
 });
 
-const app = new OpenAPIHono().route("/move", moveRouter);
-app.onError(handleServerError);
-
 const createdVideoIds: string[] = [];
 
 async function createVideo(folderKey: string, title: string, deleted = false) {
@@ -35,7 +31,7 @@ async function createVideo(folderKey: string, title: string, deleted = false) {
 }
 
 function move(body: { videos?: { id: string; folderKey: string }[]; folders?: { from: string; to: string }[] }) {
-    return app.request("http://localhost/move", {
+    return api("/videos/move", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),

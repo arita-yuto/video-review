@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/server/lib/db";
-import { listRouter } from "@/server/routes/videos/list";
+import { api } from "@/server";
 
 vi.mock("@/server/lib/token", async (importOriginal) => {
-    const { withAuthorizePass } = await import("../../../mocks/authorize");
+    const { withAuthorizePass } = await import("@tests/mocks/authorize");
     return withAuthorizePass(await importOriginal<typeof import("@/server/lib/token")>());
 });
 
@@ -116,8 +116,8 @@ describe("videos listRouter (DB)", () => {
     });
 
     it("returns only non-deleted videos for filterTree", async () => {
-        const res = await listRouter.request(
-            `http://localhost/?filterTree=${encodeURIComponent(folderKey)}`,
+        const res = await api(
+            `/videos?filterTree=${encodeURIComponent(folderKey)}`,
             { method: "GET" },
         );
         expect(res.status).toBe(200);
@@ -131,8 +131,8 @@ describe("videos listRouter (DB)", () => {
     });
 
     it("filters by latestRevision tags", async () => {
-        const res = await listRouter.request(
-            `http://localhost/?tags=${encodeURIComponent(uniqueTag)}`,
+        const res = await api(
+            `/videos?tags=${encodeURIComponent(uniqueTag)}`,
             { method: "GET" },
         );
         expect(res.status).toBe(200);
@@ -145,8 +145,8 @@ describe("videos listRouter (DB)", () => {
     });
 
     it("filters by a partial issue key on non-deleted comments", async () => {
-        const res = await listRouter.request(
-            `http://localhost/?filterIssue=${encodeURIComponent(`${issueKey}-1`)}`,
+        const res = await api(
+            `/videos?filterIssue=${encodeURIComponent(`${issueKey}-1`)}`,
             { method: "GET" },
         );
         expect(res.status).toBe(200);
@@ -170,8 +170,8 @@ describe("videos listRouter (DB)", () => {
             },
         }));
 
-        const { listRouter: mockedListRouter } = await import("@/server/routes/videos/list");
-        const res = await mockedListRouter.request("http://localhost/", { method: "GET" });
+        const { api: mockedApi } = await import("@/server");
+        const res = await mockedApi("/videos", { method: "GET" });
 
         expect(res.status).toBe(500);
         await expect(res.json()).resolves.toEqual({ error: "Failed to fetch videos" });

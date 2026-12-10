@@ -6,7 +6,7 @@ vi.mock("@/server/lib/token", () => {
     };
 });
 
-import { verifyRouter } from "@/server/routes/auth/verify";
+import { api } from "@/server";
 import { verifyToken } from "@/server/lib/token";
 
 describe("verifyRouter", () => {
@@ -16,7 +16,7 @@ describe("verifyRouter", () => {
             role: "admin",
         } as any);
 
-        const res = await verifyRouter.request("http://localhost/", {
+        const res = await api("/auth/verify", {
             method: "POST",
             headers: {
                 "content-type": "application/json",
@@ -35,7 +35,7 @@ describe("verifyRouter", () => {
     });
 
     it("returns 400 when token is missing", async () => {
-        const res = await verifyRouter.request("http://localhost/", {
+        const res = await api("/auth/verify", {
             method: "POST",
             headers: {
                 "content-type": "application/json",

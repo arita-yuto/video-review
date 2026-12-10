@@ -19,12 +19,12 @@ const prismaMock = vi.hoisted(() => ({
 
 vi.mock("@/server/lib/db", () => ({ prisma: prismaMock }));
 
-import { adminRouter } from "@/server/routes/admin";
+import { api } from "@/server";
 
 const VALID = { email: "admin@example.com", pass: "bootstrap-pass" };
 
 function bootstrapRequest(body: unknown) {
-    return adminRouter.request("http://localhost/bootstrap", {
+    return api("/admin/bootstrap", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
@@ -113,7 +113,7 @@ describe("GET /maintenance/status", () => {
         prismaMock.user.count.mockImplementation(async (args) => (args?.where?.role === "admin" ? 0 : 1));
         prismaMock.systemSecret.findUnique.mockResolvedValue(null);
 
-        const res = await adminRouter.request("http://localhost/maintenance/status");
+        const res = await api("/admin/maintenance/status");
 
         expect(res.status).toBe(200);
         await expect(res.json()).resolves.toMatchObject({ initialized: true, hasAdmin: false });

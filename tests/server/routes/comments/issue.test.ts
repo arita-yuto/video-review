@@ -26,9 +26,12 @@ const authorizeMock = vi.hoisted(() => vi.fn());
 
 vi.mock("@/server/lib/db", () => ({ prisma: prismaMock }));
 vi.mock("@/server/lib/env", () => ({ env: envMock }));
-vi.mock("@/server/lib/token", () => ({ authorize: authorizeMock }));
+vi.mock("@/server/lib/token", async (importOriginal) => ({
+    ...await importOriginal<typeof import("@/server/lib/token")>(),
+    authorize: authorizeMock,
+}));
 
-import { commentsRouter } from "@/server/routes/comments";
+import { api } from "@/server";
 
 const COMMENT = {
     id: "comment-1",
@@ -61,8 +64,7 @@ function issueRequest(fields: Record<string, string> = {}, file?: File) {
     form.set("issueType", "Bug");
     for (const [k, v] of Object.entries(fields)) form.set(k, v);
     if (file) form.set("file", file);
-    // Goes through the parent router because that is where the ":id" segment is mounted.
-    return new Request("http://localhost/comment-1/issue", { method: "POST", body: form });
+    return api("/comments/comment-1/issue", { method: "POST", body: form });
 }
 
 describe("POST /comments/:id/issue", () => {
@@ -81,7 +83,7 @@ describe("POST /comments/:id/issue", () => {
     it("creates the issue from the comment as the caller and links its key to the comment", async () => {
         const calls = stubJira("VR-42");
 
-        const res = await commentsRouter.request(issueRequest());
+        const res = await issueRequest();
 
         expect(res.status).toBe(200);
         const body = await res.json();
@@ -111,7 +113,7 @@ describe("POST /comments/:id/issue", () => {
         const firstLine = "x".repeat(300);
         prismaMock.videoComment.findUnique.mockResolvedValue({ ...COMMENT, comment: `\n${firstLine}\nsecond line` });
 
-        const res = await commentsRouter.request(issueRequest());
+        const res = await issueRequest();
 
         expect(res.status).toBe(200);
         const fields = JSON.parse(calls[0].init.body as string).fields;
@@ -123,7 +125,7 @@ describe("POST /comments/:id/issue", () => {
         const calls = stubJira("VR-7");
         const file = new File([new Uint8Array([1, 2, 3])], "screenshot.png", { type: "image/png" });
 
-        const res = await commentsRouter.request(issueRequest({}, file));
+        const res = await issueRequest({}, file);
 
         expect(res.status).toBe(200);
         expect(calls).toHaveLength(2);
@@ -136,7 +138,7 @@ describe("POST /comments/:id/issue", () => {
         const token = envMock.JIRA_API_TOKEN;
         envMock.JIRA_API_TOKEN = "";
         try {
-            const res = await commentsRouter.request(issueRequest());
+            const res = await issueRequest();
 
             expect(res.status).toBe(500);
             expect(calls).toHaveLength(0);
@@ -150,7 +152,7 @@ describe("POST /comments/:id/issue", () => {
         const calls = stubJira();
         prismaMock.videoComment.findUnique.mockResolvedValue(null);
 
-        const res = await commentsRouter.request(issueRequest());
+        const res = await issueRequest();
 
         expect(res.status).toBe(404);
         expect(calls).toHaveLength(0);
@@ -160,7 +162,7 @@ describe("POST /comments/:id/issue", () => {
         const calls = stubJira();
         authorizeMock.mockRejectedValue(new ServerError("unauthorized", 401));
 
-        const res = await commentsRouter.request(issueRequest());
+        const res = await issueRequest();
 
         expect(res.status).toBe(401);
         expect(calls).toHaveLength(0);

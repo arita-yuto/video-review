@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/server/lib/db";
-import { foldersRouter } from "@/server/routes/videos/folders";
+import { api } from "@/server";
 
 vi.mock("@/server/lib/token", async (importOriginal) => {
-    const { withAuthorizePass } = await import("../../../mocks/authorize");
+    const { withAuthorizePass } = await import("@tests/mocks/authorize");
     return withAuthorizePass(await importOriginal<typeof import("@/server/lib/token")>());
 });
 
@@ -42,7 +42,7 @@ describe("videos foldersRouter (DB)", () => {
     });
 
     it("returns unique folder keys in ascending order", async () => {
-        const res = await foldersRouter.request("http://localhost/", { method: "GET" });
+        const res = await api("/videos/folders", { method: "GET" });
         expect(res.status).toBe(200);
 
         const body = (await res.json()) as string[];
@@ -61,8 +61,8 @@ describe("videos foldersRouter (DB)", () => {
             },
         }));
 
-        const { foldersRouter: mockedFoldersRouter } = await import("@/server/routes/videos/folders");
-        const res = await mockedFoldersRouter.request("http://localhost/", { method: "GET" });
+        const { api: mockedApi } = await import("@/server");
+        const res = await mockedApi("/videos/folders", { method: "GET" });
 
         expect(res.status).toBe(500);
         await expect(res.json()).resolves.toEqual({ error: "Failed to fetch folders" });
@@ -82,7 +82,7 @@ describe("videos foldersRouter rename (DB)", () => {
     });
 
     function rename(body: { from: string; to: string }) {
-        return foldersRouter.request("http://localhost/", {
+        return api("/videos/folders", {
             method: "PATCH",
             headers: { "content-type": "application/json" },
             body: JSON.stringify(body),
