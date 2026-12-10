@@ -2,7 +2,7 @@ import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { prisma } from "@/server/lib/db";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { authorize, userIdOf } from "@/server/lib/token";
+import { userIdOf } from "@/server/lib/token";
 
 export const seenRouter = createRouter()
     .openapi(createRoute({
@@ -33,7 +33,7 @@ export const seenRouter = createRouter()
             403: errorResponse("Forbidden"),
         },
     }), async (c) => {
-        const userId = userIdOf(await authorize(c.req.raw, ["viewer", "admin"]));
+        const userId = userIdOf(c.get("auth"));
         const { seenAt } = c.req.valid("json");
 
         const seenDate = new Date(Math.min(new Date(seenAt).getTime(), Date.now()));

@@ -2,7 +2,6 @@ import { createRoute, z } from "@hono/zod-openapi";
 import { prisma } from "@/server/lib/db";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { authorize } from "@/server/lib/token";
 import { CSV_ERROR_CODES, defineCsv, readCsv, validateCsv, type CsvError } from "@/server/lib/csv-import";
 
 const videoCsv = defineCsv({
@@ -67,7 +66,6 @@ export const videosImportRouter = createRouter()
             },
         },
     }), async (c) => {
-        await authorize(c.req.raw, ["admin"]);
         const { csv } = c.req.valid("json");
 
         const { records, errors: readErrors } = readCsv(videoCsv, csv);

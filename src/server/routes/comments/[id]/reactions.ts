@@ -4,7 +4,7 @@ import { errorResponse } from "@/server/lib/openapi/error-response";
 import { prisma } from "@/server/lib/db";
 import { roleOf, type AuthIdentity } from "@/server/lib/token";
 import { ServerError } from "@/server/lib/server-error";
-import { authorizeComment } from "@/server/lib/videos/guest-access";
+import { findComment } from "@/server/lib/videos/guest-access";
 import { CommentResponseSchema, commentResponse, reactionKinds } from "@/server/lib/videos/comment-response";
 import { broadcastComments } from "@/server/lib/video-stream";
 
@@ -45,7 +45,8 @@ export const reactionsRouter = createRouter()
     }), async (c) => {
         const id = c.req.param("id") as string;
         const { kind } = c.req.valid("param");
-        const { auth, comment } = await authorizeComment(c.req.raw, ["guest", "viewer", "admin"], id);
+        const auth = c.get("auth");
+        const comment = await findComment(id);
         const { id: userId, displayName } = reactingUser(auth);
 
         // The row rather than the token, so a renamed user gets the new name.
@@ -71,7 +72,8 @@ export const reactionsRouter = createRouter()
     }), async (c) => {
         const id = c.req.param("id") as string;
         const { kind } = c.req.valid("param");
-        const { auth, comment } = await authorizeComment(c.req.raw, ["guest", "viewer", "admin"], id);
+        const auth = c.get("auth");
+        const comment = await findComment(id);
         const { id: userId } = reactingUser(auth);
 
         await prisma.videoCommentReaction.deleteMany({

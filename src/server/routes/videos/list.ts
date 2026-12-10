@@ -7,7 +7,7 @@ import { PrismaTypes } from "@/lib/db-types";
 import { z } from "zod";
 import { toDateRange } from "@/lib/utils/date-helper";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { authorize, roleOf } from "@/server/lib/token";
+import { roleOf } from "@/server/lib/token";
 
 const QuerySchema = z.object({
     videoFrom: z.string().optional(),
@@ -76,8 +76,8 @@ export const listRouter = createRouter()
             }
         },
     }), async (c) => {
-        // eslint-disable-next-line no-restricted-syntax -- lists across videos; guests are filtered by guestVisible below
-        const auth = await authorize(c.req.raw, ["guest", "viewer", "admin"]);
+        // Lists across videos; guests are filtered by guestVisible below.
+        const auth = c.get("auth");
         const role = roleOf(auth);
 
         const query = c.req.valid("query");
@@ -216,8 +216,8 @@ export const listRouter = createRouter()
             },
         },
     }), async (c) => {
-        // eslint-disable-next-line no-restricted-syntax -- lists across videos; guests are filtered by guestVisible below
-        const auth = await authorize(c.req.raw, ["guest", "viewer", "admin"]);
+        // Lists across videos; guests are filtered by guestVisible below.
+        const auth = c.get("auth");
         const role = roleOf(auth);
 
         try {
@@ -268,8 +268,8 @@ export const listRouter = createRouter()
             401: errorResponse("Unauthorized"),
         },
     }), async (c) => {
-        // eslint-disable-next-line no-restricted-syntax -- lists across videos; guests are filtered by guestVisible below
-        const auth = await authorize(c.req.raw, ["guest", "viewer", "admin"]);
+        // Lists across videos; guests are filtered by guestVisible below.
+        const auth = c.get("auth");
         const role = roleOf(auth);
 
         const items = await prisma.videoEventKind.findMany({
@@ -292,8 +292,8 @@ export const listRouter = createRouter()
             500: { description: "Internal Server Error" },
         },
     }), async (c) => {
-        // eslint-disable-next-line no-restricted-syntax -- lists across videos; guests are filtered by guestVisible below
-        const auth = await authorize(c.req.raw, ["guest", "viewer", "admin"]);
+        // Lists across videos; guests are filtered by guestVisible below.
+        const auth = c.get("auth");
         const role = roleOf(auth);
 
         try {

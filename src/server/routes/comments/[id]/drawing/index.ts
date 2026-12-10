@@ -1,6 +1,6 @@
 import { createRoute } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
-import { authorizeComment } from "@/server/lib/videos/guest-access";
+import { findComment } from "@/server/lib/videos/guest-access";
 import { prisma } from "@/server/lib/db";
 import { VideoReviewStorage } from "@/server/lib/storage";
 import { errorResponse } from "@/server/lib/openapi/error-response";
@@ -30,7 +30,7 @@ export const drawingRouter = createRouter()
         },
     }), async (c) => {
         const id = c.req.param("id") as string;
-        const { comment } = await authorizeComment(c.req.raw, ["viewer", "admin", "guest"], id);
+        const comment = await findComment(id);
         if (comment.deleted) {
             return c.json({ error: "comment not found" }, 404);
         }

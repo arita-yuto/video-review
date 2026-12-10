@@ -5,7 +5,7 @@ import { prisma } from "@/server/lib/db";
 import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { authorizeComment } from "@/server/lib/videos/guest-access";
+import { findComment } from "@/server/lib/videos/guest-access";
 
 export const externalLinksRouter = createRouter()
     .openapi(createRoute({
@@ -28,7 +28,7 @@ export const externalLinksRouter = createRouter()
         },
     }), async (c) => {
         const id = c.req.param("id") as string;
-        const { comment } = await authorizeComment(c.req.raw, ["guest", "viewer", "admin"], id);
+        const comment = await findComment(id);
         console.debug("[external-links] request", { id });
 
         try {

@@ -3,7 +3,6 @@ import { createRouter } from "@/server/lib/openapi/router";
 import { z } from "zod";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { authorize } from "@/server/lib/token";
 import { ServerError } from "@/server/lib/server-error";
 import { errorResponse } from "@/server/lib/openapi/error-response";
 import { createLLMClient, ChatTurn } from "@/server/lib/integration-clients/llm-client";
@@ -85,15 +84,6 @@ export const chatSearchRouter = createRouter()
             503: errorResponse("LLM not configured"),
         },
     }), async (c) => {
-        try {
-            await authorize(c.req.raw, ["viewer", "admin"]);
-        } catch (e) {
-            if (e instanceof ServerError) {
-                return c.json({ error: e.message }, e.status as 401 | 403 | 500);
-            }
-            return c.json({ error: "unauthorized" }, 401);
-        }
-
         const llm = await createLLMClient();
         if (!llm) {
             return c.json({ error: "LLM is not configured" }, 503);

@@ -1,9 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
-import { authorize } from "@/server/lib/token";
-import { ServerError } from "@/server/lib/server-error";
 import { getSession } from "@/server/lib/upload-session";
-import { ContentfulStatusCode } from "hono/utils/http-status";
 import { VideoReviewStorage } from "@/server/lib/storage";
 import { Readable } from "stream";
 import { FileFormat, isFormat } from "@/server/lib/storage/file-format";
@@ -48,15 +45,6 @@ export const transferRouter = createRouter()
             },
         },
     }), async (c) => {
-        try {
-            await authorize(c.req.raw, ["viewer", "admin", "guest"]);
-        } catch (e) {
-            if (e instanceof ServerError) {
-                return c.json({ error: e.message }, e.status as ContentfulStatusCode);
-            }
-            return c.json({ error: "unauthorized" }, { status: 401 });
-        }
-
         const { searchParams } = new URL(c.req.url);
         const session_id = searchParams.get("session_id");
         if (!session_id) {

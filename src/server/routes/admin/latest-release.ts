@@ -1,7 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { authorize } from "@/server/lib/token";
 import { env } from "@/server/lib/env";
 import { isUpdateCheckEnabled } from "@/server/lib/integrations/general";
 import { canInstallRelease, getLatestRelease, hasInstallFailed, installLatestRelease, readInstallLog, isNewerVersion } from "@/server/lib/latest-release";
@@ -28,8 +27,6 @@ export const latestReleaseRouter = createRouter()
             403: errorResponse("Forbidden"),
         },
     }), async (c) => {
-        await authorize(c.req.raw, ["admin"]);
-
         if (!(await isUpdateCheckEnabled())) {
             return c.json({ latest: null, installable: false }, 200);
         }
@@ -54,8 +51,6 @@ export const latestReleaseRouter = createRouter()
             409: errorResponse("This server is not a zip install"),
         },
     }), async (c) => {
-        await authorize(c.req.raw, ["admin"]);
-
         if (!installLatestRelease()) {
             return c.json({ error: "this server is not a zip install with video-review-cli" }, 409);
         }
@@ -74,6 +69,5 @@ export const latestReleaseRouter = createRouter()
             403: errorResponse("Forbidden"),
         },
     }), async (c) => {
-        await authorize(c.req.raw, ["admin"]);
         return c.json({ log: readInstallLog(), failed: hasInstallFailed() }, 200);
     });

@@ -2,7 +2,7 @@ import { prisma } from "@/server/lib/db";
 import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { authorize, userIdOf } from "@/server/lib/token";
+import { userIdOf } from "@/server/lib/token";
 
 export const unreadRouter = createRouter()
     .openapi(createRoute({
@@ -24,7 +24,7 @@ export const unreadRouter = createRouter()
             500: errorResponse("Failed to fetch unread video ids"),
         },
     }), async (c) => {
-        const userId = userIdOf(await authorize(c.req.raw, ["viewer", "admin"]));
+        const userId = userIdOf(c.get("auth"));
 
         try {
             // eslint-disable-next-line no-restricted-syntax -- Prisma would read every comment to pick the latest per video

@@ -2,7 +2,6 @@ import { createRoute, z } from "@hono/zod-openapi";
 import { prisma } from "@/server/lib/db";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { authorize } from "@/server/lib/token";
 import { writeCsv } from "@/server/lib/csv-import";
 
 export const usersExportRouter = createRouter()
@@ -24,8 +23,6 @@ export const usersExportRouter = createRouter()
             403: errorResponse("Forbidden"),
         },
     }), async (c) => {
-        await authorize(c.req.raw, ["admin"]);
-
         const users = await prisma.user.findMany({
             where: { identities: { some: { provider: "password" } } },
             orderBy: [{ createdAt: "asc" }, { id: "asc" }],

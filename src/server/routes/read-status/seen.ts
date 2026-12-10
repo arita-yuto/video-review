@@ -2,7 +2,7 @@ import { prisma } from "@/server/lib/db";
 import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { authorize, userIdOf } from "@/server/lib/token";
+import { userIdOf } from "@/server/lib/token";
 import { authorizeVideo } from "@/server/lib/videos/guest-access";
 
 export const seenRouter = createRouter()
@@ -24,7 +24,7 @@ export const seenRouter = createRouter()
             403: errorResponse("Forbidden"),
         },
     }), async (c) => {
-        const userId = userIdOf(await authorize(c.req.raw, ["viewer", "admin"]));
+        const userId = userIdOf(c.get("auth"));
 
         const rows = await prisma.userVideoReadStatus.findMany({
             where: { userId, lastSeenRevision: { not: null } },

@@ -1,11 +1,9 @@
 import { PrismaTypes } from "@/lib/db-types";
 import { prisma } from "@/server/lib/db";
 import { VideoReviewStorage } from "@/server/lib/storage";
-import { authorize, getSecret, getApiSecretHash, invalidateSecret, isInitialized, Secrets } from "@/server/lib/token";
-import { ServerError } from "@/server/lib/server-error";
+import { getApiSecretHash, invalidateSecret, Secrets } from "@/server/lib/token";
 import { createRoute } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
-import { ContentfulStatusCode } from "hono/utils/http-status";
 import { z } from "zod";
 import { hash, randomBytes } from "crypto";
 import { getResolutionPresets } from "@/server/lib/integrations/general";
@@ -52,15 +50,6 @@ export const maintenanceRouter = createRouter()
             }
         },
     }), async (c) => {
-        try {
-            await authorize(c.req.raw, ["admin"]);
-        } catch (e) {
-            if (e instanceof ServerError) {
-                return c.json({ error: e.message }, e.status as ContentfulStatusCode);
-            }
-            return c.json({ error: "unauthorized" }, { status: 401 });
-        }
-
         const body = c.req.valid("json");
         const { videoId, deleted } = body;
 
@@ -109,15 +98,6 @@ export const maintenanceRouter = createRouter()
             }
         },
     }), async (c) => {
-        try {
-            await authorize(c.req.raw, ["admin"]);
-        } catch (e) {
-            if (e instanceof ServerError) {
-                return c.json({ error: e.message }, e.status as ContentfulStatusCode);
-            }
-            return c.json({ error: "unauthorized" }, { status: 401 });
-        }
-
         const body = c.req.valid("json");
         const { videoId, revision } = body;
 
@@ -221,8 +201,6 @@ export const maintenanceRouter = createRouter()
             404: errorResponse("Video not found"),
         },
     }), async (c) => {
-        await authorize(c.req.raw, ["admin"]);
-
         const { videoId } = c.req.valid("json");
 
         const video = await prisma.video.findUnique({
@@ -284,15 +262,6 @@ export const maintenanceRouter = createRouter()
             500: errorResponse("Auth configuration is missing"),
         },
     }), async (c) => {
-        try {
-            await authorize(c.req.raw, ["admin"]);
-        } catch (e) {
-            if (e instanceof ServerError) {
-                return c.json({ error: e.message }, e.status as 401 | 403 | 500);
-            }
-            return c.json({ error: "unauthorized" }, 401);
-        }
-
         const apiToken = randomBytes(32).toString("hex");
         const tokenHash = hash("sha256", apiToken);
         await prisma.systemSecret.upsert({
@@ -321,47 +290,6 @@ export const maintenanceRouter = createRouter()
             403: errorResponse("Forbidden"),
         },
     }), async (c) => {
-        try {
-            await authorize(c.req.raw, ["admin"]);
-        } catch (e) {
-            if (e instanceof ServerError) {
-                return c.json({ error: e.message }, e.status as 401 | 403);
-            }
-            return c.json({ error: "unauthorized" }, 401);
-        }
-
         const configured = (await getApiSecretHash()) !== undefined;
         return c.json({ configured }, 200);
-    })
-    .openapi(createRoute({
-        method: "get",
-        summary: "check status",
-        path: "/status",
-        responses: {
-            200: {
-                description: "check initialized",
-                content: {
-                    "application/json": {
-                        schema: z.object({
-                            hasAdmin: z.boolean(),
-                            hasJwt: z.boolean(),
-                            initialized: z.boolean(),
-                        }),
-                    },
-                },
-            },
-            500: errorResponse("Unknown error"),
-        },
-    }), async (c) => {
-        try {
-            const hasAdmin = await prisma.user.count({ where: { role: "admin" } }) > 0;
-            const hasJwt = await getSecret(Secrets.JWT) !== undefined;
-            return c.json({
-                hasAdmin,
-                hasJwt,
-                initialized: await isInitialized(),
-            }, 200);
-        } catch (e) {
-            return c.json({ error: e instanceof ServerError ? e.message : "unknown error" }, 500);
-        }
     });

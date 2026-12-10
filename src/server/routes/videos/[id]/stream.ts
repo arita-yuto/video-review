@@ -4,7 +4,7 @@ import { streamSSE } from "hono/streaming";
 import { z } from "zod";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { authorizeVideo, authorizeVideoMedia } from "@/server/lib/videos/guest-access";
+import { authorizeVideoMedia } from "@/server/lib/videos/guest-access";
 import type { AuthIdentity } from "@/server/lib/token";
 import { prisma } from "@/server/lib/db";
 import { subscribeVideoStream, touchVideoStream, type Participant } from "@/server/lib/video-stream";
@@ -82,7 +82,9 @@ export const streamRouter = createRouter()
                 });
             });
         });
-    })
+    });
+
+export const streamPingRouter = createRouter()
     .openapi(createRoute({
         method: "post",
         summary: "Keep a video stream alive",
@@ -105,8 +107,6 @@ export const streamRouter = createRouter()
         },
     }), async (c) => {
         const id = c.req.param("id") as string;
-        await authorizeVideo(c.req.raw, ["guest", "viewer", "admin"], id);
-
         if (!touchVideoStream(id, c.req.valid("json").connectionId)) {
             return c.json({ error: "unknown connection" }, 404);
         }
