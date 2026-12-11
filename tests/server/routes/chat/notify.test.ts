@@ -8,7 +8,10 @@ const prismaMock = vi.hoisted(() => ({
 }));
 
 vi.mock("@/server/lib/db", () => ({ prisma: prismaMock }));
-vi.mock("@/server/lib/token", () => ({ authorize: vi.fn(async () => ({ type: "jwt", decoded: { id: "user-1", role: "viewer" } })) }));
+vi.mock("@/server/lib/token", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/server/lib/token")>()),
+    authorize: vi.fn(async () => ({ type: "jwt", decoded: { id: "user-1", role: "viewer" } })),
+}));
 vi.mock("@/server/lib/integrations/general", async (importOriginal) => ({
     ...await importOriginal<typeof import("@/server/lib/integrations/general")>(),
     getUrlSchema: vi.fn(async () => null),

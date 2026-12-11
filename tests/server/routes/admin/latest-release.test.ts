@@ -11,7 +11,7 @@ vi.mock("@/server/lib/env", async (importOriginal) => {
 });
 vi.mock("@/server/lib/token", async (importOriginal) => ({
     ...await importOriginal<typeof import("@/server/lib/token")>(),
-    authorize: vi.fn(async () => ({ type: "jwt" })),
+    authorize: vi.fn(async () => ({ type: "api-token" as const, role: "admin" as const })),
 }));
 vi.mock("@/server/lib/integrations/general", async (importOriginal) => ({
     ...await importOriginal<typeof import("@/server/lib/integrations/general")>(),

@@ -19,7 +19,8 @@ const authorizeMock = vi.hoisted(() => vi.fn());
 const storageMock = vi.hoisted(() => ({ deleteObject: vi.fn() }));
 
 vi.mock("@/server/lib/db", () => ({ prisma: prismaMock }));
-vi.mock("@/server/lib/token", () => ({
+vi.mock("@/server/lib/token", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/server/lib/token")>()),
     authorize: authorizeMock,
     getApiSecretHash: vi.fn(),
 }));
@@ -42,7 +43,7 @@ function purgeRequest(revision = 2) {
 describe("POST /video/purge", () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        authorizeMock.mockResolvedValue({ type: "jwt" });
+        authorizeMock.mockResolvedValue({ type: "api-token", role: "admin" });
         prismaMock.videoRevision.findUnique.mockResolvedValue({
             id: "rev-2",
             videoId: "video-1",

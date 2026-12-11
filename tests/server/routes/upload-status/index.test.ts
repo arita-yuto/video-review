@@ -6,7 +6,8 @@ const mocks = vi.hoisted(() => ({
     hasObject: vi.fn(),
 }));
 
-vi.mock("@/server/lib/token", () => ({
+vi.mock("@/server/lib/token", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/server/lib/token")>()),
     authorize: vi.fn(),
 }));
 
