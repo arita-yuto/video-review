@@ -14,7 +14,7 @@ export function visibleVideos(auth: AuthIdentity): Prisma.VideoWhereInput | null
     return null;
 }
 
-// A client whose reads of videos, and of every row that belongs to a video, return only the caller's visible videos.
+// A client that adds the caller's visible videos to the where of a top-level read on a model in conditions.
 export function scopedDb(auth: AuthIdentity): Db {
     const visible = visibleVideos(auth);
 

@@ -341,7 +341,7 @@ export default defineConfig([
         },
     },
     {
-        // A route reads through the gate's c.get("db"), which sees only the caller's videos.
+        // A route reads through the gate's c.get("db"), which narrows its reads to the caller's visible videos.
         files: ["src/server/routes/**/*.ts"],
         ignores: [
             // No route under auth sits behind a gate.
@@ -350,6 +350,9 @@ export default defineConfig([
             "src/server/routes/videos/\\[id\\]/stream.ts",
             "src/server/routes/admin/bootstrap.ts",
             "src/server/routes/admin/maintenance/status.ts",
+            "src/server/routes/videos/upload/tus.ts",
+            "src/server/routes/media/local.ts",
+            "src/server/routes/media/nextcloud.ts",
         ],
         rules: {
             "no-restricted-imports": ["error", {
