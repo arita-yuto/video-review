@@ -1,4 +1,3 @@
-import { prisma } from "@/server/lib/db";
 import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
@@ -38,11 +37,12 @@ export const updateStatusRouter = createRouter()
             500: errorResponse("Failed to update read status"),
         },
     }), async (c) => {
+        const db = c.get("db");
         const { videoId, lastReadCommentId } = c.req.valid("json");
         const userId = userIdOf(await authorizeVideo(c.req.raw, ["viewer", "admin"], videoId));
 
         try {
-            const user = await prisma.user.findUnique({
+            const user = await db.user.findUnique({
                 where: { id: userId },
                 select: { id: true },
             });
@@ -51,7 +51,7 @@ export const updateStatusRouter = createRouter()
                 return c.json({ ok: true }, 200);
             }
 
-            await prisma.userVideoReadStatus.upsert({
+            await db.userVideoReadStatus.upsert({
                 where: {
                     userId_videoId: { userId, videoId },
                 },

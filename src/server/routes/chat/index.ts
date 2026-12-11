@@ -7,7 +7,6 @@ import { getUrlSchema } from "@/server/lib/integrations/general";
 import { errorResponse } from "@/server/lib/openapi/error-response";
 import { chatSlack, chatWebhook, chatEmail } from "@/server/lib/chat";
 import { createOpenSceneLink, createVideoCommentLink } from "@/lib/url";
-import { prisma } from "@/server/lib/db";
 
 // The public origin comes from the browser: the server may sit behind a proxy and not know it.
 const FormSchema = z.object({
@@ -51,10 +50,11 @@ export const chatRouter = createRouter(["viewer", "admin"])
             500: errorResponse("Auth configuration is missing"),
         },
     }), async (c) => {
+        const db = c.get("db");
         const auth = c.get("auth");
 
         const { baseURL, commentId, screenshot } = c.req.valid("form");
-        const comment = await prisma.videoComment.findFirst({
+        const comment = await db.videoComment.findFirst({
             where: { id: commentId, deleted: false },
             include: { video: { select: { title: true, folderKey: true, scenePath: true } } },
         });
@@ -64,7 +64,7 @@ export const chatRouter = createRouter(["viewer", "admin"])
 
         // The post is signed and mailed as the caller; the API token has no user behind it.
         const caller = auth.type === "jwt"
-            ? await prisma.user.findUnique({ where: { id: auth.decoded.id }, select: { email: true, displayName: true } })
+            ? await db.user.findUnique({ where: { id: auth.decoded.id }, select: { email: true, displayName: true } })
             : null;
 
         const scenePath = comment.video.scenePath ?? undefined;

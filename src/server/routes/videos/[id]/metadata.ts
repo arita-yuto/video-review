@@ -1,4 +1,3 @@
-import { prisma } from "@/server/lib/db";
 import { createRoute } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { z } from "zod";
@@ -72,13 +71,14 @@ export const metaDataRouter = createRouter()
             500: { description: "" }
         },
     }), async (c) => {
+        const db = c.get("db");
         await authorize(c.req.raw, ["admin"]);
 
         const id = c.req.param("id");
         const body = c.req.valid("json");
         const { tags, summary } = body;
 
-        const videoRev = await prisma.videoRevision.findUnique({
+        const videoRev = await db.videoRevision.findUnique({
             where: { id },
             select: { id: true, videoId: true },
         });
@@ -87,7 +87,7 @@ export const metaDataRouter = createRouter()
             throw new ServerError("Video revision not found", 404);
         }
 
-        const updatedVideoRev = await prisma.videoRevision.update({
+        const updatedVideoRev = await db.videoRevision.update({
             where: { id: videoRev.id },
             // Callers send only the field they edit; leave the other one untouched.
             data: {
@@ -118,6 +118,7 @@ export const metaDataRouter = createRouter()
             400: { description: "Missing parameters" }
         },
     }), async (c) => {
+        const db = c.get("db");
         try {
             await authorize(c.req.raw, ["admin"]);
         } catch (e) {
@@ -131,7 +132,7 @@ export const metaDataRouter = createRouter()
         const body = c.req.valid("json");
         const { events } = body;
 
-        const revision = await prisma.videoRevision.findUnique({
+        const revision = await db.videoRevision.findUnique({
             where: { id },
             select: { id: true },
         });
@@ -148,7 +149,7 @@ export const metaDataRouter = createRouter()
 
         let inserted = 0;
 
-        await prisma.$transaction(async (tx) => {
+        await db.$transaction(async (tx) => {
             for (const [kindLabel, kindEvents] of byKind) {
                 const eventKind = await tx.videoEventKind.upsert({
                     where: { label: kindLabel },

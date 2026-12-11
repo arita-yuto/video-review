@@ -1,5 +1,4 @@
 import { createVideoCommentLink } from "@/lib/url";
-import { prisma } from "@/server/lib/db";
 import { authorize } from "@/server/lib/token";
 import { ServerError } from "@/server/lib/server-error";
 import { issueTracker } from "@/server/lib/issue-tracker";
@@ -48,12 +47,13 @@ export const issueRouter = createRouter()
             500: errorResponse("Issue tracker not configured or rejected the request"),
         },
     }), async (c) => {
+        const db = c.get("db");
         await authorize(c.req.raw, ["viewer", "admin"]);
 
         const id = c.req.param("id");
         const { baseURL, issueType, file } = c.req.valid("form");
 
-        const comment = await prisma.videoComment.findUnique({ where: { id }, include: { video: { select: { title: true } } } });
+        const comment = await db.videoComment.findUnique({ where: { id }, include: { video: { select: { title: true } } } });
         if (!comment) {
             return c.json({ error: "comment not found" }, 404);
         }
@@ -61,7 +61,7 @@ export const issueRouter = createRouter()
         // The issue is filed as the caller; the API token files it as the integration itself.
         const auth = c.get("auth");
         const reporter = auth.type === "jwt"
-            ? await prisma.user.findUnique({ where: { id: auth.decoded.id }, select: { email: true } })
+            ? await db.user.findUnique({ where: { id: auth.decoded.id }, select: { email: true } })
             : null;
 
         const tracker = await issueTracker();
@@ -82,7 +82,7 @@ export const issueRouter = createRouter()
             attachment: file,
         });
 
-        const updated = await prisma.videoComment.update({
+        const updated = await db.videoComment.update({
             where: { id },
             data: { issueId: issueKey, updatedAt: new Date() },
         });

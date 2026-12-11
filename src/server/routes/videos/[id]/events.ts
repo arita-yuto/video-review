@@ -1,6 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
-import { prisma } from "@/server/lib/db";
 import { VideoEventKindSchema } from "@/schema/zod";
 import { VideoEventSchema } from "@/server/lib/openapi/models";
 import { errorResponse } from "@/server/lib/openapi/error-response";
@@ -32,12 +31,13 @@ export const eventsRouter = createRouter()
             500: errorResponse("Failed to fetch events"),
         },
     }), async (c) => {
+        const db = c.get("db");
         const videoId = c.req.param("id") as string;
 
         try {
             const { selectRevision, filterText, kind, hasLink } = c.req.valid("query");
 
-            const events = await prisma.videoEvent.findMany({
+            const events = await db.videoEvent.findMany({
                 where: {
                     videoRevision: {
                         videoId,

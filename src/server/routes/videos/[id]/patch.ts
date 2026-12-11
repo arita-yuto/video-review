@@ -1,6 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
-import { prisma } from "@/server/lib/db";
 import { authorize } from "@/server/lib/token";
 import { ServerError } from "@/server/lib/server-error";
 import { ContentfulStatusCode } from "hono/utils/http-status";
@@ -39,6 +38,7 @@ export const patchVideoRouter = createRouter()
             409: { description: "Another video already has this title in this folder" },
         },
     }), async (c) => {
+        const db = c.get("db");
         try {
             await authorize(c.req.raw, ["admin"]);
         } catch (e) {
@@ -55,7 +55,7 @@ export const patchVideoRouter = createRouter()
             return c.json({ error: "no fields to update" }, { status: 400 });
         }
 
-        const video = await prisma.video.findUnique({ where: { id: videoId } });
+        const video = await db.video.findUnique({ where: { id: videoId } });
         if (!video) {
             return c.json({ error: "Video not found" }, { status: 404 });
         }
@@ -64,13 +64,13 @@ export const patchVideoRouter = createRouter()
         const folderKey = body.folderKey ?? video.folderKey;
         // Uploads find their video by title and folder, so two videos may not share the pair.
         if (title !== video.title || folderKey !== video.folderKey) {
-            const taken = await prisma.video.findFirst({ where: { title, folderKey, id: { not: videoId } }, select: { id: true } });
+            const taken = await db.video.findFirst({ where: { title, folderKey, id: { not: videoId } }, select: { id: true } });
             if (taken) {
                 return c.json({ error: "another video already has this title in this folder" }, { status: 409 });
             }
         }
 
-        const updated = await prisma.video.update({
+        const updated = await db.video.update({
             where: { id: videoId },
             data: {
                 ...(body.vcsWatchPaths !== undefined && { vcsWatchPaths: body.vcsWatchPaths }),

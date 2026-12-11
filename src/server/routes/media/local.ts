@@ -2,9 +2,8 @@ import { VideoReviewStorage } from "@/server/lib/storage";
 import { LocalDriver } from "@/server/lib/storage/drivers/local";
 import { createRoute } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
-import { authorizeMedia, roleOf } from "@/server/lib/token";
-import { assertRoleCanSeeVideo, videoIdForStorageKey } from "@/server/lib/videos/guest-access";
-import { ServerError } from "@/server/lib/server-error";
+import { authorizeMedia } from "@/server/lib/token";
+import { assertRoleCanSeeStorageKey } from "@/server/lib/videos/guest-access";
 import { contentTypeOf, formatOfExtension, kindOf } from "@/server/lib/storage/file-format";
 import fs from "fs";
 import path from "path";
@@ -57,12 +56,7 @@ export const localRouter = createRouter()
             return c.json({ error: "invalid path" }, 400);
         }
 
-        const role = roleOf(auth);
-        if (role === "guest") {
-            const videoId = await videoIdForStorageKey(relativePath);
-            if (!videoId) throw new ServerError("forbidden", 403);
-            await assertRoleCanSeeVideo(videoId, role);
-        }
+        await assertRoleCanSeeStorageKey(relativePath, auth);
 
         const format = formatOfExtension(path.extname(filePath));
         // Unknown files are opaque bytes.

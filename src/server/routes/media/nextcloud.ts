@@ -1,8 +1,7 @@
 import { createRoute } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
-import { authorizeMedia, roleOf } from "@/server/lib/token";
-import { assertRoleCanSeeVideo, videoIdForStorageKey } from "@/server/lib/videos/guest-access";
-import { ServerError } from "@/server/lib/server-error";
+import { authorizeMedia } from "@/server/lib/token";
+import { assertRoleCanSeeStorageKey } from "@/server/lib/videos/guest-access";
 import { VideoReviewStorage } from "@/server/lib/storage";
 import { NextCloudDriver } from "@/server/lib/storage/drivers/nextcloud";
 
@@ -38,12 +37,7 @@ export const nextCloudRouter = createRouter()
             return c.json({ error: "invalid path" }, 400);
         }
 
-        const role = roleOf(auth);
-        if (role === "guest") {
-            const videoId = await videoIdForStorageKey(pathSegments.join("/"));
-            if (!videoId) throw new ServerError("forbidden", 403);
-            await assertRoleCanSeeVideo(videoId, role);
-        }
+        await assertRoleCanSeeStorageKey(pathSegments.join("/"), auth);
 
         const fileDriver = VideoReviewStorage.getDriver();
         if (!fileDriver || fileDriver.type() !== "nextCloud") {

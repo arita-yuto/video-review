@@ -1,4 +1,3 @@
-import { prisma } from "@/server/lib/db";
 import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import bcrypt from "bcrypt";
@@ -43,6 +42,7 @@ export const userRouter = createRouter(["viewer", "admin"])
             410: errorResponse("invalid userid"),
         },
     }), async (c) => {
+        const db = c.get("db");
         const auth = c.get("auth");
 
         const body = c.req.valid("json");
@@ -61,7 +61,7 @@ export const userRouter = createRouter(["viewer", "admin"])
             return c.json({ error: "forbidden" }, 403);
         }
 
-        const updated = await prisma.$transaction(async (tx) => {
+        const updated = await db.$transaction(async (tx) => {
             const user = await tx.user.update({
                 where: { id: userId },
                 data: {

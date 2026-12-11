@@ -1,4 +1,3 @@
-import { prisma } from "@/server/lib/db";
 import { createRoute } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
@@ -34,9 +33,10 @@ export const latestRouter = createRouter()
             },
         },
     }), async (c) => {
+        const db = c.get("db");
         const id = c.req.param("id") as string;
         try {
-            const latest = await prisma.videoRevision.findFirst({
+            const latest = await db.videoRevision.findFirst({
                 where: { videoId: id },
                 orderBy: { revision: "desc" },
             });

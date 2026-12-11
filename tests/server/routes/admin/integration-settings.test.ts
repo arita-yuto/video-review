@@ -28,7 +28,10 @@ const slackMock = vi.hoisted(() => ({
 type Where = { where: { key: string } };
 
 vi.mock("@/server/lib/env", () => ({ env: envMock }));
-vi.mock("@/server/lib/token", () => ({ authorize: authorizeMock }));
+vi.mock("@/server/lib/token", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/server/lib/token")>()),
+    authorize: authorizeMock,
+}));
 vi.mock("nodemailer", () => ({ default: { createTransport: () => ({ sendMail: sendMailMock }) } }));
 vi.mock("@slack/web-api", () => ({
     WebClient: class {
@@ -92,7 +95,7 @@ describe("admin integration settings", () => {
         db.settings.clear();
         db.secrets.clear();
         envMock.JIRA_API_TOKEN = undefined;
-        authorizeMock.mockReset().mockResolvedValue({ type: "jwt" });
+        authorizeMock.mockReset().mockResolvedValue({ type: "api-token", role: "admin" });
 
         // The encryption key file is created under the working directory, so point that at a scratch folder.
         workDir = fs.mkdtempSync(path.join(os.tmpdir(), "jira-settings-"));

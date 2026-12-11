@@ -1,4 +1,3 @@
-import { prisma } from "@/server/lib/db";
 import { createRoute } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { VideoRevisionSchema } from "@/schema/zod";
@@ -7,7 +6,7 @@ import { PrismaTypes } from "@/lib/db-types";
 import { z } from "zod";
 import { toDateRange } from "@/lib/utils/date-helper";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { roleOf } from "@/server/lib/token";
+import { visibleVideos } from "@/server/lib/videos/visible-videos";
 
 const QuerySchema = z.object({
     videoFrom: z.string().optional(),
@@ -76,10 +75,7 @@ export const listRouter = createRouter()
             }
         },
     }), async (c) => {
-        // Lists across videos; guests are filtered by guestVisible below.
-        const auth = c.get("auth");
-        const role = roleOf(auth);
-
+        const db = c.get("db");
         const query = c.req.valid("query");
         const {
             videoFrom,
@@ -104,10 +100,6 @@ export const listRouter = createRouter()
         const whereVideoComment: PrismaTypes.VideoCommentWhereInput = { deleted: false };
         const whereVideo: PrismaTypes.VideoWhereInput = { deleted: false };
         const latestRevisionIs: PrismaTypes.VideoRevisionWhereInput = { deleted: false };
-
-        if (role === "guest") {
-            whereVideo.guestVisible = true;
-        }
 
         if (user) {
             whereVideoComment.userName = user;
@@ -159,7 +151,7 @@ export const listRouter = createRouter()
                 sortBy === "title_asc"       ? [{ title: "asc" }] :
                 [{ folderKey: "asc" }, { title: "asc" }];
 
-            const videos = await prisma.video.findMany({
+            const videos = await db.video.findMany({
                 where: whereVideo,
                 include: {
                     latestRevision: {
@@ -216,13 +208,11 @@ export const listRouter = createRouter()
             },
         },
     }), async (c) => {
-        // Lists across videos; guests are filtered by guestVisible below.
-        const auth = c.get("auth");
-        const role = roleOf(auth);
+        const db = c.get("db");
 
         try {
-            const videos = await prisma.video.findMany({
-                where: { deleted: false, ...(role === "guest" ? { guestVisible: true } : {}) },
+            const videos = await db.video.findMany({
+                where: { deleted: false },
                 include: {
                     latestRevision: {
                         select: {
@@ -268,14 +258,12 @@ export const listRouter = createRouter()
             401: errorResponse("Unauthorized"),
         },
     }), async (c) => {
-        // Lists across videos; guests are filtered by guestVisible below.
-        const auth = c.get("auth");
-        const role = roleOf(auth);
+        const db = c.get("db");
+        const visible = visibleVideos(c.get("auth"));
 
-        const items = await prisma.videoEventKind.findMany({
-            where: role === "guest"
-                ? { events: { some: { videoRevision: { video: { guestVisible: true } } } } }
-                : {},
+        // An event kind belongs to no video, so the client leaves it unnarrowed and the visible videos are named here.
+        const items = await db.videoEventKind.findMany({
+            where: visible ? { events: { some: { videoRevision: { video: visible } } } } : {},
             select: { label: true },
         });
         return c.json({ items: items.map(x => x.label) }, 200);
@@ -292,20 +280,18 @@ export const listRouter = createRouter()
             500: { description: "Internal Server Error" },
         },
     }), async (c) => {
-        // Lists across videos; guests are filtered by guestVisible below.
-        const auth = c.get("auth");
-        const role = roleOf(auth);
+        const db = c.get("db");
 
         try {
             const { filterText, kind, limit } = c.req.valid("query");
 
-            const matchingEvents = await prisma.videoEvent.findMany({
+            const matchingEvents = await db.videoEvent.findMany({
                 where: {
                     data: { contains: filterText, mode: "insensitive" },
                     ...(kind ? { kind: { label: kind } } : {}),
                     videoRevision: {
                         deleted: false,
-                        video: { deleted: false, ...(role === "guest" ? { guestVisible: true } : {}) },
+                        video: { deleted: false },
                     },
                 },
                 include: {

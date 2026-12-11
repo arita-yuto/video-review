@@ -4,7 +4,6 @@ import { ContentfulStatusCode } from "hono/utils/http-status";
 import { authorize } from "@/server/lib/token";
 import { ServerError } from "@/server/lib/server-error";
 import { VideoReviewStorage } from "@/server/lib/storage";
-import { prisma } from "@/server/lib/db";
 import { downscaledVideoKey } from "@/lib/storage-key";
 import { getResolutionPresets } from "@/server/lib/integrations/general";
 
@@ -36,6 +35,7 @@ export const downloadRouter = createRouter()
             },
         },
     }), async (c) => {
+        const db = c.get("db");
         try {
             await authorize(c.req.raw, ["viewer", "admin"]);
         } catch (e) {
@@ -50,7 +50,7 @@ export const downloadRouter = createRouter()
         console.log(`Received download request for videoId: ${videoId}, videoRevId: ${videoRevId}, width: ${width}`);
 
         // Without videoRevId (e.g. the maintenance CLI's create-video-tmb) serve the latest live revision.
-        const videoRev = await prisma.videoRevision.findFirst({
+        const videoRev = await db.videoRevision.findFirst({
             where: videoRevId
                 ? { id: videoRevId, videoId }
                 : { videoId, deleted: false },

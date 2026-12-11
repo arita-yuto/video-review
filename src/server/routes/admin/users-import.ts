@@ -1,6 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import bcrypt from "bcrypt";
-import { prisma } from "@/server/lib/db";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
 import { CSV_ERROR_CODES, csvValues, defineCsv, readCsv, validateCsv, type CsvError } from "@/server/lib/csv-import";
@@ -72,6 +71,7 @@ export const usersImportRouter = createRouter()
             },
         },
     }), async (c) => {
+        const db = c.get("db");
         const auth = c.get("auth");
         const selfId = auth.type === "jwt" ? auth.decoded.id : undefined;
         const { csv } = c.req.valid("json");
@@ -80,7 +80,7 @@ export const usersImportRouter = createRouter()
         const errors: ImportError[] = [...readErrors, ...validateCsv(userCsv, records)];
 
         // Only password users are exported, so an id of anyone else reads as unknown.
-        const existing = await prisma.user.findMany({
+        const existing = await db.user.findMany({
             where: {
                 id: { in: records.map(r => r.cells.id).filter(id => id !== "") },
                 identities: { some: { provider: "password" } },
@@ -109,7 +109,7 @@ export const usersImportRouter = createRouter()
             }
         }
 
-        const holders = await prisma.user.findMany({
+        const holders = await db.user.findMany({
             where: { email: { in: records.map(r => r.cells.email).filter(email => email !== "") } },
             select: { id: true, email: true },
         });
@@ -152,7 +152,7 @@ export const usersImportRouter = createRouter()
                 || next.role !== user.role
                 || next.active !== user.active);
 
-        await prisma.$transaction(async (tx) => {
+        await db.$transaction(async (tx) => {
             for (const row of creates) {
                 await tx.user.create({
                     data: {

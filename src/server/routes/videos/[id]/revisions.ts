@@ -1,4 +1,3 @@
-import { prisma } from "@/server/lib/db";
 import { createRoute } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
@@ -34,10 +33,11 @@ export const revisionsRouter = createRouter()
             },
         },
     }), async (c) => {
+        const db = c.get("db");
         const id = c.req.param("id") as string;
 
         try {
-            const revisions = await prisma.videoRevision.findMany({
+            const revisions = await db.videoRevision.findMany({
                 where: { videoId: id, deleted: false },
                 orderBy: { revision: "desc" },
             });

@@ -1,9 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
-import { prisma } from "@/server/lib/db";
 import { PrismaTypes } from "@/lib/db-types";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { roleOf } from "@/server/lib/token";
 
 const QuerySchema = z.object({
     videoId: z.string().optional(),
@@ -34,8 +32,7 @@ export const usersRouter = createRouter()
             401: errorResponse("Unauthorized"),
         },
     }), async (c) => {
-        // Lists across videos; guests are filtered by guestVisible below.
-        const auth = c.get("auth");
+        const db = c.get("db");
 
         const query = c.req.valid("query");
         const {
@@ -46,10 +43,6 @@ export const usersRouter = createRouter()
         } = query;
 
         const whereVideoComment: PrismaTypes.VideoCommentWhereInput = { deleted: false };
-
-        if (roleOf(auth) === "guest") {
-            whereVideoComment.video = { guestVisible: true };
-        }
 
         if (videoId) {
             whereVideoComment.videoId = videoId;
@@ -65,7 +58,7 @@ export const usersRouter = createRouter()
             whereVideoComment.hasDrawing = true;
         }
 
-        const users = await prisma.videoComment.findMany({
+        const users = await db.videoComment.findMany({
             where: whereVideoComment,
             distinct: ["userName", "userEmail"],
             select: { userName: true, userEmail: true },

@@ -1,4 +1,3 @@
-import { prisma } from "@/server/lib/db";
 import { createRoute } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
@@ -21,6 +20,7 @@ export const lastUpdatedRouter = createRouter()
             },
         },
     }), async (c) => {
+        const db = c.get("db");
         const { searchParams } = new URL(c.req.url);
         const videoId = searchParams.get("videoId");
         const email = searchParams.get("email");
@@ -34,7 +34,7 @@ export const lastUpdatedRouter = createRouter()
         }
 
         try {
-            const latest = await prisma.videoComment.aggregate({
+            const latest = await db.videoComment.aggregate({
                 _max: { updatedAt: true },
                 where: {
                     videoId,

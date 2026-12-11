@@ -1,5 +1,4 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { prisma } from "@/server/lib/db";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
 import { authorize } from "@/server/lib/token";
@@ -49,6 +48,7 @@ export const moveRouter = createRouter()
             },
         },
     }), async (c) => {
+        const db = c.get("db");
         await authorize(c.req.raw, ["admin"]);
         const body = c.req.valid("json");
 
@@ -73,7 +73,7 @@ export const moveRouter = createRouter()
         const leaving = (key: string) => folders.some(f => isIn(key, f.from));
 
         // Deleted videos count too: they move with their folder like the rest.
-        const all = await prisma.video.findMany({ select: { id: true, folderKey: true, title: true } });
+        const all = await db.video.findMany({ select: { id: true, folderKey: true, title: true } });
         const byId = new Map(all.map(v => [v.id, v]));
 
         if (body.videos.some(v => !byId.has(v.id)) || folders.some(f => !all.some(v => isIn(v.folderKey, f.from)))) {
@@ -114,7 +114,7 @@ export const moveRouter = createRouter()
         }
 
         const moves = [...destination].filter(([id, to]) => byId.get(id)!.folderKey !== to);
-        await prisma.$transaction(moves.map(([id, to]) => prisma.video.update({
+        await db.$transaction(moves.map(([id, to]) => db.video.update({
             where: { id },
             data: { folderKey: to },
         })));

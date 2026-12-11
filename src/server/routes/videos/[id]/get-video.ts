@@ -1,4 +1,3 @@
-import { prisma } from "@/server/lib/db";
 import { createRoute } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { VideoRevisionSchema } from "@/schema/zod";
@@ -35,9 +34,10 @@ export const getVideoRouter = createRouter()
             },
         },
     }), async (c) => {
+        const db = c.get("db");
         const id = c.req.param("id") as string;
         try {
-            const video = await prisma.video.findUnique({
+            const video = await db.video.findUnique({
                 where: { id },
                 include: {
                     revisions: {

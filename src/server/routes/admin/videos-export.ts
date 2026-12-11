@@ -1,5 +1,4 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { prisma } from "@/server/lib/db";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
 import { writeCsv } from "@/server/lib/csv-import";
@@ -26,7 +25,8 @@ export const videosExportRouter = createRouter()
             403: errorResponse("Forbidden"),
         },
     }), async (c) => {
-        const videos = await prisma.video.findMany({
+        const db = c.get("db");
+        const videos = await db.video.findMany({
             where: { deleted: false },
             orderBy: [{ folderKey: "asc" }, { title: "asc" }],
             include: {

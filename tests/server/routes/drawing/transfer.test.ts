@@ -2,7 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const uploadMock = vi.hoisted(() => vi.fn(async () => {}));
 
-vi.mock("@/server/lib/token", () => ({ authorize: vi.fn(async () => ({ type: "api-token" as const })) }));
+vi.mock("@/server/lib/token", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/server/lib/token")>()),
+    authorize: vi.fn(async () => ({ type: "api-token" as const, role: "admin" as const })),
+}));
 vi.mock("@/server/lib/upload-session", () => ({
     getSession: vi.fn(async () => ({ id: "session-1", storageKey: "drawing/00000000-0000-4000-8000-000000000000.png" })),
 }));

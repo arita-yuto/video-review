@@ -1,12 +1,12 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
-import { prisma } from "@/server/lib/db";
 import { getVCSProvider } from "@/server/lib/integrations/vcs";
 import type { Relevance, PullRequest, Commit } from "@/server/lib/vcs/types";
 import { scoreRelevance } from "@/server/lib/vcs/relevance";
 import { startOfUTCDay, ensureDaysCached, queryByDateRange } from "@/server/lib/vcs/cache";
 import { createLLMClient } from "@/server/lib/integration-clients/llm-client";
 import { errorResponse } from "@/server/lib/openapi/error-response";
+import type { Db } from "@/server/lib/videos/visible-videos";
 
 const DEFAULT_LOOKBACK_DAYS = 30;
 
@@ -42,10 +42,11 @@ export const vcsRouter = createRouter()
             503: { description: "VCS provider not configured" },
         },
     }), async (c) => {
+        const db = c.get("db");
         const videoId = c.req.param("id") as string;
         const { from: fromRevisionId, to: toRevisionId, refresh } = c.req.valid("query");
 
-        const video = await prisma.video.findUnique({
+        const video = await db.video.findUnique({
             where: { id: videoId },
             select: { vcsWatchPaths: true },
         });
@@ -58,7 +59,7 @@ export const vcsRouter = createRouter()
         // A revision with cached changes (e.g. the first revision, which has nothing to compare
         // against) can be served with 'to' alone; fetching from the provider still needs both ends.
         if (!fromRevisionId) {
-            const cachedLink = await prisma.vCSRevisionLink.findFirst({
+            const cachedLink = await db.vCSRevisionLink.findFirst({
                 where: { videoRevision: { id: toRevisionId, videoId, deleted: false }, fetchedAt: { not: null } },
                 orderBy: { fetchedAt: "desc" },
             });
@@ -66,14 +67,14 @@ export const vcsRouter = createRouter()
                 return c.json({ error: "'from' revision ID is required unless changes for 'to' are already cached" }, { status: 400 });
             }
             return c.json({
-                ...(await buildResponse(cachedLink.mergeResults, cachedLink.commitResults)),
+                ...(await buildResponse(db, cachedLink.mergeResults, cachedLink.commitResults)),
                 range: { from: cachedLink.rangeFrom, to: cachedLink.rangeTo },
                 fromCache: true,
                 fetchedAt: cachedLink.fetchedAt,
             });
         }
 
-        const revisions = await prisma.videoRevision.findMany({ 
+        const revisions = await db.videoRevision.findMany({ 
             where: { videoId: videoId, id: { in: [fromRevisionId, toRevisionId] }, deleted: false }, 
             orderBy: { revision: "asc" },
             select: { id: true, uploadedAt: true } }
@@ -97,14 +98,14 @@ export const vcsRouter = createRouter()
             ? startOfUTCDay(fromRevision.uploadedAt)
             : new Date(rangeTo.getTime() - DEFAULT_LOOKBACK_DAYS * 86_400_000);
 
-        const existingLink = await prisma.vCSRevisionLink.findFirst({
+        const existingLink = await db.vCSRevisionLink.findFirst({
             where: { videoRevisionId: toRevision.id, fetchedAt: { not: null } },
             orderBy: { fetchedAt: "desc" },
         });
         
         if (existingLink && !refresh) {
             return c.json({
-                ...(await buildResponse(existingLink.mergeResults, existingLink.commitResults)),
+                ...(await buildResponse(db, existingLink.mergeResults, existingLink.commitResults)),
                 range: { from: existingLink.rangeFrom, to: existingLink.rangeTo },
                 fromCache: true,
                 fetchedAt: existingLink.fetchedAt,
@@ -114,9 +115,9 @@ export const vcsRouter = createRouter()
         const provider = await getVCSProvider();
         if (!provider) return c.json({ error: "VCS provider is not configured" }, { status: 503 });
 
-        let vcsConfig = await prisma.vCSConfig.findFirst();
+        let vcsConfig = await db.vCSConfig.findFirst();
         if (!vcsConfig) {
-            vcsConfig = await prisma.vCSConfig.create({
+            vcsConfig = await db.vCSConfig.create({
                 data: { label: provider.name, provider: "github", config: {}, branch: "main" },
             });
         }
@@ -138,7 +139,7 @@ export const vcsRouter = createRouter()
         });
 
         const fetchedAt = new Date();
-        await prisma.vCSRevisionLink.upsert({
+        await db.vCSRevisionLink.upsert({
             where: { videoRevisionId_vcsConfigId: 
                 { videoRevisionId: toRevision.id, vcsConfigId: vcsConfig.id }
             },
@@ -160,7 +161,7 @@ export const vcsRouter = createRouter()
         });
 
         return c.json({
-            ...(await buildResponse(mergeResults, commitResults)),
+            ...(await buildResponse(db, mergeResults, commitResults)),
             range: { from: rangeFrom, to: rangeTo },
             fromCache: false,
             fetchedAt,
@@ -178,18 +179,19 @@ export const vcsRouter = createRouter()
             503: { description: "LLM not configured" },
         },
     }), async (c) => {
+        const db = c.get("db");
         const videoId = c.req.param("id") as string;
         const { to: toRevisionId } = c.req.valid("query");
 
         const llmClient = await createLLMClient();
         if (!llmClient) return c.json({ error: "LLM is not configured" }, { status: 503 });
 
-        const toRevision = await prisma.videoRevision.findFirst({
+        const toRevision = await db.videoRevision.findFirst({
             where: { videoId, id: toRevisionId, deleted: false },
         });
         if (!toRevision) return c.json({ error: "Video revision not found" }, { status: 404 });
 
-        const link = await prisma.vCSRevisionLink.findFirst({
+        const link = await db.vCSRevisionLink.findFirst({
             where: { videoRevisionId: toRevision.id },
             orderBy: { fetchedAt: "desc" },
         });
@@ -199,7 +201,7 @@ export const vcsRouter = createRouter()
 
         if (link.summary) return c.json({ summary: link.summary, fromCache: true });
 
-        const { pullRequests } = await buildResponse(link.mergeResults, link.commitResults);
+        const { pullRequests } = await buildResponse(db, link.mergeResults, link.commitResults);
         const relevantPRs = pullRequests.filter(pr => pr.relevance === "high" || pr.relevance === "maybe");
 
         if (relevantPRs.length === 0) return c.json({ summary: null, fromCache: false });
@@ -214,11 +216,12 @@ export const vcsRouter = createRouter()
             return c.json({ error: `LLM error: ${String(err)}` }, { status: 502 });
         }
 
-        await prisma.vCSRevisionLink.update({ where: { id: link.id }, data: { summary } });
+        await db.vCSRevisionLink.update({ where: { id: link.id }, data: { summary } });
 
         return c.json({ summary, fromCache: false });
     });
 async function buildResponse(
+    db: Db,
     mergeResults: unknown,
     commitResults: unknown,
 ): Promise<{
@@ -229,8 +232,8 @@ async function buildResponse(
     const commits = (commitResults ?? []) as CommitResult[];
 
     const [cachedMerges, cachedCommits] = await Promise.all([
-        merges.length  > 0 ? prisma.vCSCachedMerge.findMany({ where: { id: { in: merges.map(m => m.cachedMergeId) } } })  : [],
-        commits.length > 0 ? prisma.vCSCachedCommit.findMany({ where: { id: { in: commits.map(c => c.cachedCommitId) } } }) : [],
+        merges.length  > 0 ? db.vCSCachedMerge.findMany({ where: { id: { in: merges.map(m => m.cachedMergeId) } } })  : [],
+        commits.length > 0 ? db.vCSCachedCommit.findMany({ where: { id: { in: commits.map(c => c.cachedCommitId) } } }) : [],
     ]);
 
     const mergeMap  = new Map(cachedMerges.map(m => [m.id, m]));

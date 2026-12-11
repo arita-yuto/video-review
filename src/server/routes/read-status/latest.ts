@@ -1,4 +1,3 @@
-import { prisma } from "@/server/lib/db";
 import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
@@ -26,11 +25,12 @@ export const latestRouter = createRouter()
             500: errorResponse("Failed to fetch latest comment"),
         },
     }), async (c) => {
+        const db = c.get("db");
         const { videoId } = c.req.valid("query");
         await authorizeVideo(c.req.raw, ["viewer", "admin"], videoId);
 
         try {
-            const latest = await prisma.videoComment.findFirst({
+            const latest = await db.videoComment.findFirst({
                 where: { videoId, deleted: false },
                 orderBy: { createdAt: "desc" },
                 select: { id: true },

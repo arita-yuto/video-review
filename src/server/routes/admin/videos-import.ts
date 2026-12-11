@@ -1,5 +1,4 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { prisma } from "@/server/lib/db";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
 import { CSV_ERROR_CODES, defineCsv, readCsv, validateCsv, type CsvError } from "@/server/lib/csv-import";
@@ -66,13 +65,14 @@ export const videosImportRouter = createRouter()
             },
         },
     }), async (c) => {
+        const db = c.get("db");
         const { csv } = c.req.valid("json");
 
         const { records, errors: readErrors } = readCsv(videoCsv, csv);
         const errors: ImportError[] = [...readErrors, ...validateCsv(videoCsv, records)];
 
         // Every video counts, unpublished drafts and deleted ones too: an upload matches any of them by folder and title.
-        const videos = await prisma.video.findMany({ select: { id: true, folderKey: true, title: true, deleted: true } });
+        const videos = await db.video.findMany({ select: { id: true, folderKey: true, title: true, deleted: true } });
         const videoById = new Map(videos.map(v => [v.id, v]));
 
         // 1. Each row must name a video that is in the list.
@@ -110,7 +110,7 @@ export const videosImportRouter = createRouter()
             .map(({ cells }) => ({ id: cells.id, folderKey: cells.folder, title: cells.title, before: videoById.get(cells.id)! }))
             .filter(r => r.folderKey !== r.before.folderKey || r.title !== r.before.title);
 
-        await prisma.$transaction(changes.map(r => prisma.video.update({
+        await db.$transaction(changes.map(r => db.video.update({
             where: { id: r.id },
             data: { folderKey: r.folderKey, title: r.title },
         })));

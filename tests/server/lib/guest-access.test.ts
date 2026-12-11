@@ -58,26 +58,26 @@ describe("videoIdForStorageKey", () => {
 });
 
 describe("assertRoleCanSeeVideo", () => {
+    const as = (role: "guest" | "viewer" | "admin") => ({ type: "jwt" as const, decoded: { id: "user-1", role } });
+
     beforeEach(() => {
         prismaMock.video.findUnique.mockReset();
     });
 
     it("lets viewers and admins through without a lookup", async () => {
-        await expect(assertRoleCanSeeVideo("vid-1", "viewer")).resolves.toBeUndefined();
-        await expect(assertRoleCanSeeVideo("vid-1", "admin")).resolves.toBeUndefined();
+        await expect(assertRoleCanSeeVideo("vid-1", as("viewer"))).resolves.toBeUndefined();
+        await expect(assertRoleCanSeeVideo("vid-1", as("admin"))).resolves.toBeUndefined();
         expect(prismaMock.video.findUnique).not.toHaveBeenCalled();
     });
 
     it("allows a guest on a guest-visible video", async () => {
         prismaMock.video.findUnique.mockResolvedValue({ guestVisible: true });
-        await expect(assertRoleCanSeeVideo("vid-1", "guest")).resolves.toBeUndefined();
+        await expect(assertRoleCanSeeVideo("vid-1", as("guest"))).resolves.toBeUndefined();
     });
 
     it("forbids a guest on a non-visible or missing video", async () => {
-        prismaMock.video.findUnique.mockResolvedValue({ guestVisible: false });
-        await expect(assertRoleCanSeeVideo("vid-1", "guest")).rejects.toBeInstanceOf(ServerError);
-
         prismaMock.video.findUnique.mockResolvedValue(null);
-        await expect(assertRoleCanSeeVideo("vid-1", "guest")).rejects.toBeInstanceOf(ServerError);
+        await expect(assertRoleCanSeeVideo("vid-1", as("guest"))).rejects.toBeInstanceOf(ServerError);
+        expect(prismaMock.video.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "vid-1", AND: [{ guestVisible: true }] } }));
     });
 });
