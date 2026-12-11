@@ -8,7 +8,8 @@ const mocks = vi.hoisted(() => ({
     uploadURL: vi.fn(),
 }));
 
-vi.mock("@/server/lib/token", () => ({
+vi.mock("@/server/lib/token", async (importOriginal) => ({
+    ...await importOriginal<typeof import("@/server/lib/token")>(),
     authorize: vi.fn(),
 }));
 
@@ -24,7 +25,8 @@ vi.mock("@/server/lib/storage", () => ({
 }));
 
 import { authorize } from "@/server/lib/token";
-import { initRouter } from "@/server/routes/videos/upload/init";
+import { authorizeAs } from "@tests/mocks/authorize";
+import { api } from "@/server";
 
 const createdVideoIds: string[] = [];
 
@@ -67,9 +69,9 @@ describe("videos upload initRouter (DB)", () => {
     });
 
     it("returns 401 when authorization fails", async () => {
-        vi.mocked(authorize).mockRejectedValueOnce(new Error("unauthorized"));
+        authorizeAs(null);
 
-        const res = await initRouter.request("http://localhost/", {
+        const res = await api("/videos/upload/init", {
             method: "POST",
         });
 
@@ -78,13 +80,13 @@ describe("videos upload initRouter (DB)", () => {
     });
 
     it("returns 400 when required multipart fields are missing", async () => {
-        vi.mocked(authorize).mockResolvedValueOnce({ type: "api-token", role: "admin" });
+        authorizeAs({ type: "api-token", role: "admin" });
 
         const { body, contentType } = multipartBody({
             title: "missing-folder-key",
         });
 
-        const res = await initRouter.request("http://localhost/", {
+        const res = await api("/videos/upload/init", {
             method: "POST",
             headers: { "content-type": contentType },
             body,
@@ -95,7 +97,7 @@ describe("videos upload initRouter (DB)", () => {
     });
 
     it("creates draft video and returns upload URL for new title/folder", async () => {
-        vi.mocked(authorize).mockResolvedValueOnce({ type: "api-token", role: "admin" });
+        authorizeAs({ type: "api-token", role: "admin" });
 
         const title = `init-title-${randomUUID().slice(0, 8)}`;
         const folderKey = `init-folder-${randomUUID().slice(0, 8)}`;
@@ -117,7 +119,7 @@ describe("videos upload initRouter (DB)", () => {
             scenePath,
         });
 
-        const res = await initRouter.request("http://localhost/", {
+        const res = await api("/videos/upload/init", {
             method: "POST",
             headers: { "content-type": contentType },
             body,
@@ -173,7 +175,7 @@ describe("videos upload initRouter (DB)", () => {
     });
 
     it("passes vcsWatchPaths from multipart field to createSession", async () => {
-        vi.mocked(authorize).mockResolvedValueOnce({ type: "api-token", role: "admin" });
+        authorizeAs({ type: "api-token", role: "admin" });
 
         const title = `init-title-${randomUUID().slice(0, 8)}`;
         const folderKey = `init-folder-${randomUUID().slice(0, 8)}`;
@@ -194,7 +196,7 @@ describe("videos upload initRouter (DB)", () => {
             vcsWatchPaths: "Assets/Scenes/Opening, Assets/Scripts/Camera/",
         });
 
-        const res = await initRouter.request("http://localhost/", {
+        const res = await api("/videos/upload/init", {
             method: "POST",
             headers: { "content-type": contentType },
             body,

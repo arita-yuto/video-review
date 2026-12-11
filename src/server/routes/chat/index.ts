@@ -2,7 +2,7 @@ import { createRoute } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { z } from "zod";
 import { ChatProviders, ChatType } from "@/server/lib/chat/chat-type";
-import { authorize } from "@/server/lib/token";
+import { chatSearchRouter } from "@/server/routes/chat/search";
 import { getUrlSchema } from "@/server/lib/integrations/general";
 import { errorResponse } from "@/server/lib/openapi/error-response";
 import { chatSlack, chatWebhook, chatEmail } from "@/server/lib/chat";
@@ -17,7 +17,7 @@ const FormSchema = z.object({
     screenshot: z.file().optional().openapi({ type: "string", format: "binary" }),
 });
 
-export const chatRouter = createRouter()
+export const chatRouter = createRouter(["viewer", "admin"])
     .openapi(createRoute({
         method: "post",
         summary: "send chat",
@@ -51,7 +51,7 @@ export const chatRouter = createRouter()
             500: errorResponse("Auth configuration is missing"),
         },
     }), async (c) => {
-        const auth = await authorize(c.req.raw, ["viewer", "admin"]);
+        const auth = c.get("auth");
 
         const { baseURL, commentId, screenshot } = c.req.valid("form");
         const comment = await prisma.videoComment.findFirst({
@@ -100,4 +100,5 @@ export const chatRouter = createRouter()
             comment: ctx.commentText,
         };
         return c.json({ notifiedProviders, toastData }, 200);
-    });
+    })
+    .route("/search", chatSearchRouter);

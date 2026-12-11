@@ -14,7 +14,7 @@ const authorizeMock = vi.hoisted(() => vi.fn());
 vi.mock("@/server/lib/db", () => ({ prisma: prismaMock }));
 vi.mock("@/server/lib/token", () => ({ authorize: authorizeMock }));
 
-import { adminRouter } from "@/server/routes/admin";
+import { api } from "@/server";
 
 const FIRST = {
     id: "user-1",
@@ -37,7 +37,7 @@ const SECOND = {
 };
 
 function listRequest() {
-    return adminRouter.request("http://localhost/users");
+    return api("/admin/users");
 }
 
 describe("GET /users", () => {

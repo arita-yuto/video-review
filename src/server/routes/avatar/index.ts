@@ -19,7 +19,7 @@ const UploadBodySchema = z.object({
     file: z.file().optional().openapi({ type: "string", format: "binary" }),
 });
 
-export const avatarRouter = createRouter()
+export const avatarRouter = createRouter(["guest", "viewer", "admin"])
     .openapi(createRoute({
         method: "get",
         summary: "Get avatar",
@@ -36,7 +36,6 @@ export const avatarRouter = createRouter()
             },
         },
     }), async (c) => {
-        await authorize(c.req.raw, ["guest", "viewer", "admin"]);
         try {
             const { email } = c.req.valid("query");
 
@@ -62,7 +61,6 @@ export const avatarRouter = createRouter()
             }
         },
     }), async (c) => {
-        await authorize(c.req.raw, ["guest", "viewer", "admin"]);
         try {
             const { email } = c.req.valid("query");
 
@@ -108,8 +106,10 @@ export const avatarRouter = createRouter()
             500: errorResponse("Failed to upload avatar"),
         },
     }), async (c) => {
+        await authorize(c.req.raw, ["viewer", "admin"]);
+
         // The avatar is the caller's own; the API token has no user to hang one on.
-        const auth = await authorize(c.req.raw, ["viewer", "admin"]);
+        const auth = c.get("auth");
         if (auth.type !== "jwt") {
             throw new ServerError("forbidden", 403);
         }

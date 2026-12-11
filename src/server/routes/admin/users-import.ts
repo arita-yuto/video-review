@@ -3,7 +3,6 @@ import bcrypt from "bcrypt";
 import { prisma } from "@/server/lib/db";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { authorize } from "@/server/lib/token";
 import { CSV_ERROR_CODES, csvValues, defineCsv, readCsv, validateCsv, type CsvError } from "@/server/lib/csv-import";
 import { ASSIGNABLE_ROLES } from "@/lib/role";
 import { MIN_PASSWORD_LENGTH } from "@/lib/auth-types";
@@ -73,7 +72,7 @@ export const usersImportRouter = createRouter()
             },
         },
     }), async (c) => {
-        const auth = await authorize(c.req.raw, ["admin"]);
+        const auth = c.get("auth");
         const selfId = auth.type === "jwt" ? auth.decoded.id : undefined;
         const { csv } = c.req.valid("json");
 

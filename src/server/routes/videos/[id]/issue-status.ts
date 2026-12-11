@@ -2,7 +2,6 @@ import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { prisma } from "@/server/lib/db";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { authorizeVideo } from "@/server/lib/videos/guest-access";
 import { roleOf } from "@/server/lib/token";
 import { issueTracker } from "@/server/lib/issue-tracker";
 import { IssueSchema, type Issue } from "@/lib/issue-types";
@@ -23,7 +22,7 @@ export const issueStatusRouter = createRouter()
         },
     }), async (c) => {
         const videoId = c.req.param("id") as string;
-        const auth = await authorizeVideo(c.req.raw, ["guest", "viewer", "admin"], videoId);
+        const auth = c.get("auth");
         // A guest sees the status icon but not the title, which may have been written in the tracker for the team only.
         const guest = roleOf(auth) === "guest";
 

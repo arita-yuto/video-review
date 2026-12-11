@@ -1,8 +1,7 @@
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
-import { OpenAPIHono as Hono } from "@hono/zod-openapi";
 import { prisma } from "@/server/lib/db";
-import { videoByIdRouter } from "@/server/routes/videos/[id]";
+import { api } from "@/server";
 import { createLLMClient } from "@/server/lib/integration-clients/llm-client";
 
 // createLLMClient reads the saved settings, so the module is mocked and each test sets its result.
@@ -11,7 +10,7 @@ vi.mock("@/server/lib/integration-clients/llm-client", () => ({
 }));
 
 vi.mock("@/server/lib/token", async (importOriginal) => {
-    const { withAuthorizePass } = await import("../../../mocks/authorize");
+    const { withAuthorizePass } = await import("@tests/mocks/authorize");
     return withAuthorizePass(await importOriginal<typeof import("@/server/lib/token")>());
 });
 
@@ -138,9 +137,6 @@ async function seedCachedChangeSet(rev2Id: string, opts: {
 // ---------------------------------------------------------------------------
 
 describe("GET /videos/:id/vcs-summary", () => {
-    const app = new Hono();
-    app.route("/videos/:id", videoByIdRouter);
-
     afterAll(async () => {
         await prisma.vCSRevisionLink.deleteMany({ where: { id: { in: createdLinkIds } } });
         await prisma.vCSConfig.deleteMany({ where: { id: { in: createdVCSConfigIds } } });
@@ -165,7 +161,7 @@ describe("GET /videos/:id/vcs-summary", () => {
 
             vi.mocked(createLLMClient).mockResolvedValue(null);
 
-            const res = await app.request(`http://localhost/videos/${videoId}/vcs-summary`);
+            const res = await api(`/videos/${videoId}/vcs-summary`);
             expect(res.status).toBe(503);
         });
 
@@ -174,14 +170,14 @@ describe("GET /videos/:id/vcs-summary", () => {
 
             vi.mocked(createLLMClient).mockResolvedValue({ complete: vi.fn(), completeWithMCP: vi.fn() });
 
-            const res = await app.request(`http://localhost/videos/${videoId}/vcs-summary`);
+            const res = await api(`/videos/${videoId}/vcs-summary`);
             expect(res.status).toBe(404);
         });
 
         it("returns 404 for unknown video id", async () => {
             vi.mocked(createLLMClient).mockResolvedValue({ complete: vi.fn(), completeWithMCP: vi.fn() });
 
-            const res = await app.request(`http://localhost/videos/${randomUUID()}/vcs-summary`);
+            const res = await api(`/videos/${randomUUID()}/vcs-summary`);
             expect(res.status).toBe(404);
         });
     });
@@ -199,7 +195,7 @@ describe("GET /videos/:id/vcs-summary", () => {
             const completeSpy = vi.fn(async () => mockSummary);
             vi.mocked(createLLMClient).mockResolvedValue({ complete: completeSpy, completeWithMCP: vi.fn() });
 
-            const res = await app.request(`http://localhost/videos/${videoId}/vcs-summary?to=${rev2Id}`);
+            const res = await api(`/videos/${videoId}/vcs-summary?to=${rev2Id}`);
             expect(res.status).toBe(200);
 
             const body = await res.json() as { summary: string; fromCache: boolean };
@@ -218,7 +214,7 @@ describe("GET /videos/:id/vcs-summary", () => {
             const completeSpy = vi.fn();
             vi.mocked(createLLMClient).mockResolvedValue({ complete: completeSpy, completeWithMCP: vi.fn() });
 
-            const res = await app.request(`http://localhost/videos/${videoId}/vcs-summary?to=${rev2Id}`);
+            const res = await api(`/videos/${videoId}/vcs-summary?to=${rev2Id}`);
             expect(res.status).toBe(200);
 
             const body = await res.json() as { summary: string; fromCache: boolean };
@@ -246,7 +242,7 @@ describe("GET /videos/:id/vcs-summary", () => {
             const completeSpy = vi.fn();
             vi.mocked(createLLMClient).mockResolvedValue({ complete: completeSpy, completeWithMCP: vi.fn() });
 
-            const res = await app.request(`http://localhost/videos/${videoId}/vcs-summary?to=${rev2Id}`);
+            const res = await api(`/videos/${videoId}/vcs-summary?to=${rev2Id}`);
             expect(res.status).toBe(200);
 
             const body = await res.json() as { summary: null; fromCache: boolean };
@@ -261,7 +257,7 @@ describe("GET /videos/:id/vcs-summary", () => {
             const completeSpy = vi.fn(async () => "summary text");
             vi.mocked(createLLMClient).mockResolvedValue({ complete: completeSpy, completeWithMCP: vi.fn() });
 
-            await app.request(`http://localhost/videos/${videoId}/vcs-summary?to=${rev2Id}`, {
+            await api(`/videos/${videoId}/vcs-summary?to=${rev2Id}`, {
                 headers: { "accept-language": "ja,en;q=0.9" },
             });
 

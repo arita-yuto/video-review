@@ -4,7 +4,6 @@ import { createRouter } from "@/server/lib/openapi/router";
 import bcrypt from "bcrypt";
 import { UserSchema } from "@/schema/zod";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { authorize } from "@/server/lib/token";
 import { ServerError } from "@/server/lib/server-error";
 import { MIN_PASSWORD_LENGTH } from "@/lib/auth-types";
 
@@ -16,7 +15,7 @@ const UpdateProfileBody = z.object({
     currentPass: z.string().optional(),
 });
 
-export const userRouter = createRouter()
+export const userRouter = createRouter(["viewer", "admin"])
     .openapi(createRoute({
         method: "patch",
         summary: "Update Profile",
@@ -44,9 +43,7 @@ export const userRouter = createRouter()
             410: errorResponse("invalid userid"),
         },
     }), async (c) => {
-        // Guests are excluded: only a signed-in viewer/admin may edit a profile.
-        // A failure throws to app.onError, like the other guarded routes.
-        const auth = await authorize(c.req.raw, ["viewer", "admin"]);
+        const auth = c.get("auth");
 
         const body = c.req.valid("json");
         const {

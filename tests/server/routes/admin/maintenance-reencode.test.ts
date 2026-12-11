@@ -1,10 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { OpenAPIHono } from "@hono/zod-openapi";
 import { JobStatus, ProcessingStepKind } from "@prisma/client";
 
 import { prisma } from "@/server/lib/db";
-import { handleServerError } from "@/server/lib/server-error";
 
 vi.mock("@/server/lib/token", async (importOriginal) => {
     const actual = await importOriginal<typeof import("@/server/lib/token")>();
@@ -12,11 +10,7 @@ vi.mock("@/server/lib/token", async (importOriginal) => {
 });
 
 import { authorize } from "@/server/lib/token";
-import { maintenanceRouter } from "@/server/routes/admin/maintenance";
-
-const app = new OpenAPIHono();
-app.route("/maintenance", maintenanceRouter);
-app.onError(handleServerError);
+import { api } from "@/server";
 
 const videoIds: string[] = [];
 
@@ -58,7 +52,7 @@ function findStep(videoId: string, revision: number, kind: ProcessingStepKind) {
 }
 
 function reencodeRequest(videoId: string) {
-    return app.request("http://localhost/maintenance/video/reencode", {
+    return api("/admin/maintenance/video/reencode", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ videoId }),

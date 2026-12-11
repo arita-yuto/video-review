@@ -1,15 +1,15 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
-import { OpenAPIHono as Hono } from "@hono/zod-openapi";
 import { prisma } from "@/server/lib/db";
-import { ServerError } from "@/server/lib/server-error";
 
-vi.mock("@/server/lib/token", () => ({
+vi.mock("@/server/lib/token", async (importOriginal) => ({
+    ...await importOriginal<typeof import("@/server/lib/token")>(),
     authorize: vi.fn(),
 }));
 
 import { authorize } from "@/server/lib/token";
-import { metaDataRouter } from "@/server/routes/videos/[id]/metadata";
+import { authorizeAs } from "@tests/mocks/authorize";
+import { api } from "@/server";
 
 const createdVideoIds: string[] = [];
 const createdRevisionIds: string[] = [];
@@ -49,14 +49,15 @@ async function createVideoRevisionFixture() {
 }
 
 describe("videos metadataRouter (DB)", () => {
-    const app = new Hono();
-    app.route("/videos/:id/metadata", metaDataRouter);
-
     let revisionId = "";
 
     beforeAll(async () => {
         const fixture = await createVideoRevisionFixture();
         revisionId = fixture.revisionId;
+    });
+
+    beforeEach(() => {
+        authorizeAs({ type: "api-token", role: "admin" });
     });
 
     afterAll(async () => {
@@ -87,9 +88,9 @@ describe("videos metadataRouter (DB)", () => {
     });
 
     it("returns 401 when authorization fails", async () => {
-        vi.mocked(authorize).mockRejectedValueOnce(new Error("unauthorized"));
+        authorizeAs(null);
 
-        const res = await app.request(`http://localhost/videos/${revisionId}/metadata/upload`, {
+        const res = await api(`/videos/${revisionId}/metadata/upload`, {
             method: "PUT",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({
@@ -102,9 +103,7 @@ describe("videos metadataRouter (DB)", () => {
     });
 
     it("returns 404 when revision is not found", async () => {
-        vi.mocked(authorize).mockResolvedValueOnce({ type: "api-token", role: "admin" });
-
-        const res = await app.request(`http://localhost/videos/${randomUUID()}/metadata/upload`, {
+        const res = await api(`/videos/${randomUUID()}/metadata/upload`, {
             method: "PUT",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({
@@ -117,13 +116,10 @@ describe("videos metadataRouter (DB)", () => {
     });
 
     it("upserts event kind and replaces events for the same kind", async () => {
-        vi.mocked(authorize)
-            .mockResolvedValueOnce({ type: "api-token", role: "admin" })
-            .mockResolvedValueOnce({ type: "api-token", role: "admin" });
         const kind = `meta-kind-${randomUUID().slice(0, 8)}`;
         createdKindLabels.push(kind);
 
-        const first = await app.request(`http://localhost/videos/${revisionId}/metadata/upload`, {
+        const first = await api(`/videos/${revisionId}/metadata/upload`, {
             method: "PUT",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({
@@ -135,7 +131,7 @@ describe("videos metadataRouter (DB)", () => {
         expect(first.status).toBe(200);
         await expect(first.json()).resolves.toEqual({ ok: true, inserted: 1 });
 
-        const second = await app.request(`http://localhost/videos/${revisionId}/metadata/upload`, {
+        const second = await api(`/videos/${revisionId}/metadata/upload`, {
             method: "PUT",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({
@@ -170,12 +166,11 @@ describe("videos metadataRouter (DB)", () => {
     });
 
     it("inserts events with multiple kinds in a single request", async () => {
-        vi.mocked(authorize).mockResolvedValueOnce({ type: "api-token", role: "admin" });
         const kindA = `meta-kind-a-${randomUUID().slice(0, 8)}`;
         const kindB = `meta-kind-b-${randomUUID().slice(0, 8)}`;
         createdKindLabels.push(kindA, kindB);
 
-        const res = await app.request(`http://localhost/videos/${revisionId}/metadata/upload`, {
+        const res = await api(`/videos/${revisionId}/metadata/upload`, {
             method: "PUT",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({
@@ -213,7 +208,7 @@ describe("videos metadataRouter (DB)", () => {
             data: { summary: "keep me", tags: ["old"] },
         });
 
-        const res = await app.request(`http://localhost/videos/${revisionId}/metadata/annotate`, {
+        const res = await api(`/videos/${revisionId}/metadata/annotate`, {
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ tags: "a, b" }),
@@ -234,7 +229,7 @@ describe("videos metadataRouter (DB)", () => {
             data: { summary: "old", tags: ["keep", "me"] },
         });
 
-        const res = await app.request(`http://localhost/videos/${revisionId}/metadata/annotate`, {
+        const res = await api(`/videos/${revisionId}/metadata/annotate`, {
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ summary: "new summary" }),
@@ -254,7 +249,7 @@ describe("videos metadataRouter (DB)", () => {
             data: { tags: ["old"] },
         });
 
-        const res = await app.request(`http://localhost/videos/${revisionId}/metadata/annotate`, {
+        const res = await api(`/videos/${revisionId}/metadata/annotate`, {
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ tags: "" }),
@@ -273,9 +268,9 @@ describe("videos metadataRouter (DB)", () => {
             where: { id: revisionId },
             data: { summary: "untouched", tags: ["untouched"] },
         });
-        vi.mocked(authorize).mockRejectedValueOnce(new ServerError("forbidden", 403));
+        authorizeAs({ type: "jwt", decoded: { role: "viewer" } });
 
-        const res = await app.request(`http://localhost/videos/${revisionId}/metadata/annotate`, {
+        const res = await api(`/videos/${revisionId}/metadata/annotate`, {
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ tags: "x", summary: "overwritten" }),
@@ -290,9 +285,9 @@ describe("videos metadataRouter (DB)", () => {
     });
 
     it("returns status from ServerError on authorization", async () => {
-        vi.mocked(authorize).mockRejectedValueOnce(new ServerError("forbidden", 403));
+        authorizeAs({ type: "jwt", decoded: { role: "viewer" } });
 
-        const res = await app.request(`http://localhost/videos/${revisionId}/metadata/upload`, {
+        const res = await api(`/videos/${revisionId}/metadata/upload`, {
             method: "PUT",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({

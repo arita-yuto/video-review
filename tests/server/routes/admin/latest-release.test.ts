@@ -1,29 +1,36 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { OpenAPIHono } from "@hono/zod-openapi";
 import fs from "fs";
 import os from "os";
 import path from "path";
 
 const checkEnabled = vi.hoisted(() => ({ value: true }));
 
-vi.mock("@/server/lib/env", () => ({ env: { BUILD_VERSION: "v0.13.0", DEV_SERVER: false } }));
-vi.mock("@/server/lib/token", () => ({ authorize: vi.fn(async () => ({ type: "jwt" })) }));
-vi.mock("@/server/lib/integrations/general", () => ({ isUpdateCheckEnabled: async () => checkEnabled.value }));
+vi.mock("@/server/lib/env", async (importOriginal) => {
+    const actual = await importOriginal<typeof import("@/server/lib/env")>();
+    return { ...actual, env: { ...actual.env, BUILD_VERSION: "v0.13.0", DEV_SERVER: false } };
+});
+vi.mock("@/server/lib/token", async (importOriginal) => ({
+    ...await importOriginal<typeof import("@/server/lib/token")>(),
+    authorize: vi.fn(async () => ({ type: "jwt" })),
+}));
+vi.mock("@/server/lib/integrations/general", async (importOriginal) => ({
+    ...await importOriginal<typeof import("@/server/lib/integrations/general")>(),
+    isUpdateCheckEnabled: async () => checkEnabled.value,
+}));
 
 const fetchMock = vi.fn();
 
-let app: OpenAPIHono;
+let api: typeof import("@/server").api;
 
 async function getLatest() {
-    const res = await app.request("/latest-release");
+    const res = await api("/admin/latest-release");
     return { status: res.status, body: await res.json() };
 }
 
 beforeEach(async () => {
     // A fresh module each test, so the in-process cache of the previous test is gone.
     vi.resetModules();
-    const { latestReleaseRouter } = await import("@/server/routes/admin/latest-release");
-    app = new OpenAPIHono().route("/latest-release", latestReleaseRouter);
+    ({ api } = await import("@/server"));
     checkEnabled.value = true;
     fetchMock.mockReset();
     vi.stubGlobal("fetch", fetchMock);
@@ -81,7 +88,7 @@ describe("GET /admin/latest-release/install", () => {
 
     async function getInstall(upgradeLog: string) {
         fs.writeFileSync(path.join(installDir, "logs", "upgrade.log"), upgradeLog);
-        const res = await app.request("/latest-release/install");
+        const res = await api("/admin/latest-release/install");
         return await res.json();
     }
 

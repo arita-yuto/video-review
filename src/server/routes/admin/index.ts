@@ -1,7 +1,9 @@
 import { prisma } from "@/server/lib/db";
 import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
+import { bootstrapRouter } from "@/server/routes/admin/bootstrap";
 import { maintenanceRouter } from "@/server/routes/admin/maintenance";
+import { statusRouter } from "@/server/routes/admin/maintenance/status";
 import { settingsRouter } from "@/server/routes/admin/settings";
 import { latestReleaseRouter } from "@/server/routes/admin/latest-release";
 import { processingStatusRouter } from "@/server/routes/admin/processing-status";
@@ -11,18 +13,10 @@ import { videosExportRouter } from "@/server/routes/admin/videos-export";
 import { videosImportRouter } from "@/server/routes/admin/videos-import";
 import { getVCSProvider } from "@/server/lib/integrations/vcs";
 import { limitProviderCall, listUTCDays, upsertMerge, upsertCommit } from "@/server/lib/vcs/cache";
-import { authorize, isInitialized } from "@/server/lib/token";
-import { ServerError } from "@/server/lib/server-error";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { ContentfulStatusCode } from "hono/utils/http-status";
 import { ASSIGNABLE_ROLES } from "@/lib/role";
 import bcrypt from "bcrypt";
 import { MIN_PASSWORD_LENGTH } from "@/lib/auth-types";
-
-const CreateAdminBody = z.object({
-    email: z.string().optional(),
-    pass: z.string().min(MIN_PASSWORD_LENGTH).optional(),
-});
 
 const CreateUserBody = z.object({
     displayName: z.string().optional(),
@@ -64,63 +58,7 @@ const WarmCacheBody = z.object({
     refresh: z.boolean().optional(),
 });
 
-export const adminRouter = createRouter()
-    .openapi(createRoute({
-        method: "post",
-        summary: "boostrap",
-        path: "/bootstrap",
-        request: {
-            body: {
-                content: {
-                    "application/json": {
-                        schema: CreateAdminBody,
-                    },
-                },
-            },
-        },
-        responses: {
-            200: {
-                description: "admin user created successfully",
-                content: {
-                    "application/json": {
-                        schema: z.object({ success: z.boolean() }),
-                    },
-                },
-            },
-            400: errorResponse("Invalid parameters"),
-            410: errorResponse("A user already exists"),
-        },
-    }), async (c) => {
-        const body = c.req.valid("json");
-        const {
-            email,
-            pass,
-        } = body;
-
-        if (await isInitialized()) {
-            return c.json({ error: "Already initialized" }, 410);
-        }
-
-        if (!email || !pass) {
-            return c.json({ error: "email, pass, role are required" }, 400);
-        }
-
-        await prisma.user.create({
-            data: {
-                email,
-                displayName: "admin",
-                role: "admin",
-                identities: {
-                    create: {
-                        provider: "password",
-                        providerUid: email,
-                        secretHash: await bcrypt.hash(pass, 10),
-                    },
-                },
-            },
-        });
-        return c.json({ success: true }, 200);
-    })
+const adminOnlyRouter = createRouter(["admin"])
     .openapi(createRoute({
         method: "post",
         summary: "Create user(only viewer)",
@@ -150,15 +88,6 @@ export const adminRouter = createRouter()
             },
         },
     }), async (c) => {
-        try {
-            await authorize(c.req.raw, ["admin"]);
-        } catch (e) {
-            if (e instanceof ServerError) {
-                return c.json({ error: e.message }, e.status as ContentfulStatusCode);
-            }
-            return c.json({ error: "unauthorized" }, { status: 401 });
-        }
-
         const body = c.req.valid("json");
         const {
             email,
@@ -222,15 +151,6 @@ export const adminRouter = createRouter()
             },
         },
     }), async (c) => {
-        try {
-            await authorize(c.req.raw, ["admin"]);
-        } catch (e) {
-            if (e instanceof ServerError) {
-                return c.json({ error: e.message }, e.status as ContentfulStatusCode);
-            }
-            return c.json({ error: "unauthorized" }, { status: 401 });
-        }
-
         const body = c.req.valid("json");
         const { userId, role } = body;
 
@@ -272,7 +192,7 @@ export const adminRouter = createRouter()
             404: errorResponse("The user has no password login"),
         },
     }), async (c) => {
-        const auth = await authorize(c.req.raw, ["admin"]);
+        const auth = c.get("auth");
         const { userId, pass } = c.req.valid("json");
 
         // Own password goes through the profile settings, which re-checks the current one.
@@ -321,7 +241,7 @@ export const adminRouter = createRouter()
             404: errorResponse("User not found"),
         },
     }), async (c) => {
-        const auth = await authorize(c.req.raw, ["admin"]);
+        const auth = c.get("auth");
         const { userId, active } = c.req.valid("json");
 
         if (auth.type === "jwt" && auth.decoded.id === userId) {
@@ -352,15 +272,6 @@ export const adminRouter = createRouter()
             403: errorResponse("Forbidden"),
         },
     }), async (c) => {
-        try {
-            await authorize(c.req.raw, ["admin"]);
-        } catch (e) {
-            if (e instanceof ServerError) {
-                return c.json({ error: e.message }, e.status as 401 | 403);
-            }
-            return c.json({ error: "unauthorized" }, 401);
-        }
-
         // The row itself holds no secret: those live on Identity, which is not included here.
         const users = await prisma.user.findMany({
             orderBy: [{ createdAt: "asc" }, { id: "asc" }],
@@ -399,15 +310,6 @@ export const adminRouter = createRouter()
             503: { description: "VCS provider not configured" },
         },
     }), async (c) => {
-        try {
-            await authorize(c.req.raw, ["admin"]);
-        } catch (e) {
-            if (e instanceof ServerError) {
-                return c.json({ error: e.message }, e.status as ContentfulStatusCode);
-            }
-            return c.json({ error: "unauthorized" }, { status: 401 });
-        }
-
         const { from: fromStr, to: toStr, refresh } = c.req.valid("json");
         const from = new Date(fromStr);
         const to = new Date(toStr);
@@ -502,3 +404,9 @@ export const adminRouter = createRouter()
     .route("/users/import", usersImportRouter)
     .route("/videos/export", videosExportRouter)
     .route("/videos/import", videosImportRouter);
+
+// Mounted ahead of the admin gate: bootstrap and maintenance's /status answer before any user exists.
+export const adminRouter = createRouter()
+    .route("/", bootstrapRouter)
+    .route("/maintenance", statusRouter)
+    .route("/", adminOnlyRouter);

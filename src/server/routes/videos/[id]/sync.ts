@@ -3,7 +3,6 @@ import { z } from "zod";
 import { prisma } from "@/server/lib/db";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { authorizeVideo } from "@/server/lib/videos/guest-access";
 import { updatePresenter, updateSyncState } from "@/server/lib/video-stream";
 
 const SyncStateBody = z.object({
@@ -40,7 +39,6 @@ export const syncRouter = createRouter()
         },
     }), async (c) => {
         const id = c.req.param("id") as string;
-        await authorizeVideo(c.req.raw, ["guest", "viewer", "admin"], id);
 
         const state = c.req.valid("json");
         // A foreign revision would leave every follower unable to find it and stop following.
@@ -80,7 +78,6 @@ export const syncRouter = createRouter()
         },
     }), async (c) => {
         const id = c.req.param("id") as string;
-        await authorizeVideo(c.req.raw, ["guest", "viewer", "admin"], id);
 
         const { connectionId, presenting } = c.req.valid("json");
         if (!updatePresenter(id, connectionId, presenting)) {

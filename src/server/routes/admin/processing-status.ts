@@ -3,7 +3,6 @@ import { JobStatus } from "@prisma/client";
 import { prisma } from "@/server/lib/db";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { authorize } from "@/server/lib/token";
 
 export const processingStatusRouter = createRouter()
     .openapi(createRoute({
@@ -27,8 +26,6 @@ export const processingStatusRouter = createRouter()
             403: errorResponse("Forbidden"),
         },
     }), async (c) => {
-        await authorize(c.req.raw, ["admin"]);
-
         const live = { deleted: false, video: { deleted: false } };
         const withStep = (status: JobStatus) => ({ steps: { some: { status } } });
 

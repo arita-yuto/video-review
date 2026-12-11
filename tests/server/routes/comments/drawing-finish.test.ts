@@ -25,10 +25,10 @@ vi.mock("@/server/lib/upload-session", () => ({
 vi.mock("@/server/lib/storage", () => ({ VideoReviewStorage: { deleteObject: deleteObjectMock } }));
 vi.mock("@/server/lib/db", () => ({ prisma: prismaMock }));
 
-import { commentsRouter } from "@/server/routes/comments";
+import { api } from "@/server";
 
 function finish() {
-    return commentsRouter.request("http://localhost/comment-1/drawing/finish?session_id=session-1", { method: "POST" });
+    return api("/comments/comment-1/drawing/finish?session_id=session-1", { method: "POST" });
 }
 
 describe("comment drawing finish", () => {

@@ -1,7 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { authorize } from "@/server/lib/token";
 import { type Fields, type IntegrationDef, TestResultSchema } from "@/server/lib/integrations/define";
 import { checkConnection, describeConfig, resetConnection, testAndSave, updateConfig, type FieldState } from "@/server/lib/integrations/store";
 
@@ -39,8 +38,6 @@ export function integrationRouter<F extends Fields, R extends typeof TestResultS
             path: "/",
             responses: { 200: stateResponse("Settings, with secrets shown only as set or not"), ...errors },
         }), async (c) => {
-            await authorize(c.req.raw, ["admin"]);
-
             return c.json(await state(), 200);
         })
         .openapi(createRoute({
@@ -54,8 +51,6 @@ export function integrationRouter<F extends Fields, R extends typeof TestResultS
                 ...errors,
             },
         }), async (c) => {
-            await authorize(c.req.raw, ["admin"]);
-
             await updateConfig(def, c.req.valid("json") as Partial<Record<keyof F, string>>);
 
             return c.json(await state(), 200);
@@ -66,8 +61,6 @@ export function integrationRouter<F extends Fields, R extends typeof TestResultS
             path: "/",
             responses: { 200: stateResponse("Settings after the saved secrets were dropped; everything else stays"), ...errors },
         }), async (c) => {
-            await authorize(c.req.raw, ["admin"]);
-
             await resetConnection(def);
 
             return c.json(await state(), 200);
@@ -91,8 +84,6 @@ export function integrationRouter<F extends Fields, R extends typeof TestResultS
                 ...errors,
             },
         }), async (c) => {
-            await authorize(c.req.raw, ["admin"]);
-
             const result = (await testAndSave(def, c.req.valid("json") as Partial<Record<keyof F, string>>)) as z.infer<typeof TestResultSchema>;
 
             return c.json({ result, state: await state() }, 200);
@@ -109,8 +100,6 @@ export function integrationRouter<F extends Fields, R extends typeof TestResultS
                 ...errors,
             },
         }), async (c) => {
-            await authorize(c.req.raw, ["admin"]);
-
             return c.json(await checkConnection(def), 200);
         });
 }

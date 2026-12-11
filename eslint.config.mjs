@@ -61,6 +61,146 @@ const storeHeight = {
     },
 };
 
+// A directory under src/server/routes sets its widest access once, with createRouter([...roles]) in its index;
+// a router mounted outside that gate is an exception declared in this rule's options.
+const routerGate = {
+    meta: {
+        type: "problem",
+        schema: [{
+            type: "object",
+            properties: {
+                outsideGate: { type: "array", items: { type: "string" } },
+                public: { type: "array", items: { type: "string" } },
+            },
+            additionalProperties: false,
+        }],
+    },
+    create(context) {
+        const { outsideGate = [], public: publicRoutes = [] } = context.options[0] ?? {};
+        const file = path.relative(repoRoot, context.filename).replaceAll("\\", "/");
+        if (!file.startsWith("src/server/routes/")) {
+            return {};
+        }
+        const rel = file.slice("src/server/routes/".length);
+        const moduleOf = (relPath) => relPath.replace(/\.ts$/, "").replace(/\/index$/, "");
+        const isDirectoryIndex = /^[^/]+\/index\.ts$/.test(rel) || rel === "mcp.ts";
+
+        if (outsideGate.includes(moduleOf(rel))) {
+            let authorizeCalls = 0;
+            let firstExport = null;
+            return {
+                CallExpression(node) {
+                    if (node.callee.type === "Identifier" && node.callee.name.startsWith("authorize")) {
+                        authorizeCalls++;
+                    }
+                },
+                ExportNamedDeclaration(node) {
+                    firstExport ??= node;
+                },
+                "Program:exit"(program) {
+                    if (authorizeCalls === 0) {
+                        context.report({
+                            node: firstExport ?? program,
+                            message: `${moduleOf(rel)} is mounted outside the gate, so it checks the caller with an authorize* call itself`,
+                        });
+                    }
+                },
+            };
+        }
+
+        if (!isDirectoryIndex) {
+            return {};
+        }
+
+        const isCreateRouter = (node) => node?.type === "CallExpression"
+            && node.callee.type === "Identifier" && node.callee.name === "createRouter";
+        const isGate = (node) => isCreateRouter(node) && node.arguments[0]?.type === "ArrayExpression";
+        // The router a method chain such as createRouter().openapi(...).route(...) starts from.
+        const chainRoot = (node) => {
+            let current = node;
+            while (current.type === "CallExpression" && current.callee.type === "MemberExpression") {
+                current = current.callee.object;
+            }
+            return current;
+        };
+        const importedModules = new Map();
+        const gatedNames = new Set();
+        const gates = [];
+        const mountsOutside = [];
+        const routesOutside = [];
+
+        return {
+            ImportDeclaration(node) {
+                const source = node.source.value;
+                let target = null;
+                if (source.startsWith("@/server/routes/")) {
+                    target = source.slice("@/server/routes/".length);
+                } else if (source.startsWith(".")) {
+                    target = path.posix.join(path.posix.dirname(rel), source);
+                }
+                if (!target) {
+                    return;
+                }
+                for (const specifier of node.specifiers) {
+                    importedModules.set(specifier.local.name, moduleOf(target));
+                }
+            },
+            VariableDeclarator(node) {
+                if (node.id.type === "Identifier" && node.init && isGate(chainRoot(node.init))) {
+                    gatedNames.add(node.id.name);
+                }
+            },
+            CallExpression(node) {
+                if (isGate(node)) {
+                    gates.push(node);
+                    return;
+                }
+                if (node.callee.type !== "MemberExpression" || node.callee.property.type !== "Identifier") {
+                    return;
+                }
+                const root = chainRoot(node);
+                const ungated = (isCreateRouter(root) && !isGate(root)) || root.type === "NewExpression";
+                if (!ungated) {
+                    return;
+                }
+                const method = node.callee.property.name;
+                if (method === "route") {
+                    mountsOutside.push(node.arguments[1]);
+                } else if (["openapi", "get", "post", "put", "patch", "delete", "all", "on"].includes(method)) {
+                    routesOutside.push(node);
+                }
+            },
+            "Program:exit"(program) {
+                if (gates.length !== 1) {
+                    context.report({
+                        node: gates[1] ?? program,
+                        message: `A directory's index sets its widest access with exactly one createRouter([...roles]); found ${gates.length}`,
+                    });
+                }
+                for (const mounted of mountsOutside) {
+                    if (mounted?.type === "Identifier" && gatedNames.has(mounted.name)) {
+                        continue;
+                    }
+                    const module = mounted?.type === "Identifier" ? importedModules.get(mounted.name) : undefined;
+                    if (module && (outsideGate.includes(module) || publicRoutes.includes(module))) {
+                        continue;
+                    }
+                    context.report({
+                        node: mounted ?? program,
+                        message: "This router is mounted outside the directory's gate. That is an exception: mount it inside the gate, or declare its file in local/router-gate's outsideGate (it authorizes itself) or public, with the reason.",
+                    });
+                }
+                for (const route of routesOutside) {
+                    context.report({
+                        node: route,
+                        message: "This route is defined outside the directory's gate. That is an exception: move it inside the gate, or into its own file declared in local/router-gate's outsideGate or public, with the reason.",
+                    });
+                }
+            },
+        };
+    },
+};
+
 const uiAliases = ["@/components/*", "@/ui/*", "@/app/*", "@/web/*"];
 const apiAliases = ["@/api", "@/api/*"];
 const serverAliases = ["@/server", "@/server/*"];
@@ -70,10 +210,6 @@ const rawSqlRestriction = {
     selector: "MemberExpression[property.name=/^\\$(queryRaw|executeRaw)(Unsafe)?$/]",
     message: "The server queries through the Prisma query API; a query Prisma cannot express declares why with eslint-disable.",
 };
-const guestRouteRestriction = {
-    selector: "CallExpression[callee.name=/^authorize(Media)?$/] > ArrayExpression > Literal[value='guest']",
-    message: "A guest-admitting route goes through authorizeVideo / authorizeVideoMedia / authorizeComment; a list route filters by guestVisible and declares it with eslint-disable.",
-};
 
 export default defineConfig([
     {
@@ -82,7 +218,7 @@ export default defineConfig([
             parser: tsParser,
             parserOptions: { ecmaFeatures: { jsx: true } },
         },
-        plugins: { shadcn, local: { rules: { "store-height": storeHeight } } },
+        plugins: { shadcn, local: { rules: { "store-height": storeHeight, "router-gate": routerGate } } },
         // Colours, spacing and shapes come from the tokens in src/styles/globals.css and the
         // wrappers in src/components/ui; a finding means a hand-written exception crept back in.
         rules: {
@@ -167,10 +303,28 @@ export default defineConfig([
         },
     },
     {
-        // Guest-admitting routes about one video or comment go through authorizeVideo / authorizeVideoMedia / authorizeComment; list routes opt out per call.
-        files: ["src/server/routes/{activity,comments,read-status,videos}/**/*.ts"],
+        files: ["src/server/routes/**/*.ts"],
+        // Login hands out the credential, so no route under auth can require one.
+        ignores: ["src/server/routes/auth/**"],
         rules: {
-            "no-restricted-syntax": ["error", rawSqlRestriction, guestRouteRestriction],
+            "local/router-gate": ["error", {
+                outsideGate: [
+                    // Credential cannot be a header: EventSource sends the login cookie.
+                    "videos/[id]/stream",
+                    // The tus server checks the caller in its hooks and answers refusals in the tus protocol.
+                    "videos/upload/tus",
+                    // Credential cannot be a header: media elements send the login cookie.
+                    "media/local",
+                    // Credential cannot be a header: media elements send the login cookie.
+                    "media/nextcloud",
+                ],
+                public: [
+                    // No account exists yet: creates the first admin.
+                    "admin/bootstrap",
+                    // No account exists yet: tells setup whether the first admin is still missing.
+                    "admin/maintenance/status",
+                ],
+            }],
         },
     },
     {

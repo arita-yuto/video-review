@@ -1,7 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { authorize } from "@/server/lib/token";
 import { getLLMProvider, LLMProviderSchema, saveLLMProvider } from "@/server/lib/integrations/llm";
 
 const ProviderStateSchema = z.object({ provider: LLMProviderSchema.nullable() });
@@ -18,8 +17,6 @@ export const llmProviderRouter = createRouter()
             403: errorResponse("Forbidden"),
         },
     }), async (c) => {
-        await authorize(c.req.raw, ["admin"]);
-
         return c.json({ provider: (await getLLMProvider()) ?? null }, 200);
     })
     .openapi(createRoute({
@@ -34,8 +31,6 @@ export const llmProviderRouter = createRouter()
             403: errorResponse("Forbidden"),
         },
     }), async (c) => {
-        await authorize(c.req.raw, ["admin"]);
-
         await saveLLMProvider(c.req.valid("json").provider);
 
         return c.json({ provider: (await getLLMProvider()) ?? null }, 200);

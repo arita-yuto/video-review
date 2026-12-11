@@ -48,58 +48,44 @@ export const issueRouter = createRouter()
             500: errorResponse("Issue tracker not configured or rejected the request"),
         },
     }), async (c) => {
-        let auth: Awaited<ReturnType<typeof authorize>>;
-        try {
-            auth = await authorize(c.req.raw, ["viewer", "admin"]);
-        } catch (e) {
-            if (e instanceof ServerError) {
-                return c.json({ error: e.message }, e.status as 401 | 403 | 500);
-            }
-            return c.json({ error: "unauthorized" }, 401);
+        await authorize(c.req.raw, ["viewer", "admin"]);
+
+        const id = c.req.param("id");
+        const { baseURL, issueType, file } = c.req.valid("form");
+
+        const comment = await prisma.videoComment.findUnique({ where: { id }, include: { video: { select: { title: true } } } });
+        if (!comment) {
+            return c.json({ error: "comment not found" }, 404);
         }
 
-        try {
-            const id = c.req.param("id");
-            const { baseURL, issueType, file } = c.req.valid("form");
+        // The issue is filed as the caller; the API token files it as the integration itself.
+        const auth = c.get("auth");
+        const reporter = auth.type === "jwt"
+            ? await prisma.user.findUnique({ where: { id: auth.decoded.id }, select: { email: true } })
+            : null;
 
-            const comment = await prisma.videoComment.findUnique({ where: { id }, include: { video: { select: { title: true } } } });
-            if (!comment) {
-                return c.json({ error: "comment not found" }, 404);
-            }
-
-            // The issue is filed as the caller; the API token files it as the integration itself.
-            const reporter = auth.type === "jwt"
-                ? await prisma.user.findUnique({ where: { id: auth.decoded.id }, select: { email: true } })
-                : null;
-
-            const tracker = await issueTracker();
-            if (!tracker) {
-                throw new ServerError("issue tracker is not configured", 500);
-            }
-
-            const issueKey = await tracker.createIssue({
-                source: {
-                    comment: comment.comment,
-                    videoTitle: comment.video.title,
-                    time: comment.time,
-                    author: comment.userName,
-                    link: createVideoCommentLink(baseURL, comment.videoId, comment.id),
-                },
-                issueType,
-                reporterEmail: reporter?.email ?? undefined,
-                attachment: file,
-            });
-
-            const updated = await prisma.videoComment.update({
-                where: { id },
-                data: { issueId: issueKey, updatedAt: new Date() },
-            });
-            broadcastComments(updated.videoId);
-            return c.json(await commentResponse(updated), 200);
-        } catch (e) {
-            if (e instanceof ServerError) {
-                return c.json({ error: e.message }, e.status as 401 | 403 | 500);
-            }
-            return c.json({ error: "internal error" }, 500);
+        const tracker = await issueTracker();
+        if (!tracker) {
+            throw new ServerError("issue tracker is not configured", 500);
         }
+
+        const issueKey = await tracker.createIssue({
+            source: {
+                comment: comment.comment,
+                videoTitle: comment.video.title,
+                time: comment.time,
+                author: comment.userName,
+                link: createVideoCommentLink(baseURL, comment.videoId, comment.id),
+            },
+            issueType,
+            reporterEmail: reporter?.email ?? undefined,
+            attachment: file,
+        });
+
+        const updated = await prisma.videoComment.update({
+            where: { id },
+            data: { issueId: issueKey, updatedAt: new Date() },
+        });
+        broadcastComments(updated.videoId);
+        return c.json(await commentResponse(updated), 200);
     });

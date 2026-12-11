@@ -4,7 +4,6 @@ import { prisma } from "@/server/lib/db";
 import { VideoEventKindSchema } from "@/schema/zod";
 import { VideoEventSchema } from "@/server/lib/openapi/models";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { authorizeVideo } from "@/server/lib/videos/guest-access";
 
 const QuerySchema = z.object({
     selectRevision: z.coerce.number().int().optional(),
@@ -34,7 +33,6 @@ export const eventsRouter = createRouter()
         },
     }), async (c) => {
         const videoId = c.req.param("id") as string;
-        await authorizeVideo(c.req.raw, ["guest", "viewer", "admin"], videoId);
 
         try {
             const { selectRevision, filterText, kind, hasLink } = c.req.valid("query");

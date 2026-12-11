@@ -26,8 +26,8 @@ export const foldersRouter = createRouter()
             },
         },
     }), async (c) => {
-        // eslint-disable-next-line no-restricted-syntax -- lists across videos; guests are filtered by guestVisible below
-        const auth = await authorize(c.req.raw, ["guest", "viewer", "admin"]);
+        // Lists across videos; guests are filtered by guestVisible below.
+        const auth = c.get("auth");
         const role = roleOf(auth);
 
         try {

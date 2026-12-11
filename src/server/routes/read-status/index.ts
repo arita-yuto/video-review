@@ -4,7 +4,7 @@ import { latestRouter } from "@/server/routes/read-status/latest";
 import { updateStatusRouter } from "@/server/routes/read-status/update-status";
 import { seenRouter } from "@/server/routes/read-status/seen";
 
-export const readStatusRouter = createRouter()
+export const readStatusRouter = createRouter(["viewer", "admin"])
     .route("", updateStatusRouter)
     .route("/unread", unreadRouter)
     .route("/latest", latestRouter)

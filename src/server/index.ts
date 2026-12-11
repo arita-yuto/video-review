@@ -4,9 +4,14 @@ import { swaggerUI } from "@hono/swagger-ui";
 import { ensurePrismaWarmup } from "@/server/lib/db";
 import { handleServerError } from "@/server/lib/server-error";
 
+const apiVersion = "v1";
+
 export const app = new Hono().basePath("/api");
 
-app.route("/v1", v1Router);
+app.route(`/${apiVersion}`, v1Router);
+
+// Calls the API in process through the same routes, auth and onError an outside client goes through.
+export const api = (path: string, init?: RequestInit) => app.request(`/api/${apiVersion}${path}`, init);
 
 // A thrown ServerError is rendered here, so guarded routes can just call authorize().
 app.onError(handleServerError);

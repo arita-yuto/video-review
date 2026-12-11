@@ -9,14 +9,17 @@ const prismaMock = vi.hoisted(() => ({
 
 vi.mock("@/server/lib/db", () => ({ prisma: prismaMock }));
 vi.mock("@/server/lib/token", () => ({ authorize: vi.fn(async () => ({ type: "jwt", decoded: { id: "user-1", role: "viewer" } })) }));
-vi.mock("@/server/lib/integrations/general", () => ({ getUrlSchema: vi.fn(async () => null) }));
+vi.mock("@/server/lib/integrations/general", async (importOriginal) => ({
+    ...await importOriginal<typeof import("@/server/lib/integrations/general")>(),
+    getUrlSchema: vi.fn(async () => null),
+}));
 vi.mock("@/server/lib/chat", () => ({
     chatSlack: vi.fn(async () => false),
     chatWebhook: vi.fn(async () => false),
     chatEmail: chatEmailMock,
 }));
 
-import { chatRouter } from "@/server/routes/chat";
+import { api } from "@/server";
 
 const STORED_COMMENT = {
     id: "comment-1",
@@ -33,7 +36,7 @@ function notify(forged: Record<string, string>) {
     for (const [key, value] of Object.entries(forged)) {
         form.set(key, value);
     }
-    return chatRouter.request("http://localhost/", { method: "POST", body: form });
+    return api("/chat", { method: "POST", body: form });
 }
 
 describe("chat notification", () => {

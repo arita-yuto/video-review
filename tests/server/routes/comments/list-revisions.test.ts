@@ -18,13 +18,10 @@ vi.mock("@/server/lib/token", async (importOriginal) => ({
 }));
 vi.mock("@/server/lib/storage", () => ({ VideoReviewStorage: { deleteObject: vi.fn(async () => true) } }));
 
-import { OpenAPIHono } from "@hono/zod-openapi";
-import { commentsRouter } from "@/server/routes/comments";
-
-const app = new OpenAPIHono().route("/", commentsRouter);
+import { api } from "@/server";
 
 function list(query: Record<string, string>) {
-    return app.request("http://localhost/?" + new URLSearchParams({ videoId: "video-1", ...query }));
+    return api("/comments?" + new URLSearchParams({ videoId: "video-1", ...query }));
 }
 
 function revisionCondition() {

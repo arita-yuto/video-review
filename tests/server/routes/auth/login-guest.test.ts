@@ -11,14 +11,17 @@ const loginMock = vi.hoisted(() => ({
     loginAsGuest: vi.fn(),
 }));
 
-vi.mock("@/server/lib/integrations/general", () => generalMock);
+vi.mock("@/server/lib/integrations/general", async (importOriginal) => ({
+    ...await importOriginal<typeof import("@/server/lib/integrations/general")>(),
+    ...generalMock,
+}));
 vi.mock("@/server/lib/login", () => loginMock);
 vi.mock("@/server/lib/token", () => ({ AUTH_COOKIE: "auth" }));
 
-import { loginRouter } from "@/server/routes/auth/login";
+import { api } from "@/server";
 
 function guestRequest(displayName = "Guest User") {
-    return new Request("http://localhost/guest", {
+    return api("/auth/login/guest", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ displayName }),
@@ -40,14 +43,14 @@ describe("POST /auth/login/guest", () => {
     it("returns 403 and never logs in when guest login is disabled", async () => {
         generalMock.isGuestAllowed.mockResolvedValue(false);
 
-        const res = await loginRouter.request(guestRequest());
+        const res = await guestRequest();
 
         expect(res.status).toBe(403);
         expect(loginMock.loginAsGuest).not.toHaveBeenCalled();
     });
 
     it("logs in the guest when the flag is enabled", async () => {
-        const res = await loginRouter.request(guestRequest());
+        const res = await guestRequest();
 
         expect(res.status).toBe(200);
         await expect(res.json()).resolves.toMatchObject({ token: "guest-token", role: "guest" });

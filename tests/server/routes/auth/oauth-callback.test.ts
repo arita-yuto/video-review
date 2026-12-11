@@ -9,7 +9,7 @@ const oauthMock = vi.hoisted(() => ({
 
 vi.mock("@/server/lib/login/oauth", () => oauthMock);
 
-import { oauthRouter } from "@/server/routes/auth/oauth";
+import { api } from "@/server";
 import { ServerError } from "@/server/lib/server-error";
 
 const STATE = "a".repeat(64);
@@ -18,7 +18,7 @@ const VERIFIER = "v".repeat(43);
 function callback(query: Record<string, string>, cookieState = STATE) {
     const url = new URL("http://localhost/oidc/callback");
     url.search = new URLSearchParams(query).toString();
-    return oauthRouter.request(url, {
+    return api(`/auth/oauth${url.pathname}${url.search}`, {
         headers: { cookie: `video_review_oauth_state=${cookieState}; video_review_oauth_verifier=${VERIFIER}` },
     });
 }
@@ -72,7 +72,7 @@ describe("GET /auth/oauth/oidc/start", () => {
     it("sends the browser to the provider with the state and the PKCE challenge, and keeps both in cookies", async () => {
         oauthMock.startOAuthLogin.mockResolvedValue("https://idp.example/auth?x=1");
 
-        const res = await oauthRouter.request("http://localhost/oidc/start");
+        const res = await api("/auth/oauth/oidc/start");
 
         expect(res.status).toBe(302);
         expect(res.headers.get("location")).toBe("https://idp.example/auth?x=1");
@@ -87,7 +87,7 @@ describe("GET /auth/oauth/oidc/start", () => {
     it("sends the browser to the login screen's error, with no cookies, when the provider cannot be started", async () => {
         oauthMock.startOAuthLogin.mockRejectedValue(new ServerError("sso login is not configured", 401));
 
-        const res = await oauthRouter.request("http://localhost/oidc/start");
+        const res = await api("/auth/oauth/oidc/start");
 
         expect(res.status).toBe(302);
         expect(res.headers.get("location")).toBe("/login?error=failed");

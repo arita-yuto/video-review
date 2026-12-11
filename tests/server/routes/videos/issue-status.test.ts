@@ -22,7 +22,7 @@ vi.mock("@/server/lib/token", async (importOriginal) => ({
     authorize: authorizeMock,
 }));
 
-import { videoByIdRouter } from "@/server/routes/videos/[id]";
+import { api } from "@/server";
 
 const JIRA_ISSUE = { key: "VR-9", fields: { summary: "Door clips through the wall", status: { name: "To Do", statusCategory: { key: "new" } } } };
 
@@ -42,7 +42,7 @@ describe("GET /videos/:id/issue-status", () => {
             throw new Error("ECONNREFUSED");
         }));
 
-        const res = await videoByIdRouter.request("http://localhost/issue-status");
+        const res = await api("/videos/video-1/issue-status");
 
         expect(res.status).toBe(200);
         expect(await res.json()).toEqual({});
@@ -53,7 +53,7 @@ describe("GET /videos/:id/issue-status", () => {
         authorizeMock.mockResolvedValue({ type: "jwt", decoded: { role: "guest" } });
         vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => JIRA_ISSUE })));
 
-        const res = await videoByIdRouter.request("http://localhost/issue-status");
+        const res = await api("/videos/video-1/issue-status");
 
         expect(res.status).toBe(200);
         expect(await res.json()).toEqual({ "VR-9": { key: "VR-9", summary: "", status: { name: "To Do", category: "new" } } });

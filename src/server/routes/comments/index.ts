@@ -11,7 +11,7 @@ import { z } from "zod";
 import { toDateRange } from "@/lib/utils/date-helper";
 import { CommentResponseSchema, commentResponse, commentResponses } from "@/server/lib/videos/comment-response";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { authorize, roleOf, userIdOrNull } from "@/server/lib/token";
+import { roleOf, userIdOrNull } from "@/server/lib/token";
 import { ServerError } from "@/server/lib/server-error";
 import { authorizeComment, authorizeVideo } from "@/server/lib/videos/guest-access";
 import { drawingKey } from "@/lib/storage-key";
@@ -52,7 +52,7 @@ const UpdateCommentBody = z.object({
     notifiedProviders: z.string().array().optional(),
 });
 
-export const commentsRouter = createRouter()
+export const commentsRouter = createRouter(["guest", "viewer", "admin"])
     .openapi(createRoute({
         method: "get",
         summary: "Get comments",
@@ -72,8 +72,8 @@ export const commentsRouter = createRouter()
             500: errorResponse("Failed to fetch comments"),
         },
     }), async (c) => {
-        // eslint-disable-next-line no-restricted-syntax -- lists across videos; guests are filtered by guestVisible below
-        const auth = await authorize(c.req.raw, ["guest", "viewer", "admin"]);
+        // Lists across videos; guests are filtered by guestVisible below.
+        const auth = c.get("auth");
 
         try {
             const query = c.req.valid("query");

@@ -1,8 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
-import { authorize } from "@/server/lib/token";
-import { ServerError } from "@/server/lib/server-error";
-import { ContentfulStatusCode } from "hono/utils/http-status";
 import { VideoReviewStorage } from "@/server/lib/storage";
 import { Readable } from "stream";
 import { thumbnailKey } from "@/lib/storage-key";
@@ -16,7 +13,7 @@ const TransferBodySchema = z.object({
     }),
 });
 
-export const thumbnailRouter = createRouter()
+export const thumbnailRouter = createRouter(["admin"])
     .openapi(createRoute({
         method: "put",
         summary: "Upload thumbnail",
@@ -37,15 +34,6 @@ export const thumbnailRouter = createRouter()
             401: {description: "Unauthorized"},
         },
     }), async (c) => {
-        try {
-            await authorize(c.req.raw, ["admin"]);
-        } catch (e) {
-            if (e instanceof ServerError) {
-                return c.json({ error: e.message }, e.status as ContentfulStatusCode);
-            }
-            return c.json({ error: "unauthorized" }, { status: 401 });
-        }
-
         const formData = await c.req.formData();
         const videoId = formData.get("videoId") as string | null;
         if (!videoId) {

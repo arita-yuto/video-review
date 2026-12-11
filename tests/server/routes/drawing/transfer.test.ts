@@ -8,14 +8,14 @@ vi.mock("@/server/lib/upload-session", () => ({
 }));
 vi.mock("@/server/lib/storage", () => ({ VideoReviewStorage: { directUploadFromBuffer: uploadMock } }));
 
-import { transferRouter } from "@/server/routes/drawing/upload/transfer";
+import { api } from "@/server";
 
 const PNG_HEADER = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00]);
 
 function transfer(bytes: Uint8Array<ArrayBuffer>) {
     const form = new FormData();
     form.set("file", new File([bytes], "drawing.png", { type: "image/png" }));
-    return transferRouter.request("http://localhost/?session_id=session-1", { method: "PUT", body: form });
+    return api("/drawing/upload/transfer?session_id=session-1", { method: "PUT", body: form });
 }
 
 describe("drawing transferRouter", () => {

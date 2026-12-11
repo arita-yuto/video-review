@@ -2,7 +2,7 @@ import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { prisma } from "@/server/lib/db";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { authorize, userIdOrNull } from "@/server/lib/token";
+import { userIdOrNull } from "@/server/lib/token";
 import { seenRouter } from "@/server/routes/activity/seen";
 
 const KINDS = ["comment", "upload", "reaction"] as const;
@@ -145,7 +145,7 @@ const entryLoaders: Record<Kind, (limit: number, before: Date | undefined) => Pr
     reaction: loadReactionEntries,
 };
 
-export const activityRouter = createRouter()
+export const activityRouter = createRouter(["viewer", "admin"])
     .openapi(createRoute({
         method: "get",
         summary: "List activity",
@@ -175,7 +175,7 @@ export const activityRouter = createRouter()
     }), async (c) => {
         const ENTRY_LIMIT = 50;
 
-        const userId = userIdOrNull(await authorize(c.req.raw, ["viewer", "admin"]));
+        const userId = userIdOrNull(c.get("auth"));
 
         const { kind: kindFilter, before } = c.req.valid("query");
 

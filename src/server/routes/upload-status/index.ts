@@ -1,13 +1,11 @@
 import { prisma } from "@/server/lib/db";
 import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
-import { authorize } from "@/server/lib/token";
-import { ServerError } from "@/server/lib/server-error";
 import { VideoReviewStorage } from "@/server/lib/storage";
 import { getSession } from "@/server/lib/upload-session";
 import { errorResponse } from "@/server/lib/openapi/error-response";
 
-export const uploadStatusRouter = createRouter()
+export const uploadStatusRouter = createRouter(["admin"])
     .openapi(createRoute({
         method: "get",
         summary: "Get upload status",
@@ -50,15 +48,6 @@ export const uploadStatusRouter = createRouter()
             500: errorResponse("Auth configuration is missing"),
         },
     }), async (c) => {
-        try {
-            await authorize(c.req.raw, ["admin"]);
-        } catch (e) {
-            if (e instanceof ServerError) {
-                return c.json({ error: e.message }, e.status as 401 | 403 | 500);
-            }
-            return c.json({ error: "unauthorized" }, 401);
-        }
-
         const { session_id } = c.req.valid("query");
 
         const session = await getSession(session_id);

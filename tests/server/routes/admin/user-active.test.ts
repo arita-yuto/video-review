@@ -11,13 +11,13 @@ const authorizeMock = vi.hoisted(() => vi.fn());
 vi.mock("@/server/lib/db", () => ({ prisma: prismaMock }));
 vi.mock("@/server/lib/token", () => ({ authorize: authorizeMock }));
 
-import { adminRouter } from "@/server/routes/admin";
+import { api } from "@/server";
 
 const ADMIN_ID = "admin-1";
 const TARGET_ID = "user-2";
 
 function activeRequest(body: unknown) {
-    return adminRouter.request("http://localhost/user-active", {
+    return api("/admin/user-active", {
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),

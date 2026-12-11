@@ -45,7 +45,7 @@ export async function assertRoleCanSeeVideo(videoId: string, role: Role): Promis
     }
 }
 
-// The role gate and the guest flag in one call; lint keeps guest-admitting routes about one video on it.
+// The role gate and the guest flag in one call.
 export async function authorizeVideo(req: Request, roles: Role[], videoId: string): Promise<AuthIdentity> {
     const auth = await authorize(req, roles);
     await assertRoleCanSeeVideo(videoId, roleOf(auth));
@@ -83,10 +83,15 @@ export async function authorizeVideoMedia(c: Context, roles: Role[], videoId: st
 // Same for a route about one comment; a missing comment is a 404.
 export async function authorizeComment(req: Request, roles: Role[], commentId: string): Promise<{ auth: AuthIdentity; comment: VideoComment }> {
     const auth = await authorize(req, roles);
+    const comment = await findComment(commentId);
+    await assertRoleCanSeeVideo(comment.videoId, roleOf(auth));
+    return { auth, comment };
+}
+
+export async function findComment(commentId: string): Promise<VideoComment> {
     const comment = await prisma.videoComment.findUnique({ where: { id: commentId } });
     if (!comment) {
         throw new ServerError("comment not found", 404);
     }
-    await assertRoleCanSeeVideo(comment.videoId, roleOf(auth));
-    return { auth, comment };
+    return comment;
 }

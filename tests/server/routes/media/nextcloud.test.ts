@@ -19,7 +19,7 @@ vi.mock("@/server/lib/storage", () => ({
     },
 }));
 
-import { nextCloudRouter } from "@/server/routes/media/nextcloud";
+import { api } from "@/server";
 
 const userName = "admin";
 const password = "secret";
@@ -108,7 +108,7 @@ afterAll(() => stub.stop());
 
 describe("media nextCloudRouter", () => {
     it("serves the requested byte range of a file stored in Nextcloud", async () => {
-        const res = await nextCloudRouter.request(`http://localhost/${storageKey}`, {
+        const res = await api(`/media/nextcloud/${storageKey}`, {
             headers: { Range: "bytes=100-199" },
         });
         const body = Buffer.from(await res.arrayBuffer());

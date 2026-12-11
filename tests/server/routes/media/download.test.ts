@@ -1,13 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/server/lib/db";
-import { ServerError } from "@/server/lib/server-error";
 
 const mocks = vi.hoisted(() => ({
     download: vi.fn(),
 }));
 
-vi.mock("@/server/lib/token", () => ({
+vi.mock("@/server/lib/token", async (importOriginal) => ({
+    ...await importOriginal<typeof import("@/server/lib/token")>(),
     authorize: vi.fn(),
 }));
 
@@ -18,7 +18,8 @@ vi.mock("@/server/lib/storage", () => ({
 }));
 
 import { authorize } from "@/server/lib/token";
-import { downloadRouter } from "@/server/routes/media/download";
+import { authorizeAs } from "@tests/mocks/authorize";
+import { api } from "@/server";
 
 describe("media downloadRouter (DB)", () => {
     const videoId = randomUUID();
@@ -53,20 +54,20 @@ describe("media downloadRouter (DB)", () => {
     });
 
     it("serves the latest non-deleted revision when videoRevId is omitted", async () => {
-        vi.mocked(authorize).mockResolvedValueOnce({ type: "api-token", role: "admin" });
+        authorizeAs({ type: "api-token", role: "admin" });
         mocks.download.mockResolvedValueOnce(new Response("video-bytes"));
 
-        const res = await downloadRouter.request(`http://localhost/?videoId=${videoId}`, { method: "GET" });
+        const res = await api(`/media/download?videoId=${videoId}`, { method: "GET" });
 
         expect(res.status).toBe(200);
         expect(mocks.download).toHaveBeenCalledWith(`videos/test/${videoId}-rev2.mp4`);
     });
 
     it("does not let guests download", async () => {
-        vi.mocked(authorize).mockRejectedValueOnce(new ServerError("forbidden", 403));
+        authorizeAs({ type: "jwt", decoded: { role: "guest" } });
         mocks.download.mockClear();
 
-        const res = await downloadRouter.request(`http://localhost/?videoId=${videoId}`, { method: "GET" });
+        const res = await api(`/media/download?videoId=${videoId}`, { method: "GET" });
 
         expect(res.status).toBe(403);
         expect(mocks.download).not.toHaveBeenCalled();

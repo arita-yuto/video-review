@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { OpenAPIHono } from "@hono/zod-openapi";
 
 // SystemSetting lives in memory; the real store, router and readers run against it.
 const rows = vi.hoisted(() => new Map<string, unknown>());
@@ -28,10 +27,10 @@ vi.mock("@/server/lib/db", () => ({
     },
 }));
 
-let app: OpenAPIHono;
+let api: typeof import("@/server").api;
 
 function put(body: object) {
-    return app.request("/admin/settings/general", {
+    return api("/admin/settings/general", {
         method: "PUT",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
@@ -45,13 +44,7 @@ describe("General settings", () => {
 
         // Re-imported per test so the settings cache starts empty.
         vi.resetModules();
-        const { settingsRouter } = await import("@/server/routes/admin/settings");
-        const { authRouter } = await import("@/server/routes/auth");
-        const { configRouter } = await import("@/server/routes/config");
-        app = new OpenAPIHono()
-            .route("/admin/settings", settingsRouter)
-            .route("/auth", authRouter)
-            .route("/config", configRouter);
+        ({ api } = await import("@/server"));
     });
 
     it("rejects presets that are not widths and a chunk size that is not a positive integer", async () => {
@@ -64,17 +57,17 @@ describe("General settings", () => {
         envMock.ALLOW_GUEST = "true";
         await put({ allowGuest: "false", urlSchema: "editor://open/{scenePath}" });
 
-        const res = await app.request("/auth/guest-enabled");
+        const res = await api("/auth/guest-enabled");
 
         expect(res.status).toBe(200);
         expect(await res.json()).toEqual({ enabled: false });
     });
 
     it("answers resolution-presets from env until a value is saved, as numbers", async () => {
-        expect(await (await app.request("/config/resolution-presets")).json()).toEqual({ presets: [480, 720] });
+        expect(await (await api("/config/resolution-presets")).json()).toEqual({ presets: [480, 720] });
 
         await put({ resolutionPresets: "1080" });
 
-        expect(await (await app.request("/config/resolution-presets")).json()).toEqual({ presets: [1080] });
+        expect(await (await api("/config/resolution-presets")).json()).toEqual({ presets: [1080] });
     });
 });

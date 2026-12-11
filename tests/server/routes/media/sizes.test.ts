@@ -3,9 +3,8 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { OpenAPIHono } from "@hono/zod-openapi";
 
-import { handleServerError, ServerError } from "@/server/lib/server-error";
+import { ServerError } from "@/server/lib/server-error";
 import { LocalDriver } from "@/server/lib/storage/drivers/local";
 
 const root = path.join(os.tmpdir(), `videoreview-sizes-route-${randomUUID()}`);
@@ -20,16 +19,13 @@ vi.mock("@/server/lib/storage", () => ({
     VideoReviewStorage: { objectSize: (storageKey: string) => driver.objectSize(storageKey) },
 }));
 
-vi.mock("@/server/lib/integrations/general", () => ({
+vi.mock("@/server/lib/integrations/general", async (importOriginal) => ({
+    ...await importOriginal<typeof import("@/server/lib/integrations/general")>(),
     getResolutionPresets: async () => [480, 720, 1080],
 }));
 
 import { authorize } from "@/server/lib/token";
-import { sizesRouter } from "@/server/routes/media/sizes";
-
-const app = new OpenAPIHono();
-app.route("/sizes", sizesRouter);
-app.onError(handleServerError);
+import { api } from "@/server";
 
 function writeFile(storageKey: string, bytes: number) {
     return fs.promises.writeFile(path.join(root, storageKey), Buffer.alloc(bytes));
@@ -53,7 +49,7 @@ describe("media sizesRouter", () => {
     });
 
     it("answers the original's size and the size of each downscaled file that exists", async () => {
-        const res = await app.request("http://localhost/sizes/videos/demo/rev_001.mp4");
+        const res = await api("/media/sizes/videos/demo/rev_001.mp4");
 
         expect(res.status).toBe(200);
         expect(await res.json()).toEqual({
@@ -66,7 +62,7 @@ describe("media sizesRouter", () => {
     });
 
     it("answers a null original when only a downscaled file exists", async () => {
-        const res = await app.request("http://localhost/sizes/videos/demo/rev_002.mp4");
+        const res = await api("/media/sizes/videos/demo/rev_002.mp4");
 
         expect(res.status).toBe(200);
         expect(await res.json()).toEqual({ original: null, downscaled: [{ width: 720, size: 2000 }] });
@@ -74,7 +70,7 @@ describe("media sizesRouter", () => {
 
     it("rejects a .. segment in the path", async () => {
         // Encoded slashes keep the "../" out of URL normalization, so it reaches the handler.
-        const res = await app.request("http://localhost/sizes/videos/demo%2f%2e%2e%2fother%2frev_001.mp4");
+        const res = await api("/media/sizes/videos/demo%2f%2e%2e%2fother%2frev_001.mp4");
 
         expect(res.status).toBe(400);
     });
@@ -82,7 +78,7 @@ describe("media sizesRouter", () => {
     it("answers 401 without a credential", async () => {
         vi.mocked(authorize).mockRejectedValueOnce(new ServerError("unauthorized", 401));
 
-        const res = await app.request("http://localhost/sizes/videos/demo/rev_001.mp4");
+        const res = await api("/media/sizes/videos/demo/rev_001.mp4");
 
         expect(res.status).toBe(401);
     });

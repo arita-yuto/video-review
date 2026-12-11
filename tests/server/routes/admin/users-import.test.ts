@@ -17,11 +17,10 @@ const authorizeMock = vi.hoisted(() => vi.fn());
 vi.mock("@/server/lib/db", () => ({ prisma: prismaMock }));
 vi.mock("@/server/lib/token", () => ({ authorize: authorizeMock }));
 
-import { usersExportRouter } from "@/server/routes/admin/users-export";
-import { usersImportRouter } from "@/server/routes/admin/users-import";
+import { api } from "@/server";
 
 function importRequest(csv: string) {
-    return usersImportRouter.request("http://localhost/", {
+    return api("/admin/users/import", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ csv }),
@@ -154,7 +153,7 @@ describe("POST /users/import", () => {
             { id: "user-2", displayName: "'-x", email: "b@example.com", role: "viewer", active: false },
         ]);
 
-        const exported = await (await usersExportRouter.request("http://localhost/")).text();
+        const exported = await (await api("/admin/users/export")).text();
         const res = await importRequest(exported);
 
         expect(res.status).toBe(200);

@@ -21,10 +21,10 @@ vi.mock("@/server/lib/token", async (importOriginal) => ({
     authorize: authorizeMock,
 }));
 
-import { commentsRouter } from "@/server/routes/comments";
+import { api } from "@/server";
 
 function createRequest() {
-    return new Request("http://localhost/", {
+    return api("/comments", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -39,7 +39,7 @@ function createRequest() {
 }
 
 function updateRequest() {
-    return new Request("http://localhost/", {
+    return api("/comments", {
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ id: "comment-1", comment: "edited" }),
@@ -54,19 +54,16 @@ describe("comments router login gate", () => {
     it("rejects POST /comments before creating anything when the gate denies", async () => {
         authorizeMock.mockRejectedValue(new ServerError("unauthorized", 401));
 
-        await commentsRouter.request(createRequest());
+        await createRequest();
 
-        // Mapping the thrown ServerError to a status is app.onError's job (tested separately);
-        // here we only prove the guard blocked the DB write.
         expect(prismaMock.videoComment.create).not.toHaveBeenCalled();
     });
 
     it("rejects PATCH /comments before updating anything when the gate denies", async () => {
         authorizeMock.mockRejectedValue(new ServerError("unauthorized", 401));
 
-        await commentsRouter.request(updateRequest());
+        await updateRequest();
 
-        // Status mapping is app.onError's job (tested separately); assert the guard blocked the write.
         expect(prismaMock.videoComment.update).not.toHaveBeenCalled();
     });
 
@@ -74,7 +71,7 @@ describe("comments router login gate", () => {
         authorizeMock.mockResolvedValue({ type: "jwt", decoded: { id: "u", role: "viewer" } });
         prismaMock.videoComment.findMany.mockResolvedValue([]);
 
-        const res = await commentsRouter.request("http://localhost/", { method: "GET" });
+        const res = await api("/comments", { method: "GET" });
 
         expect(res.status).toBe(200);
         expect(prismaMock.videoComment.findMany).toHaveBeenCalledTimes(1);
