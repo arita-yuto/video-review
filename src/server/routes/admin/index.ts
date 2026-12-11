@@ -1,4 +1,3 @@
-import { prisma } from "@/server/lib/db";
 import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { bootstrapRouter } from "@/server/routes/admin/bootstrap";
@@ -88,6 +87,7 @@ const adminOnlyRouter = createRouter(["admin"])
             },
         },
     }), async (c) => {
+        const db = c.get("db");
         const body = c.req.valid("json");
         const {
             email,
@@ -101,13 +101,13 @@ const adminOnlyRouter = createRouter(["admin"])
 
         let name = displayName ? displayName : "User"
 
-        const exists = await prisma.user.findUnique({ where: { email } });
+        const exists = await db.user.findUnique({ where: { email } });
         if (exists) {
             return c.json({ error: "User already exists. Skip." }, 410);
         }
 
         const hash = await bcrypt.hash(pass, 10);
-        await prisma.user.create({
+        await db.user.create({
             data: {
                 email,
                 displayName: name,
@@ -151,6 +151,7 @@ const adminOnlyRouter = createRouter(["admin"])
             },
         },
     }), async (c) => {
+        const db = c.get("db");
         const body = c.req.valid("json");
         const { userId, role } = body;
 
@@ -158,7 +159,7 @@ const adminOnlyRouter = createRouter(["admin"])
             return c.json({ error: "userId is required" }, 400);
         }
 
-        const updated = await prisma.user.update({
+        const updated = await db.user.update({
             where: { id: userId },
             data: { role },
         });
@@ -192,6 +193,7 @@ const adminOnlyRouter = createRouter(["admin"])
             404: errorResponse("The user has no password login"),
         },
     }), async (c) => {
+        const db = c.get("db");
         const auth = c.get("auth");
         const { userId, pass } = c.req.valid("json");
 
@@ -200,14 +202,14 @@ const adminOnlyRouter = createRouter(["admin"])
             return c.json({ error: "use the profile settings to change your own password" }, 403);
         }
 
-        const identity = await prisma.identity.findFirst({
+        const identity = await db.identity.findFirst({
             where: { userId, provider: "password" },
         });
         if (!identity) {
             return c.json({ error: "the user has no password login" }, 404);
         }
 
-        await prisma.identity.update({
+        await db.identity.update({
             where: { id: identity.id },
             data: { secretHash: await bcrypt.hash(pass, 10) },
         });
@@ -241,6 +243,7 @@ const adminOnlyRouter = createRouter(["admin"])
             404: errorResponse("User not found"),
         },
     }), async (c) => {
+        const db = c.get("db");
         const auth = c.get("auth");
         const { userId, active } = c.req.valid("json");
 
@@ -248,7 +251,7 @@ const adminOnlyRouter = createRouter(["admin"])
             return c.json({ error: "you cannot disable yourself" }, 403);
         }
 
-        const { count } = await prisma.user.updateMany({ where: { id: userId }, data: { active } });
+        const { count } = await db.user.updateMany({ where: { id: userId }, data: { active } });
         if (count === 0) {
             return c.json({ error: "user not found" }, 404);
         }
@@ -272,8 +275,9 @@ const adminOnlyRouter = createRouter(["admin"])
             403: errorResponse("Forbidden"),
         },
     }), async (c) => {
+        const db = c.get("db");
         // The row itself holds no secret: those live on Identity, which is not included here.
-        const users = await prisma.user.findMany({
+        const users = await db.user.findMany({
             orderBy: [{ createdAt: "asc" }, { id: "asc" }],
         });
         return c.json({
@@ -310,6 +314,7 @@ const adminOnlyRouter = createRouter(["admin"])
             503: { description: "VCS provider not configured" },
         },
     }), async (c) => {
+        const db = c.get("db");
         const { from: fromStr, to: toStr, refresh } = c.req.valid("json");
         const from = new Date(fromStr);
         const to = new Date(toStr);
@@ -326,7 +331,7 @@ const adminOnlyRouter = createRouter(["admin"])
         const repoName = provider.name;
         const days = listUTCDays(from, to);
 
-        const alreadyFetched = refresh ? new Set<number>() : await prisma.vCSFetchedRange.findMany({
+        const alreadyFetched = refresh ? new Set<number>() : await db.vCSFetchedRange.findMany({
             where: { repoName, date: { in: days } },
             select: { date: true },
         }).then(rows => new Set(rows.map(r => r.date.getTime())));
@@ -357,7 +362,7 @@ const adminOnlyRouter = createRouter(["admin"])
                     .map(r => String(r.reason));
 
                 if (errors.length === 0) {
-                    await prisma.vCSFetchedRange.upsert({
+                    await db.vCSFetchedRange.upsert({
                         where: { repoName_date: { repoName, date: day } },
                         create: { repoName, date: day },
                         update: { fetchedAt: new Date() },

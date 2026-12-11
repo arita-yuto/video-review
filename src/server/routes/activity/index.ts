@@ -1,8 +1,8 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
-import { prisma } from "@/server/lib/db";
 import { errorResponse } from "@/server/lib/openapi/error-response";
 import { userIdOrNull } from "@/server/lib/token";
+import type { Db } from "@/server/lib/videos/visible-videos";
 import { seenRouter } from "@/server/routes/activity/seen";
 
 const KINDS = ["comment", "upload", "reaction"] as const;
@@ -53,8 +53,8 @@ type Entry = z.infer<typeof EntrySchema>;
 const videoSelect = { id: true, title: true } as const;
 
 // A comment stores its revision number only; the review page selects a revision by id.
-async function loadRevisionIdLookup(comments: { videoId: string }[]) {
-    const revisions = await prisma.videoRevision.findMany({
+async function loadRevisionIdLookup(db: Db, comments: { videoId: string }[]) {
+    const revisions = await db.videoRevision.findMany({
         where: { videoId: { in: [...new Set(comments.map((comment) => comment.videoId))] }, deleted: false },
         select: { id: true, videoId: true, revision: true },
     });
@@ -66,15 +66,15 @@ async function loadRevisionIdLookup(comments: { videoId: string }[]) {
     };
 }
 
-async function loadCommentEntries(limit: number, before: Date | undefined): Promise<Entry[]> {
-    const comments = await prisma.videoComment.findMany({
+async function loadCommentEntries(db: Db, limit: number, before: Date | undefined): Promise<Entry[]> {
+    const comments = await db.videoComment.findMany({
         where: { deleted: false, video: { deleted: false }, createdAt: { lt: before } },
         orderBy: { createdAt: "desc" },
         take: limit,
         include: { video: { select: videoSelect } },
     });
 
-    const findRevisionId = await loadRevisionIdLookup(comments);
+    const findRevisionId = await loadRevisionIdLookup(db, comments);
 
     return comments.map((comment) => ({
         kind: "comment",
@@ -90,8 +90,8 @@ async function loadCommentEntries(limit: number, before: Date | undefined): Prom
     }));
 }
 
-async function loadUploadEntries(limit: number, before: Date | undefined): Promise<Entry[]> {
-    const revisions = await prisma.videoRevision.findMany({
+async function loadUploadEntries(db: Db, limit: number, before: Date | undefined): Promise<Entry[]> {
+    const revisions = await db.videoRevision.findMany({
         where: { deleted: false, video: { deleted: false }, uploadedAt: { lt: before } },
         orderBy: { uploadedAt: "desc" },
         take: limit,
@@ -108,18 +108,18 @@ async function loadUploadEntries(limit: number, before: Date | undefined): Promi
     }));
 }
 
-async function loadReactionEntries(limit: number, before: Date | undefined): Promise<Entry[]> {
-    const reactions = await prisma.videoCommentReaction.findMany({
+async function loadReactionEntries(db: Db, limit: number, before: Date | undefined): Promise<Entry[]> {
+    const reactions = await db.videoCommentReaction.findMany({
         where: { comment: { deleted: false, video: { deleted: false } }, createdAt: { lt: before } },
         orderBy: { createdAt: "desc" },
         take: limit,
         include: { comment: { include: { video: { select: videoSelect } } } },
     });
 
-    const findRevisionId = await loadRevisionIdLookup(reactions.map((reaction) => reaction.comment));
+    const findRevisionId = await loadRevisionIdLookup(db, reactions.map((reaction) => reaction.comment));
 
     // A reaction stores the user's id and name; the avatar is looked up by email.
-    const users = await prisma.user.findMany({
+    const users = await db.user.findMany({
         where: { id: { in: reactions.map((reaction) => reaction.userId) } },
         select: { id: true, email: true },
     });
@@ -139,7 +139,7 @@ async function loadReactionEntries(limit: number, before: Date | undefined): Pro
     }));
 }
 
-const entryLoaders: Record<Kind, (limit: number, before: Date | undefined) => Promise<Entry[]>> = {
+const entryLoaders: Record<Kind, (db: Db, limit: number, before: Date | undefined) => Promise<Entry[]>> = {
     comment: loadCommentEntries,
     upload: loadUploadEntries,
     reaction: loadReactionEntries,
@@ -173,6 +173,7 @@ export const activityRouter = createRouter(["viewer", "admin"])
             403: errorResponse("Forbidden"),
         },
     }), async (c) => {
+        const db = c.get("db");
         const ENTRY_LIMIT = 50;
 
         const userId = userIdOrNull(c.get("auth"));
@@ -184,13 +185,13 @@ export const activityRouter = createRouter(["viewer", "admin"])
 
         const user = userId === null
             ? null
-            : await prisma.user.findUnique({ where: { id: userId }, select: { activitySeenAt: true } });
+            : await db.user.findUnique({ where: { id: userId }, select: { activitySeenAt: true } });
 
         const kinds = kindFilter ? [kindFilter] : KINDS;
         const beforeDate = before ? new Date(before) : undefined;
 
         // One entry past the limit per kind tells whether a next page exists; the newest overall are among the newest of each kind.
-        const lists = await Promise.all(kinds.map((kind) => entryLoaders[kind](ENTRY_LIMIT + 1, beforeDate)));
+        const lists = await Promise.all(kinds.map((kind) => entryLoaders[kind](db, ENTRY_LIMIT + 1, beforeDate)));
 
         const sorted = lists.flat().sort((left, right) => right.occurredAt.localeCompare(left.occurredAt));
         const entries = sorted.slice(0, ENTRY_LIMIT);

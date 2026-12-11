@@ -1,6 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
-import { prisma } from "@/server/lib/db";
 import { errorResponse } from "@/server/lib/openapi/error-response";
 import { userIdOf } from "@/server/lib/token";
 
@@ -33,18 +32,19 @@ export const seenRouter = createRouter()
             403: errorResponse("Forbidden"),
         },
     }), async (c) => {
+        const db = c.get("db");
         const userId = userIdOf(c.get("auth"));
         const { seenAt } = c.req.valid("json");
 
         const seenDate = new Date(Math.min(new Date(seenAt).getTime(), Date.now()));
 
         // The comparison runs in the database, so two requests arriving out of order keep the later time.
-        await prisma.user.updateMany({
+        await db.user.updateMany({
             where: { id: userId, OR: [{ activitySeenAt: null }, { activitySeenAt: { lt: seenDate } }] },
             data: { activitySeenAt: seenDate },
         });
 
-        const user = await prisma.user.findUnique({ where: { id: userId }, select: { activitySeenAt: true } });
+        const user = await db.user.findUnique({ where: { id: userId }, select: { activitySeenAt: true } });
 
         return c.json({ seenAt: user?.activitySeenAt?.toISOString() ?? null }, 200);
     });

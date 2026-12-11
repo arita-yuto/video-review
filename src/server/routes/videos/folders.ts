@@ -1,8 +1,7 @@
-import { prisma } from "@/server/lib/db";
 import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { authorize, roleOf } from "@/server/lib/token";
+import { authorize } from "@/server/lib/token";
 import { MAX_FOLDER_KEY_LENGTH, trimTrailingSlashes } from "@/lib/folder-path";
 
 export const foldersRouter = createRouter()
@@ -26,13 +25,10 @@ export const foldersRouter = createRouter()
             },
         },
     }), async (c) => {
-        // Lists across videos; guests are filtered by guestVisible below.
-        const auth = c.get("auth");
-        const role = roleOf(auth);
+        const db = c.get("db");
 
         try {
-            const keys = await prisma.video.findMany({
-                where: role === "guest" ? { guestVisible: true } : {},
+            const keys = await db.video.findMany({
                 select: { folderKey: true },
                 distinct: ["folderKey"],
                 orderBy: { folderKey: "asc" },
@@ -79,6 +75,7 @@ export const foldersRouter = createRouter()
             409: errorResponse("A video with the same title is already in the new folder"),
         },
     }), async (c) => {
+        const db = c.get("db");
         await authorize(c.req.raw, ["admin"]);
         const { from, to } = c.req.valid("json");
 
@@ -86,7 +83,7 @@ export const foldersRouter = createRouter()
             return c.json({ error: "the new name is the same as the old one" }, 400);
         }
 
-        const videos = await prisma.video.findMany({
+        const videos = await db.video.findMany({
             where: { OR: [{ folderKey: from }, { folderKey: { startsWith: `${from}/` } }] },
             select: { id: true, title: true, folderKey: true },
         });
@@ -98,7 +95,7 @@ export const foldersRouter = createRouter()
 
         // Uploads find their video by title and folder, so a moved video may not land on another's pair.
         const movedIds = moves.map(m => m.id);
-        const taken = await prisma.video.findFirst({
+        const taken = await db.video.findFirst({
             where: {
                 id: { notIn: movedIds },
                 OR: moves.map(m => ({ title: m.title, folderKey: m.folderKey })),
@@ -109,7 +106,7 @@ export const foldersRouter = createRouter()
             return c.json({ error: "a video with the same title is already in the new folder" }, 409);
         }
 
-        await prisma.$transaction(moves.map(m => prisma.video.update({
+        await db.$transaction(moves.map(m => db.video.update({
             where: { id: m.id },
             data: { folderKey: m.folderKey },
         })));

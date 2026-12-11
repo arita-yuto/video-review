@@ -3,7 +3,6 @@ import { createRouter } from "@/server/lib/openapi/router";
 import { findComment } from "@/server/lib/videos/guest-access";
 import { deleteSession, getSession } from "@/server/lib/upload-session";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { prisma } from "@/server/lib/db";
 import { VideoReviewStorage } from "@/server/lib/storage";
 import { drawingKey } from "@/lib/storage-key";
 import { CommentResponseSchema, commentResponse } from "@/server/lib/videos/comment-response";
@@ -31,6 +30,7 @@ export const finishRouter = createRouter()
             404: errorResponse("Comment not found"),
         },
     }), async (c) => {
+        const db = c.get("db");
         const id = c.req.param("id") as string;
         const comment = await findComment(id);
         if (comment.deleted) {
@@ -49,7 +49,7 @@ export const finishRouter = createRouter()
             return c.json({ error: "session does not belong to the comment" }, 400);
         }
 
-        const updated = await prisma.videoComment.update({
+        const updated = await db.videoComment.update({
             where: { id: comment.id },
             data: { drawingPath: storageKey, hasDrawing: true, updatedAt: new Date() },
         });

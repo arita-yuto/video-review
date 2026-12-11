@@ -1,7 +1,6 @@
 import { createRoute } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { findComment } from "@/server/lib/videos/guest-access";
-import { prisma } from "@/server/lib/db";
 import { VideoReviewStorage } from "@/server/lib/storage";
 import { errorResponse } from "@/server/lib/openapi/error-response";
 import { CommentResponseSchema, commentResponse } from "@/server/lib/videos/comment-response";
@@ -29,6 +28,7 @@ export const drawingRouter = createRouter()
             404: errorResponse("Comment not found"),
         },
     }), async (c) => {
+        const db = c.get("db");
         const id = c.req.param("id") as string;
         const comment = await findComment(id);
         if (comment.deleted) {
@@ -39,7 +39,7 @@ export const drawingRouter = createRouter()
             return c.json(await commentResponse(comment), 200);
         }
 
-        const updated = await prisma.videoComment.update({
+        const updated = await db.videoComment.update({
             where: { id: comment.id },
             data: { hasDrawing: false, updatedAt: new Date() },
         });

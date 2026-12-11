@@ -1,4 +1,3 @@
-import { prisma } from "@/server/lib/db";
 import { createRoute } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { authorize } from "@/server/lib/token";
@@ -48,6 +47,7 @@ export const initRouter = createRouter()
             },
         },
     }), async (c) => {
+        const db = c.get("db");
         try {
             await authorize(c.req.raw, ["admin"]);
         } catch (e) {
@@ -96,10 +96,10 @@ export const initRouter = createRouter()
                     }
 
                     let nextRev = 1;
-                    let video = await prisma.video.findFirst({ where: { title, folderKey } });
+                    let video = await db.video.findFirst({ where: { title, folderKey } });
                     if (!video) {
                         console.log("[upload.init] create video (draft)", { title, folderKey });
-                        video = await prisma.video.create({
+                        video = await db.video.create({
                             data: {
                                 title,
                                 folderKey,
@@ -121,7 +121,7 @@ export const initRouter = createRouter()
                         });
                     } else {
                         const videoId = video.id;
-                        nextRev = await prisma.$transaction(async (tx) => {
+                        nextRev = await db.$transaction(async (tx) => {
                             const latest = await tx.videoRevision.findFirst({
                                 where: { videoId },
                                 orderBy: { revision: "desc" },

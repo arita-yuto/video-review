@@ -201,13 +201,55 @@ const routerGate = {
     },
 };
 
+// Raw SQL skips the filter scopedDb puts on c.get("db"), so a query that reads a video's rows declares why every caller may see them.
+const rawSqlVisibility = {
+    meta: { type: "problem", schema: [] },
+    create(context) {
+        // The models scopedDb filters in src/server/lib/videos/visible-videos.ts.
+        const videoTables = /"(Video|VideoRevision|VideoComment|VideoCommentReaction|VideoEvent|VideoProcessingJob|VideoProcessingStep|VCSRevisionLink)"/;
+        const isSqlTag = (tag) => tag.type === "MemberExpression" && tag.property.type === "Identifier"
+            && (/^\$(queryRaw|executeRaw)$/.test(tag.property.name)
+                || (tag.object.type === "Identifier" && tag.object.name === "Prisma" && tag.property.name === "sql"));
+
+        return {
+            TaggedTemplateExpression(node) {
+                if (!isSqlTag(node.tag)) {
+                    return;
+                }
+
+                const sql = node.quasi.quasis.map((quasi) => quasi.value.raw).join(" ");
+                const table = videoTables.exec(sql);
+
+                if (table) {
+                    context.report({
+                        node,
+                        message: `Raw SQL reads "${table[1]}" without the visibility filter of c.get("db"). Query through the Prisma API, or declare why every caller may see these rows with eslint-disable.`,
+                    });
+                }
+            },
+            "MemberExpression[property.name=/^\\$(queryRaw|executeRaw)(Unsafe|Typed)$/]"(node) {
+                context.report({ node, message: "SQL kept outside the template hides its tables from this rule; write it as a $queryRaw / $executeRaw template." });
+            },
+            "CallExpression[callee.object.name='Prisma'][callee.property.name='raw']"(node) {
+                context.report({ node, message: "Prisma.raw builds SQL at run time, which hides its tables from this rule; write the SQL in the template." });
+            },
+        };
+    },
+};
+
 const uiAliases = ["@/components/*", "@/ui/*", "@/app/*", "@/web/*"];
 const apiAliases = ["@/api", "@/api/*"];
 const serverAliases = ["@/server", "@/server/*"];
 
+// no-restricted-imports in a later block replaces the earlier one, so the routes block lists these again.
+const serverImportPatterns = [
+    { group: uiAliases, message: "the server does not import the UI" },
+    { group: apiAliases, message: "the server does not import api" },
+];
+
 // no-restricted-syntax is set per block and the later block replaces the earlier, so a block lists every restriction that applies to its files.
 const rawSqlRestriction = {
-    selector: "MemberExpression[property.name=/^\\$(queryRaw|executeRaw)(Unsafe)?$/]",
+    selector: "MemberExpression[property.name=/^\\$(queryRaw|executeRaw)$/]",
     message: "The server queries through the Prisma query API; a query Prisma cannot express declares why with eslint-disable.",
 };
 
@@ -218,7 +260,7 @@ export default defineConfig([
             parser: tsParser,
             parserOptions: { ecmaFeatures: { jsx: true } },
         },
-        plugins: { shadcn, local: { rules: { "store-height": storeHeight, "router-gate": routerGate } } },
+        plugins: { shadcn, local: { rules: { "store-height": storeHeight, "router-gate": routerGate, "raw-sql-visibility": rawSqlVisibility } } },
         // Colours, spacing and shapes come from the tokens in src/styles/globals.css and the
         // wrappers in src/components/ui; a finding means a hand-written exception crept back in.
         rules: {
@@ -287,12 +329,7 @@ export default defineConfig([
     {
         files: ["src/server/**/*.{ts,tsx}"],
         rules: {
-            "no-restricted-imports": ["error", {
-                patterns: [
-                    { group: uiAliases, message: "the server does not import the UI" },
-                    { group: apiAliases, message: "the server does not import api" },
-                ],
-            }],
+            "no-restricted-imports": ["error", { patterns: serverImportPatterns }],
         },
     },
     {
@@ -300,6 +337,27 @@ export default defineConfig([
         files: ["src/server/**/*.ts"],
         rules: {
             "no-restricted-syntax": ["error", rawSqlRestriction],
+            "local/raw-sql-visibility": "error",
+        },
+    },
+    {
+        // A route reads through the gate's c.get("db"), which sees only the caller's videos.
+        files: ["src/server/routes/**/*.ts"],
+        ignores: [
+            // No route under auth sits behind a gate.
+            "src/server/routes/auth/**",
+            // Outside the gate (local/router-gate's outsideGate and public), so no c.get("db") is set there.
+            "src/server/routes/videos/\\[id\\]/stream.ts",
+            "src/server/routes/admin/bootstrap.ts",
+            "src/server/routes/admin/maintenance/status.ts",
+        ],
+        rules: {
+            "no-restricted-imports": ["error", {
+                patterns: [
+                    ...serverImportPatterns,
+                    { group: ["**/lib/db", "**/lib/db/index"], importNames: ["prisma"], message: "a route reads through c.get(\"db\")" },
+                ],
+            }],
         },
     },
     {

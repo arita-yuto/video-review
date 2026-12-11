@@ -1,4 +1,3 @@
-import { prisma } from "@/server/lib/db";
 import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { authorize } from "@/server/lib/token";
@@ -31,6 +30,7 @@ export const finishRouter = createRouter()
             500: errorResponse("Auth configuration is missing"),
         },
     }), async (c) => {
+        const db = c.get("db");
         try {
             await authorize(c.req.raw, ["admin"]);
         } catch (e) {
@@ -60,7 +60,7 @@ export const finishRouter = createRouter()
             return c.json({ error: "the uploaded file is not in storage" }, 409);
         }
 
-        const revision = await prisma.$transaction(async (tx) => {
+        const revision = await db.$transaction(async (tx) => {
             let video = await tx.video.findFirst({ where: { title, folderKey } });
             if (video) {
                 const newRevision = await tx.videoRevision.create({

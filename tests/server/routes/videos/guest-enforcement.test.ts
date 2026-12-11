@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const prismaMock = vi.hoisted(() => ({
+    // A guest's scoped client is this same mock.
+    $extends() {
+        return this;
+    },
     video: { findUnique: vi.fn() },
     videoRevision: { findFirst: vi.fn() },
 }));
@@ -35,7 +39,7 @@ describe("guest metadata enforcement", () => {
     });
 
     it("returns 403 for a guest on a non-visible video", async () => {
-        prismaMock.video.findUnique.mockResolvedValue({ guestVisible: false });
+        prismaMock.video.findUnique.mockResolvedValue(null);
         const res = await api("/videos/vid-1");
         expect(res.status).toBe(403);
     });
@@ -53,7 +57,7 @@ describe("guest media enforcement", () => {
     });
 
     it("returns 403 for a guest on a non-visible video's media", async () => {
-        prismaMock.video.findUnique.mockResolvedValue({ guestVisible: false });
+        prismaMock.video.findUnique.mockResolvedValue(null);
         const res = await api("/media/local/thumbnails/vid-1/thumb.png");
         expect(res.status).toBe(403);
     });
@@ -66,10 +70,10 @@ describe("guest media enforcement", () => {
     });
 
     it("returns 403 for a guest on a non-visible video's resolved URL", async () => {
-        prismaMock.video.findUnique.mockResolvedValue({ guestVisible: false });
+        prismaMock.video.findUnique.mockResolvedValue(null);
         const res = await api("/media/resolver/thumbnails/vid-1/thumb.png");
 
         expect(res.status).toBe(403);
-        expect(prismaMock.video.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "vid-1" } }));
+        expect(prismaMock.video.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "vid-1", AND: [{ guestVisible: true }] } }));
     });
 });

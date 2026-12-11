@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const prismaMock = vi.hoisted(() => ({
+    // A guest's scoped client is this same mock.
+    $extends() {
+        return this;
+    },
     videoComment: { findMany: vi.fn() },
     video: { findUnique: vi.fn().mockResolvedValue({ guestVisible: true }) },
     systemSetting: { findUnique: vi.fn().mockResolvedValue(null) },

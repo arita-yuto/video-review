@@ -1,4 +1,3 @@
-import { prisma } from "@/server/lib/db";
 import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
@@ -24,11 +23,12 @@ export const unreadRouter = createRouter()
             500: errorResponse("Failed to fetch unread video ids"),
         },
     }), async (c) => {
+        const db = c.get("db");
         const userId = userIdOf(c.get("auth"));
 
         try {
-            // eslint-disable-next-line no-restricted-syntax -- Prisma would read every comment to pick the latest per video
-            const unreadVideoIds = await prisma.$queryRaw<{ videoId: string }[]>`
+            // eslint-disable-next-line no-restricted-syntax, local/raw-sql-visibility -- Prisma would read every comment to pick the latest per video; viewer and admin only, who see every video
+            const unreadVideoIds = await db.$queryRaw<{ videoId: string }[]>`
             WITH latest AS (
                 SELECT v.id AS "videoId",
                        c.id AS "latestCommentId"

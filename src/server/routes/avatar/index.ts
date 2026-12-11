@@ -2,7 +2,6 @@ import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { avatarIntegration, avatarLocal } from "@/server/lib/avatar";
 import { NextResponse } from "next/server";
-import { prisma } from "@/server/lib/db";
 import { VideoReviewStorage } from "@/server/lib/storage";
 import { Readable } from "stream";
 import { authorize } from "@/server/lib/token";
@@ -106,6 +105,7 @@ export const avatarRouter = createRouter(["guest", "viewer", "admin"])
             500: errorResponse("Failed to upload avatar"),
         },
     }), async (c) => {
+        const db = c.get("db");
         await authorize(c.req.raw, ["viewer", "admin"]);
 
         // The avatar is the caller's own; the API token has no user to hang one on.
@@ -129,7 +129,7 @@ export const avatarRouter = createRouter(["guest", "viewer", "admin"])
             const buffer = Buffer.from(await file.arrayBuffer());
             const storageKey = newAvatarKey();
             await VideoReviewStorage.directUploadFromBuffer(storageKey, Readable.from(buffer), "image/png")
-            await prisma.user.update({
+            await db.user.update({
                 where: { id: auth.decoded.id },
                 data: { avatarPath: storageKey },
             });

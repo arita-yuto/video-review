@@ -1,6 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
-import { prisma } from "@/server/lib/db";
 import { errorResponse } from "@/server/lib/openapi/error-response";
 import { roleOf } from "@/server/lib/token";
 import { issueTracker } from "@/server/lib/issue-tracker";
@@ -21,12 +20,13 @@ export const issueStatusRouter = createRouter()
             403: errorResponse("Forbidden"),
         },
     }), async (c) => {
+        const db = c.get("db");
         const videoId = c.req.param("id") as string;
         const auth = c.get("auth");
         // A guest sees the status icon but not the title, which may have been written in the tracker for the team only.
         const guest = roleOf(auth) === "guest";
 
-        const linked = await prisma.videoComment.findMany({
+        const linked = await db.videoComment.findMany({
             where: { videoId, deleted: false, issueId: { not: null } },
             select: { issueId: true },
             distinct: ["issueId"],

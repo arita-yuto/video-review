@@ -1,4 +1,3 @@
-import { prisma } from "@/server/lib/db";
 import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { VideoReviewStorage } from "@/server/lib/storage";
@@ -48,6 +47,7 @@ export const uploadStatusRouter = createRouter(["admin"])
             500: errorResponse("Auth configuration is missing"),
         },
     }), async (c) => {
+        const db = c.get("db");
         const { session_id } = c.req.valid("query");
 
         const session = await getSession(session_id);
@@ -63,7 +63,7 @@ export const uploadStatusRouter = createRouter(["admin"])
             }, 200);
         }
 
-        const revision = await prisma.videoRevision.findFirst({
+        const revision = await db.videoRevision.findFirst({
             where: { id: session_id },
         });
 

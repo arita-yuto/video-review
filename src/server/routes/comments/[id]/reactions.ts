@@ -1,7 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { prisma } from "@/server/lib/db";
 import { roleOf, type AuthIdentity } from "@/server/lib/token";
 import { ServerError } from "@/server/lib/server-error";
 import { findComment } from "@/server/lib/videos/guest-access";
@@ -43,6 +42,7 @@ export const reactionsRouter = createRouter()
         request: { params: ParamsSchema },
         responses,
     }), async (c) => {
+        const db = c.get("db");
         const id = c.req.param("id") as string;
         const { kind } = c.req.valid("param");
         const auth = c.get("auth");
@@ -50,10 +50,10 @@ export const reactionsRouter = createRouter()
         const { id: userId, displayName } = reactingUser(auth);
 
         // The row rather than the token, so a renamed user gets the new name.
-        const user = await prisma.user.findUnique({ where: { id: userId }, select: { displayName: true } });
+        const user = await db.user.findUnique({ where: { id: userId }, select: { displayName: true } });
 
         // skipDuplicates makes a second press by the same person a no-op.
-        await prisma.videoCommentReaction.createMany({
+        await db.videoCommentReaction.createMany({
             data: [{ commentId: id, userId, userName: user?.displayName ?? String(displayName), kind }],
             skipDuplicates: true,
         });
@@ -70,13 +70,14 @@ export const reactionsRouter = createRouter()
         request: { params: ParamsSchema },
         responses,
     }), async (c) => {
+        const db = c.get("db");
         const id = c.req.param("id") as string;
         const { kind } = c.req.valid("param");
         const auth = c.get("auth");
         const comment = await findComment(id);
         const { id: userId } = reactingUser(auth);
 
-        await prisma.videoCommentReaction.deleteMany({
+        await db.videoCommentReaction.deleteMany({
             where: { commentId: id, userId, kind },
         });
 

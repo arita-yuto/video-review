@@ -2,7 +2,8 @@ import "server-only";
 import { prisma } from "@/server/lib/db";
 import { ServerError } from "@/server/lib/server-error";
 import type { Context } from "hono";
-import { authorize, authorizeMedia, roleOf, type AuthIdentity } from "@/server/lib/token";
+import { authorize, authorizeMedia, type AuthIdentity } from "@/server/lib/token";
+import { visibleVideos } from "@/server/lib/videos/visible-videos";
 import type { VideoComment } from "@prisma/client";
 import type { Role } from "@/lib/role";
 
@@ -33,34 +34,37 @@ export async function videoIdForStorageKey(key: string): Promise<string | null> 
     return comment?.videoId ?? null;
 }
 
-export async function assertRoleCanSeeVideo(videoId: string, role: Role): Promise<void> {
-    if (role !== "guest") return;
+export async function assertRoleCanSeeVideo(videoId: string, auth: AuthIdentity): Promise<void> {
+    const visible = visibleVideos(auth);
+
+    if (!visible) {
+        return;
+    }
 
     const video = await prisma.video.findUnique({
-        where: { id: videoId },
-        select: { guestVisible: true },
+        where: { id: videoId, AND: [visible] },
+        select: { id: true },
     });
-    if (!video?.guestVisible) {
+    if (!video) {
         throw new ServerError("forbidden", 403);
     }
 }
 
-// The role gate and the guest flag in one call.
-export async function authorizeVideo(req: Request, roles: Role[], videoId: string): Promise<AuthIdentity> {
-    const auth = await authorize(req, roles);
-    await assertRoleCanSeeVideo(videoId, roleOf(auth));
-    return auth;
-}
-
-// Same for a route about one stored file; ".." is refused so the guest check and the storage read agree on the key.
-export async function authorizeStorageKey(req: Request, roles: Role[], key: string): Promise<void> {
-    const role = roleOf(await authorize(req, roles));
-
-    if (!key || key.split("/").some((segment) => segment.includes(".."))) {
-        throw new ServerError("invalid path", 400);
+export async function assertRoleCanSeeComment(commentId: string, auth: AuthIdentity): Promise<void> {
+    if (!visibleVideos(auth)) {
+        return;
     }
 
-    if (role !== "guest") {
+    const comment = await prisma.videoComment.findUnique({ where: { id: commentId }, select: { videoId: true } });
+
+    // A missing comment passes so the route answers its own 404.
+    if (comment) {
+        await assertRoleCanSeeVideo(comment.videoId, auth);
+    }
+}
+
+export async function assertRoleCanSeeStorageKey(key: string, auth: AuthIdentity): Promise<void> {
+    if (!visibleVideos(auth)) {
         return;
     }
 
@@ -70,13 +74,31 @@ export async function authorizeStorageKey(req: Request, roles: Role[], key: stri
         throw new ServerError("forbidden", 403);
     }
 
-    await assertRoleCanSeeVideo(videoId, role);
+    await assertRoleCanSeeVideo(videoId, auth);
+}
+
+// The role gate and the guest flag in one call.
+export async function authorizeVideo(req: Request, roles: Role[], videoId: string): Promise<AuthIdentity> {
+    const auth = await authorize(req, roles);
+    await assertRoleCanSeeVideo(videoId, auth);
+    return auth;
+}
+
+// Same for a route about one stored file; ".." is refused so the guest check and the storage read agree on the key.
+export async function authorizeStorageKey(req: Request, roles: Role[], key: string): Promise<void> {
+    const auth = await authorize(req, roles);
+
+    if (!key || key.split("/").some((segment) => segment.includes(".."))) {
+        throw new ServerError("invalid path", 400);
+    }
+
+    await assertRoleCanSeeStorageKey(key, auth);
 }
 
 // authorizeVideo for a route the browser reaches without a bearer header (EventSource), so the login cookie counts.
 export async function authorizeVideoMedia(c: Context, roles: Role[], videoId: string): Promise<AuthIdentity> {
     const auth = await authorizeMedia(c, roles);
-    await assertRoleCanSeeVideo(videoId, roleOf(auth));
+    await assertRoleCanSeeVideo(videoId, auth);
     return auth;
 }
 
@@ -84,7 +106,7 @@ export async function authorizeVideoMedia(c: Context, roles: Role[], videoId: st
 export async function authorizeComment(req: Request, roles: Role[], commentId: string): Promise<{ auth: AuthIdentity; comment: VideoComment }> {
     const auth = await authorize(req, roles);
     const comment = await findComment(commentId);
-    await assertRoleCanSeeVideo(comment.videoId, roleOf(auth));
+    await assertRoleCanSeeVideo(comment.videoId, auth);
     return { auth, comment };
 }
 

@@ -1,4 +1,3 @@
-import { prisma } from "@/server/lib/db";
 import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
@@ -24,9 +23,10 @@ export const seenRouter = createRouter()
             403: errorResponse("Forbidden"),
         },
     }), async (c) => {
+        const db = c.get("db");
         const userId = userIdOf(c.get("auth"));
 
-        const rows = await prisma.userVideoReadStatus.findMany({
+        const rows = await db.userVideoReadStatus.findMany({
             where: { userId, lastSeenRevision: { not: null } },
             select: { videoId: true, lastSeenRevision: true },
         });
@@ -64,22 +64,23 @@ export const seenRouter = createRouter()
             400: errorResponse("Invalid request body"),
         },
     }), async (c) => {
+        const db = c.get("db");
         const { videoId, revision } = c.req.valid("json");
         const userId = userIdOf(await authorizeVideo(c.req.raw, ["viewer", "admin"], videoId));
 
-        const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
+        const user = await db.user.findUnique({ where: { id: userId }, select: { id: true } });
         if (!user) {
             return c.json({ ok: true }, 200);
         }
 
-        await prisma.userVideoReadStatus.upsert({
+        await db.userVideoReadStatus.upsert({
             where: { userId_videoId: { userId, videoId } },
             create: { userId, videoId, lastSeenRevision: revision },
             update: {},
         });
 
         // Only ever moves forward, so going back to an older revision keeps the newer one seen.
-        await prisma.userVideoReadStatus.updateMany({
+        await db.userVideoReadStatus.updateMany({
             where: { userId, videoId, OR: [{ lastSeenRevision: null }, { lastSeenRevision: { lt: revision } }] },
             data: { lastSeenRevision: revision },
         });
