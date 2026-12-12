@@ -1,0 +1,23 @@
+.game-view-toast-layer {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 24px;
+    align-items: center;
+}
+
+.game-view-toast {
+    max-width: 70%;
+    padding: 6px 12px;
+    border-radius: 6px;
+    background-color: rgba(24, 24, 24, 0.85);
+    color: #e0e0e0;
+    font-size: 13px;
+    white-space: normal;
+    transition-property: opacity;
+    transition-duration: 0.3s;
+}
+
+.game-view-toast--hidden {
+    opacity: 0;
+}

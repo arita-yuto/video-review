@@ -27,7 +27,6 @@ func buildRequest(opt FetchOptions) (*http.Request, error) {
 	if opt.Json != nil {
 		b, err := json.Marshal(opt.Json)
 		if err != nil {
-			fmt.Println("failed:", err)
 			return nil, err
 		}
 		body = bytes.NewReader(b)
@@ -41,7 +40,6 @@ func buildRequest(opt FetchOptions) (*http.Request, error) {
 
 	req, err := http.NewRequest(string(opt.Method), restURL, body)
 	if err != nil {
-		fmt.Println("failed:", err)
 		return nil, err
 	}
 

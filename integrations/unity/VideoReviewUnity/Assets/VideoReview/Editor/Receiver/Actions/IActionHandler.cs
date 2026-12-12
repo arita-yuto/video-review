@@ -6,6 +6,6 @@ namespace VideoReview.Editor.Receiver.Actions
     {
         string Action  { get; }
 
-        void Handle(string scenePath);
+        void Handle(Message message);
     }
 }

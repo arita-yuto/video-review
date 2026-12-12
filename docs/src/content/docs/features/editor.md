@@ -8,7 +8,7 @@ The Open Scene button in the video player opens the scene tied to that video dir
 
 ```
 Browser (Open Scene)
-   ↓ videoreview://open?scene=<scenePath>
+   ↓ videoreview://open?scene=<scenePath>&video=<videoId>
 launcher (installed per PC, receives the URL scheme)
    ↓ 127.0.0.1:18766
 editor plugin (listens inside Unity / UE and opens the scene)
@@ -104,17 +104,16 @@ Note: if the button is missing, check that the video has a `scene_path` and that
 
 ## Reference
 
-### API Test Window
+### CLI and connection settings
 
-Both plugins include a debug window that calls the VideoReview API from inside the editor.
-It runs the maintenance CLI under the hood, so put the CLI binary in place first:
+Both plugins call the VideoReview API through the maintenance CLI, so put the CLI binary in place first:
 
-| Editor | Where the CLI goes | How to open |
+| Editor | Where the CLI goes | Where to enter the Server URL and the API Token |
 |---|---|---|
-| Unity | `Assets/VideoReview/Editor/API/bin/<Windows / Mac / Linux>/` | Menu VideoReview → Open API Test Window |
+| Unity | `Assets/VideoReview/Editor/API/bin/<Windows / Mac / Linux>/` | Edit → Project Settings → VideoReview |
 | Unreal Engine | `Plugins/VideoReview/Source/VideoReviewEditor/bin/<Windows / Mac / Linux>/` | Menu Window → VideoReview API Test |
 
-Enter the Server URL and the API Token, press Apply, and you can list videos or upload one (with a scene_path) from the editor.
+The UE window is a debug window: press Apply, and you can list videos or upload one (with a scene_path) from the editor.
 
 ### Build the launcher locally (for developers)
 

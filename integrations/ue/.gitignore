@@ -28,6 +28,9 @@
 *.a
 *.lib
 
+# VideoReview CLI, which the release zip ships
+/Plugins/VideoReview/Source/VideoReviewEditor/bin/
+
 # Executables
 *.exe
 *.out

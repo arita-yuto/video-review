@@ -18,21 +18,21 @@ func RunUploadVideoEventContext(cmd string, args []string) {
 	fs.Parse(args)
 
 	if *videoId == "" || *jsonPath == "" {
-		fmt.Println("video_rev_id, json_path are required")
+		fmt.Fprintln(os.Stderr, "video_rev_id, json_path are required")
 		fs.Usage()
-		return
+		os.Exit(1)
 	}
 
 	fileBytes, err := os.ReadFile(*jsonPath)
 	if err != nil {
-		fmt.Println("failed to read json file:", err)
-		return
+		fmt.Fprintln(os.Stderr, "failed to read json file:", err)
+		os.Exit(1)
 	}
 
 	var events json.RawMessage
 	if err := json.Unmarshal(fileBytes, &events); err != nil {
-		fmt.Println("failed to parse json file:", err)
-		return
+		fmt.Fprintln(os.Stderr, "failed to parse json file:", err)
+		os.Exit(1)
 	}
 
 	payload := map[string]any{
@@ -40,29 +40,29 @@ func RunUploadVideoEventContext(cmd string, args []string) {
 	}
 	bodyBytes, err := json.Marshal(payload)
 	if err != nil {
-		fmt.Println("failed to encode request body:", err)
-		return
+		fmt.Fprintln(os.Stderr, "failed to encode request body:", err)
+		os.Exit(1)
 	}
 
 	req, err := http.NewRequest("PUT", fmt.Sprintf("%s/api/v1/videos/%s/metadata/upload", GlobalConfig.BaseURL, *videoId), bytes.NewReader(bodyBytes))
 	if err != nil {
-		fmt.Println("failed to create request:", err)
-		return
+		fmt.Fprintln(os.Stderr, "failed to create request:", err)
+		os.Exit(1)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("x-api-token", GlobalConfig.APIToken)
 
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		fmt.Println("failed to upload events:", err)
-		return
+		fmt.Fprintln(os.Stderr, "failed to upload events:", err)
+		os.Exit(1)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
 		b, _ := io.ReadAll(resp.Body)
-		fmt.Printf("failed to upload events: status %d: %s\n", resp.StatusCode, string(b))
-		return
+		fmt.Fprintf(os.Stderr, "failed to upload events: status %d: %s\n", resp.StatusCode, string(b))
+		os.Exit(1)
 	}
 	fmt.Println("events uploaded successfully")
 }

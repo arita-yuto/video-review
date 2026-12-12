@@ -8,7 +8,7 @@ import { getPlainField } from "@/server/lib/integrations/store";
 const DEFAULT_UPLOAD_CHUNK_MB = 16;
 
 // What the bundled launcher (integrations/launcher) registers.
-const DEFAULT_URL_SCHEMA = "videoreview://open?scene={scenePath}";
+const DEFAULT_URL_SCHEMA = "videoreview://open?scene={scenePath}&video={videoId}";
 
 const PositiveIntSchema = z.string().regex(/^[1-9]\d*$/, "must be a positive integer");
 

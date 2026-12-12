@@ -82,7 +82,7 @@ func RunWarmVCSCache(cmd string, args []string) {
 	if err := json.Unmarshal(body, &result); err != nil {
 		fmt.Fprintln(os.Stderr, "failed to parse response:", err)
 		os.Stdout.Write(body)
-		return
+		os.Exit(1)
 	}
 
 	fmt.Printf("Days: total=%-4d fetched=%-4d skipped=%-4d failed=%d\n",
