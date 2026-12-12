@@ -55,7 +55,7 @@ export const streamRouter = createRouter()
         },
     }), async (c) => {
         const id = c.req.param("id") as string;
-        const auth = await authorizeVideoMedia(c, ["guest", "viewer", "admin"], id);
+        const auth = await authorizeVideoMedia(c, "videos:review", id);
         const participant = c.req.valid("query").sync === "1" ? await participantOf(auth) : null;
 
         return streamSSE(c, async (stream) => {

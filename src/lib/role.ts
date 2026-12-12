@@ -7,6 +7,19 @@ export const ASSIGNABLE_ROLES = ["viewer", "admin"] as const satisfies readonly 
 
 export type AssignableRole = typeof ASSIGNABLE_ROLES[number];
 
+export type Permission = "videos:review" | "team:use" | "videos:manage" | "admin:access";
+
+const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
+    guest: ["videos:review"],
+    viewer: ["videos:review", "team:use"],
+    admin: ["videos:review", "team:use", "videos:manage", "admin:access"],
+};
+
+export function hasPermission(role: Role, permission: Permission): boolean {
+    // A value outside ROLES can arrive typed as a Role and has no permissions.
+    return Object.hasOwn(ROLE_PERMISSIONS, role) && ROLE_PERMISSIONS[role].includes(permission);
+}
+
 export function isGuest(role: Role): boolean {
     return role === "guest";
 }   

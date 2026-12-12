@@ -1,4 +1,5 @@
 import { vi } from "vitest";
+import { hasPermission } from "@/lib/role";
 import { ServerError } from "@/server/lib/server-error";
 import { authorize, roleOf, type AuthIdentity } from "@/server/lib/token";
 
@@ -13,11 +14,11 @@ export function withAuthorizePass(actual: typeof import("@/server/lib/token")) {
 
 // Makes the mocked authorize judge like the real one for this caller, however many routers on the path call it.
 export function authorizeAs(caller: AuthIdentity | null) {
-    vi.mocked(authorize).mockImplementation(async (_req, roles) => {
+    vi.mocked(authorize).mockImplementation(async (_req, permission) => {
         if (!caller) {
             throw new ServerError("unauthorized", 401);
         }
-        if (!roles.includes(roleOf(caller))) {
+        if (!hasPermission(roleOf(caller), permission)) {
             throw new ServerError("forbidden", 403);
         }
         return caller;

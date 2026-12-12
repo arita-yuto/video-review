@@ -214,7 +214,7 @@ describe("videos metadataRouter (DB)", () => {
             body: JSON.stringify({ tags: "a, b" }),
         });
         expect(res.status).toBe(200);
-        expect(authorize).toHaveBeenLastCalledWith(expect.anything(), ["admin"]);
+        expect(authorize).toHaveBeenLastCalledWith(expect.anything(), "videos:manage");
 
         const stored = await prisma.videoRevision.findUnique({
             where: { id: revisionId },

@@ -4,7 +4,7 @@ import { VideoReviewStorage } from "@/server/lib/storage";
 import { getSession } from "@/server/lib/upload-session";
 import { errorResponse } from "@/server/lib/openapi/error-response";
 
-export const uploadStatusRouter = createRouter(["admin"])
+export const uploadStatusRouter = createRouter("videos:manage")
     .openapi(createRoute({
         method: "get",
         summary: "Get upload status",

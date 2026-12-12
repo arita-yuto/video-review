@@ -39,7 +39,7 @@ export const updateStatusRouter = createRouter()
     }), async (c) => {
         const db = c.get("db");
         const { videoId, lastReadCommentId } = c.req.valid("json");
-        const userId = userIdOf(await authorizeVideo(c.req.raw, ["viewer", "admin"], videoId));
+        const userId = userIdOf(await authorizeVideo(c.req.raw, "team:use", videoId));
 
         try {
             const user = await db.user.findUnique({

@@ -18,7 +18,7 @@ const UploadBodySchema = z.object({
     file: z.file().optional().openapi({ type: "string", format: "binary" }),
 });
 
-export const avatarRouter = createRouter(["guest", "viewer", "admin"])
+export const avatarRouter = createRouter("videos:review")
     .openapi(createRoute({
         method: "get",
         summary: "Get avatar",
@@ -106,7 +106,7 @@ export const avatarRouter = createRouter(["guest", "viewer", "admin"])
         },
     }), async (c) => {
         const db = c.get("db");
-        await authorize(c.req.raw, ["viewer", "admin"]);
+        await authorize(c.req.raw, "team:use");
 
         // The avatar is the caller's own; the API token has no user to hang one on.
         const auth = c.get("auth");

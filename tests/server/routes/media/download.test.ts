@@ -71,6 +71,6 @@ describe("media downloadRouter (DB)", () => {
 
         expect(res.status).toBe(403);
         expect(mocks.download).not.toHaveBeenCalled();
-        expect(vi.mocked(authorize).mock.lastCall?.[1]).not.toContain("guest");
+        expect(vi.mocked(authorize).mock.lastCall?.[1]).toBe("team:use");
     });
 });

@@ -61,7 +61,7 @@ const storeHeight = {
     },
 };
 
-// A directory under src/server/routes sets its widest access once, with createRouter([...roles]) in its index;
+// A directory under src/server/routes sets its widest access once, with createRouter(permission) in its index;
 // a router mounted outside that gate is an exception declared in this rule's options.
 const routerGate = {
     meta: {
@@ -114,7 +114,8 @@ const routerGate = {
 
         const isCreateRouter = (node) => node?.type === "CallExpression"
             && node.callee.type === "Identifier" && node.callee.name === "createRouter";
-        const isGate = (node) => isCreateRouter(node) && node.arguments[0]?.type === "ArrayExpression";
+        const isGate = (node) => isCreateRouter(node)
+            && node.arguments[0]?.type === "Literal" && typeof node.arguments[0].value === "string";
         // The router a method chain such as createRouter().openapi(...).route(...) starts from.
         const chainRoot = (node) => {
             let current = node;
@@ -174,7 +175,7 @@ const routerGate = {
                 if (gates.length !== 1) {
                     context.report({
                         node: gates[1] ?? program,
-                        message: `A directory's index sets its widest access with exactly one createRouter([...roles]); found ${gates.length}`,
+                        message: `A directory's index sets its widest access with exactly one createRouter(permission); found ${gates.length}`,
                     });
                 }
                 for (const mounted of mountsOutside) {

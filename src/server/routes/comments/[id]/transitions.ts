@@ -27,7 +27,7 @@ export const transitionsRouter = createRouter()
             500: errorResponse("Issue tracker not configured or unreachable"),
         },
     }), async (c) => {
-        await authorize(c.req.raw, ["viewer", "admin"]);
+        await authorize(c.req.raw, "team:use");
         const comment = await findComment(c.req.param("id") as string);
         if (!comment.issueId) {
             throw new ServerError("comment has no issue", 400);
@@ -60,7 +60,7 @@ export const transitionsRouter = createRouter()
             500: errorResponse("Issue tracker not configured or unreachable"),
         },
     }), async (c) => {
-        await authorize(c.req.raw, ["viewer", "admin"]);
+        await authorize(c.req.raw, "team:use");
         const comment = await findComment(c.req.param("id") as string);
         if (!comment.issueId) {
             throw new ServerError("comment has no issue", 400);

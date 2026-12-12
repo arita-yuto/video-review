@@ -66,7 +66,7 @@ export const seenRouter = createRouter()
     }), async (c) => {
         const db = c.get("db");
         const { videoId, revision } = c.req.valid("json");
-        const userId = userIdOf(await authorizeVideo(c.req.raw, ["viewer", "admin"], videoId));
+        const userId = userIdOf(await authorizeVideo(c.req.raw, "team:use", videoId));
 
         const user = await db.user.findUnique({ where: { id: userId }, select: { id: true } });
         if (!user) {

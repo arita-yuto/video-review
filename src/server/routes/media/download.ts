@@ -37,7 +37,7 @@ export const downloadRouter = createRouter()
     }), async (c) => {
         const db = c.get("db");
         try {
-            await authorize(c.req.raw, ["viewer", "admin"]);
+            await authorize(c.req.raw, "team:use");
         } catch (e) {
             if (e instanceof ServerError) {
                 return c.json({ error: e.message }, e.status as ContentfulStatusCode);

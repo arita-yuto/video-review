@@ -48,7 +48,7 @@ export const issueRouter = createRouter()
         },
     }), async (c) => {
         const db = c.get("db");
-        await authorize(c.req.raw, ["viewer", "admin"]);
+        await authorize(c.req.raw, "team:use");
 
         const id = c.req.param("id");
         const { baseURL, issueType, file } = c.req.valid("form");

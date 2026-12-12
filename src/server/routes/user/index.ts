@@ -14,7 +14,7 @@ const UpdateProfileBody = z.object({
     currentPass: z.string().optional(),
 });
 
-export const userRouter = createRouter(["viewer", "admin"])
+export const userRouter = createRouter("team:use")
     .openapi(createRoute({
         method: "patch",
         summary: "Update Profile",

@@ -23,7 +23,7 @@ export const nextCloudRouter = createRouter()
             },
         },
     }), async (c) => {
-        const auth = await authorizeMedia(c, ["guest", "viewer", "admin"]);
+        const auth = await authorizeMedia(c, "videos:review");
         const relativePath = c.req.param('path');
         if (!relativePath) {
             return c.json({ error: "missing path" }, 400);

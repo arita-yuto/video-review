@@ -13,7 +13,7 @@ const TransferBodySchema = z.object({
     }),
 });
 
-export const thumbnailRouter = createRouter(["admin"])
+export const thumbnailRouter = createRouter("videos:manage")
     .openapi(createRoute({
         method: "put",
         summary: "Upload thumbnail",

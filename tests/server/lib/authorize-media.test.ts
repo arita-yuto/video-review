@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { handleServerError } from "@/server/lib/server-error";
-import type { Role } from "@/lib/role";
+import type { Permission } from "@/lib/role";
 
 const mocks = vi.hoisted(() => ({
     verify: vi.fn(),
@@ -22,10 +22,10 @@ vi.mock("@/server/lib/db", () => ({
 import { authorizeMedia, AUTH_COOKIE } from "@/server/lib/token";
 
 // Mounts authorizeMedia behind the real handleServerError so the 401/403 mapping is exercised.
-function buildApp(roles: Role[]) {
+function buildApp(permission: Permission) {
     const child = createRouter();
     child.get("/media", async (c) => {
-        await authorizeMedia(c, roles);
+        await authorizeMedia(c, permission);
         return c.text("ok", 200);
     });
     const app = new OpenAPIHono().basePath("/api").route("/v1", child);
@@ -41,7 +41,7 @@ describe("authorizeMedia", () => {
     it("accepts a valid cookie of an allowed role without a bearer header", async () => {
         mocks.verify.mockReturnValue({ id: "u1", role: "admin" });
         // No Authorization header: a 200 proves the cookie path, not the bearer fallback.
-        const res = await buildApp(["guest", "viewer", "admin"]).request("http://localhost/api/v1/media", {
+        const res = await buildApp("videos:review").request("http://localhost/api/v1/media", {
             headers: { Cookie: `${AUTH_COOKIE}=good-token` },
         });
         expect(res.status).toBe(200);
@@ -49,7 +49,7 @@ describe("authorizeMedia", () => {
 
     it("rejects a cookie whose token fails verification with a 401", async () => {
         mocks.verify.mockImplementation(() => { throw new Error("bad token"); });
-        const res = await buildApp(["guest", "viewer", "admin"]).request("http://localhost/api/v1/media", {
+        const res = await buildApp("videos:review").request("http://localhost/api/v1/media", {
             headers: { Cookie: `${AUTH_COOKIE}=broken` },
         });
         expect(res.status).toBe(401);
@@ -57,7 +57,7 @@ describe("authorizeMedia", () => {
 
     it("falls through to the bearer authorize when no cookie is present", async () => {
         mocks.verify.mockReturnValue({ id: "u1", role: "admin" });
-        const res = await buildApp(["guest", "viewer", "admin"]).request("http://localhost/api/v1/media", {
+        const res = await buildApp("videos:review").request("http://localhost/api/v1/media", {
             headers: { Authorization: "Bearer good-token" },
         });
         expect(res.status).toBe(200);
@@ -65,7 +65,7 @@ describe("authorizeMedia", () => {
 
     it("rejects a cookie whose role is not allowed with a 403", async () => {
         mocks.verify.mockReturnValue({ id: "u1", role: "guest" });
-        const res = await buildApp(["admin"]).request("http://localhost/api/v1/media", {
+        const res = await buildApp("admin:access").request("http://localhost/api/v1/media", {
             headers: { Cookie: `${AUTH_COOKIE}=good-token` },
         });
         expect(res.status).toBe(403);

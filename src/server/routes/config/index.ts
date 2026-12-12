@@ -9,7 +9,7 @@ const errors = {
 
 // The General settings a logged-in user's screens need, one value per route with a fixed
 // schema, so adding a field to General never widens what these return.
-export const configRouter = createRouter(["guest", "viewer", "admin"])
+export const configRouter = createRouter("videos:review")
     .openapi(createRoute({
         method: "get",
         summary: "the URL scheme that opens a scene in the editor",

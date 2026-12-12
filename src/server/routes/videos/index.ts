@@ -7,7 +7,7 @@ import { listRouter } from "@/server/routes/videos/list";
 import { videoByIdRouter } from "@/server/routes/videos/[id]";
 import { streamRouter } from "@/server/routes/videos/[id]/stream";
 
-const signedInRouter = createRouter(["guest", "viewer", "admin"])
+const signedInRouter = createRouter("videos:review")
     .route('/', listRouter)
     .route('/upload', uploadRouter)
     .route('/folders', foldersRouter)

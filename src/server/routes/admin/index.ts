@@ -57,7 +57,7 @@ const WarmCacheBody = z.object({
     refresh: z.boolean().optional(),
 });
 
-const adminOnlyRouter = createRouter(["admin"])
+const adminOnlyRouter = createRouter("admin:access")
     .openapi(createRoute({
         method: "post",
         summary: "Create user(only viewer)",

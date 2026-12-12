@@ -72,7 +72,7 @@ export const metaDataRouter = createRouter()
         },
     }), async (c) => {
         const db = c.get("db");
-        await authorize(c.req.raw, ["admin"]);
+        await authorize(c.req.raw, "videos:manage");
 
         const id = c.req.param("id");
         const body = c.req.valid("json");
@@ -120,7 +120,7 @@ export const metaDataRouter = createRouter()
     }), async (c) => {
         const db = c.get("db");
         try {
-            await authorize(c.req.raw, ["admin"]);
+            await authorize(c.req.raw, "videos:manage");
         } catch (e) {
             if (e instanceof ServerError) {
                 return c.json({ error: e.message }, e.status as ContentfulStatusCode);

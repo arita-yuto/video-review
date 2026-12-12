@@ -27,7 +27,7 @@ export const latestRouter = createRouter()
     }), async (c) => {
         const db = c.get("db");
         const { videoId } = c.req.valid("query");
-        await authorizeVideo(c.req.raw, ["viewer", "admin"], videoId);
+        await authorizeVideo(c.req.raw, "team:use", videoId);
 
         try {
             const latest = await db.videoComment.findFirst({

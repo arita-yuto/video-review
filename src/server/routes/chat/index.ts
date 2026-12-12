@@ -16,7 +16,7 @@ const FormSchema = z.object({
     screenshot: z.file().optional().openapi({ type: "string", format: "binary" }),
 });
 
-export const chatRouter = createRouter(["viewer", "admin"])
+export const chatRouter = createRouter("team:use")
     .openapi(createRoute({
         method: "post",
         summary: "send chat",

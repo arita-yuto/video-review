@@ -70,7 +70,7 @@ function datastoreForCurrentDriver() {
 }
 
 async function authorizeUpload(req: Request): Promise<void> {
-    await authorize(req, ["admin"]);
+    await authorize(req, "videos:manage");
 }
 
 /**

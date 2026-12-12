@@ -49,7 +49,7 @@ export const moveRouter = createRouter()
         },
     }), async (c) => {
         const db = c.get("db");
-        await authorize(c.req.raw, ["admin"]);
+        await authorize(c.req.raw, "videos:manage");
         const body = c.req.valid("json");
 
         if (body.videos.length === 0 && body.folders.length === 0) {

@@ -51,7 +51,7 @@ const UpdateCommentBody = z.object({
     notifiedProviders: z.string().array().optional(),
 });
 
-export const commentsRouter = createRouter(["guest", "viewer", "admin"])
+export const commentsRouter = createRouter("videos:review")
     .openapi(createRoute({
         method: "get",
         summary: "Get comments",
@@ -177,7 +177,7 @@ export const commentsRouter = createRouter(["guest", "viewer", "admin"])
             issueId,
             userEmail,
         } = c.req.valid("json");
-        const auth = await authorizeVideo(c.req.raw, ["guest", "viewer", "admin"], videoId);
+        const auth = await authorizeVideo(c.req.raw, "videos:review", videoId);
         const issueKey = issueId?.trim();
         if (issueKey) {
             await assertIssueExists(issueKey);
@@ -241,7 +241,7 @@ export const commentsRouter = createRouter(["guest", "viewer", "admin"])
     }), async (c) => {
         const db = c.get("db");
         const { id, comment, deleted, issueId, notifiedProviders } = c.req.valid("json");
-        const { auth, comment: target } = await authorizeComment(c.req.raw, ["guest", "viewer", "admin"], id);
+        const { auth, comment: target } = await authorizeComment(c.req.raw, "videos:review", id);
 
         // The notification record stays open to everyone.
         const editsAuthorFields = comment !== undefined || issueId !== undefined || deleted !== undefined;

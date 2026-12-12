@@ -23,7 +23,7 @@ export const issueLookupRouter = createRouter()
             500: errorResponse("Issue tracker not configured or unreachable"),
         },
     }), async (c) => {
-        await authorize(c.req.raw, ["viewer", "admin"]);
+        await authorize(c.req.raw, "team:use");
         const { key } = c.req.valid("query");
 
         const tracker = await issueTracker();

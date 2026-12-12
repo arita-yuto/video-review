@@ -76,7 +76,7 @@ export const foldersRouter = createRouter()
         },
     }), async (c) => {
         const db = c.get("db");
-        await authorize(c.req.raw, ["admin"]);
+        await authorize(c.req.raw, "videos:manage");
         const { from, to } = c.req.valid("json");
 
         if (from === to) {

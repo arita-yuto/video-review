@@ -1,4 +1,4 @@
-import { Role } from "@/lib/role";
+import { hasPermission, Permission, Role } from "@/lib/role";
 import jwt, { JwtPayload } from "jsonwebtoken";
 import { prisma } from "@/server/lib/db";
 import { ServerError } from "@/server/lib/server-error";
@@ -101,7 +101,7 @@ function matchesHash(token: string, storedHash: string) {
     return sent.length === stored.length && timingSafeEqual(sent, stored);
 }
 
-export async function authorize(req: Request, passedRoles: Role[]) {
+export async function authorize(req: Request, permission: Permission) {
     const apiToken = req.headers.get("x-api-token");
 
     if (apiToken) {
@@ -133,7 +133,7 @@ export async function authorize(req: Request, passedRoles: Role[]) {
         if (e instanceof ServerError) throw e;
         throw new ServerError("invalid token", 401);
     }
-    if (!passedRoles.includes(decoded.role)) {
+    if (!hasPermission(decoded.role, permission)) {
         throw new ServerError("forbidden", 403);
     }
     return { type: "jwt" as const, decoded };
@@ -162,7 +162,7 @@ export function userIdOf(auth: AuthIdentity): string {
 
 // Browser <video>/<img> can't send a bearer header, so media also accepts the JWT
 // from an httpOnly cookie; every other route stays bearer-only.
-export async function authorizeMedia(c: Context, roles: Role[]): Promise<AuthIdentity> {
+export async function authorizeMedia(c: Context, permission: Permission): Promise<AuthIdentity> {
     const cookieToken = getCookie(c, AUTH_COOKIE);
     if (cookieToken) {
         let decoded: Awaited<ReturnType<typeof verifyToken>>;
@@ -172,10 +172,10 @@ export async function authorizeMedia(c: Context, roles: Role[]): Promise<AuthIde
             if (e instanceof ServerError) throw e;
             throw new ServerError("invalid token", 401);
         }
-        if (!roles.includes(decoded.role)) {
+        if (!hasPermission(decoded.role, permission)) {
             throw new ServerError("forbidden", 403);
         }
         return { type: "jwt" as const, decoded };
     }
-    return authorize(c.req.raw, roles);
+    return authorize(c.req.raw, permission);
 }

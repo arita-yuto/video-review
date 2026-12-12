@@ -1,19 +1,20 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
+import { hasPermission, type Permission } from "@/lib/role";
 import { prisma } from "@/server/lib/db";
 import { ServerError } from "@/server/lib/server-error";
 import { api } from "@/server";
 
 // Signed in as an admin unless a test says otherwise; refusing other roles is the real
-// authorize's job, so the mock refuses whenever the route doesn't list the caller's role.
+// authorize's job, so the mock refuses whenever the caller's role lacks the route's permission.
 const caller = vi.hoisted(() => ({ role: "admin" as "admin" | "viewer" }));
 
 vi.mock("@/server/lib/token", async (importOriginal) => {
     const actual = await importOriginal<typeof import("@/server/lib/token")>();
     return {
         ...actual,
-        authorize: vi.fn(async (_req: Request, roles: string[]) => {
-            if (!roles.includes(caller.role)) {
+        authorize: vi.fn(async (_req: Request, permission: Permission) => {
+            if (!hasPermission(caller.role, permission)) {
                 throw new ServerError("forbidden", 403);
             }
             return { type: "api-token" as const, role: caller.role };
