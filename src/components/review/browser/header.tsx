@@ -6,7 +6,7 @@ import { Button } from "@/ui/button";
 import { SidebarSearchInput } from "@/components/controls/sidebar-search-input";
 import { useAuthStore } from "@/components/stores/auth-store";
 import { useTranslations } from "next-intl";
-import { isAdmin, isGuest } from "@/lib/role";
+import { hasPermission, isAdmin, isGuest } from "@/lib/role";
 import { SidebarGroup, SidebarHeader, useSidebar } from "@/ui/sidebar";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faSearch } from "@fortawesome/free-solid-svg-icons";
@@ -102,7 +102,7 @@ export default function VideoListPanelHeader(
                     <Button
                         variant="toolbar"
                         size="icon-sm"
-                        hidden={isGuest(role)}
+                        hidden={!hasPermission(role, "videos:manage")}
                         onClick={() => onUploadDialogShow()}
                         title={t("upload")}
                     >
