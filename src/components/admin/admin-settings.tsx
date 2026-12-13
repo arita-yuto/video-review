@@ -8,6 +8,7 @@ import { useAuthStore } from "@/components/stores/auth-store";
 import { isAdmin } from "@/lib/role";
 import { GeneralSection } from "@/components/admin/general-section";
 import { UsersSection } from "@/components/admin/users-section";
+import { RolesSection } from "@/components/admin/roles-section";
 import { ApiTokenSection } from "@/components/admin/api-token-section";
 import { JiraSection } from "@/components/admin/integration-section/jira-section";
 import { OidcSection } from "@/components/admin/integration-section/oidc-section";
@@ -22,6 +23,7 @@ import { VideosSection } from "@/components/admin/videos-section";
 const SECTIONS: { key: string; label: string; integration?: boolean; Component: () => React.JSX.Element | null }[] = [
     { key: "general", label: "sections.general", Component: GeneralSection },
     { key: "users", label: "sections.users", Component: UsersSection },
+    { key: "roles", label: "sections.roles", Component: RolesSection },
     { key: "videos", label: "sections.videos", Component: VideosSection },
     { key: "integrations.jira", label: "integrations.jira.title", integration: true, Component: JiraSection },
     { key: "integrations.oidc", label: "integrations.oidc.title", integration: true, Component: OidcSection },

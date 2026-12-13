@@ -310,6 +310,7 @@
         "sections": {
             "general": "General",
             "users": "Users",
+            "roles": "Roles",
             "apiToken": "API Token",
             "integrations": "Integrations",
             "videos": "Videos"
@@ -382,6 +383,37 @@
             "created": "사용자를 생성했습니다",
             "activeLabel": "{name} 로그인 허용",
             "activeFailed": "로그인 허용 변경에 실패했습니다"
+        },
+        "roles": {
+            "columns": {
+                "name": "이름",
+                "permissions": "권한",
+                "accessFolders": "접근 폴더",
+                "actions": "작업"
+            },
+            "builtIn": {
+                "admin": "관리자",
+                "viewer": "뷰어",
+                "guest": "게스트"
+            },
+            "permissions": {
+                "review": { "label": "리뷰", "covers": "시청, 댓글, 그리기" },
+                "team": { "label": "팀", "covers": "티켓, 다운로드, AI 채팅, MCP" },
+                "manage": { "label": "관리", "covers": "제목, 태그, 이동, 업로드" },
+                "admin": { "label": "관리자", "covers": "설정과 사용자" }
+            },
+            "allFolders": "모든 폴더",
+            "guestFolders": "게스트에게 공개된 동영상",
+            "noFolders": "폴더 없음",
+            "folderVideos": "이 폴더의 동영상",
+            "newRole": "새 역할",
+            "name": "역할 이름",
+            "editFolders": "폴더 편집",
+            "editFoldersLabel": "{name}의 폴더 편집",
+            "delete": "삭제",
+            "deleteLabel": "{name} 삭제",
+            "submit": "확인",
+            "cancel": "취소"
         },
         "apiToken": {
             "description": "REST API와 유지보수 CLI에서 사용하는 토큰입니다",

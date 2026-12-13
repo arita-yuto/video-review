@@ -2,6 +2,7 @@ import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
 import { authorize } from "@/server/lib/token";
+import { listFolderKeys } from "@/server/lib/videos/visible-videos";
 import { MAX_FOLDER_KEY_LENGTH, trimTrailingSlashes } from "@/lib/folder-path";
 
 export const foldersRouter = createRouter()
@@ -28,12 +29,7 @@ export const foldersRouter = createRouter()
         const db = c.get("db");
 
         try {
-            const keys = await db.video.findMany({
-                select: { folderKey: true },
-                distinct: ["folderKey"],
-                orderBy: { folderKey: "asc" },
-            });
-            return c.json(keys.map((k) => k.folderKey));
+            return c.json(await listFolderKeys(db));
         } catch {
             return c.json({ error: "Failed to fetch folders" }, { status: 500 });
         }

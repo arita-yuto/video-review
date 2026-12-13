@@ -7,7 +7,9 @@ export const ASSIGNABLE_ROLES = ["viewer", "admin"] as const satisfies readonly 
 
 export type AssignableRole = typeof ASSIGNABLE_ROLES[number];
 
-export type Permission = "videos:review" | "team:use" | "videos:manage" | "admin:access";
+export const PERMISSIONS = ["videos:review", "team:use", "videos:manage", "admin:access"] as const;
+
+export type Permission = typeof PERMISSIONS[number];
 
 const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     guest: ["videos:review"],

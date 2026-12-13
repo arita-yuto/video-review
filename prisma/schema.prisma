@@ -43,6 +43,20 @@ model User {
   readStatuses  UserVideoReadStatus[]
   identities    Identity[]
   videoFilters  VideoFilter[]
+  roles         Role[]
+}
+
+model Role {
+  id           String   @id @default(uuid())
+  name         String   @unique
+  permissions  String[]
+  /// True lets the role see every folder; false limits it to `folders` and `exactFolders`.
+  allFolders   Boolean  @default(true)
+  folders      String[]
+  /// Folders whose own videos are visible, without the folders under them.
+  exactFolders String[] @default([])
+  createdAt    DateTime @default(now())
+  users        User[]
 }
 
 model Identity {

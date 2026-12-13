@@ -6,6 +6,7 @@ import { statusRouter } from "@/server/routes/admin/maintenance/status";
 import { settingsRouter } from "@/server/routes/admin/settings";
 import { latestReleaseRouter } from "@/server/routes/admin/latest-release";
 import { processingStatusRouter } from "@/server/routes/admin/processing-status";
+import { rolesRouter } from "@/server/routes/admin/roles";
 import { usersExportRouter } from "@/server/routes/admin/users-export";
 import { usersImportRouter } from "@/server/routes/admin/users-import";
 import { videosExportRouter } from "@/server/routes/admin/videos-export";
@@ -405,6 +406,7 @@ const adminOnlyRouter = createRouter("admin:access")
     .route("/settings", settingsRouter)
     .route("/latest-release", latestReleaseRouter)
     .route("/processing-status", processingStatusRouter)
+    .route("/roles", rolesRouter)
     .route("/users/export", usersExportRouter)
     .route("/users/import", usersImportRouter)
     .route("/videos/export", videosExportRouter)

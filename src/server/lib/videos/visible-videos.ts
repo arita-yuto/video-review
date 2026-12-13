@@ -14,6 +14,16 @@ export function visibleVideos(auth: AuthIdentity): Prisma.VideoWhereInput | null
     return null;
 }
 
+export async function listFolderKeys(db: Db): Promise<string[]> {
+    const keys = await db.video.findMany({
+        select: { folderKey: true },
+        distinct: ["folderKey"],
+        orderBy: { folderKey: "asc" },
+    });
+
+    return keys.map((video) => video.folderKey);
+}
+
 // A client that adds the caller's visible videos to the where of a top-level read on a model in conditions.
 export function scopedDb(auth: AuthIdentity): Db {
     const visible = visibleVideos(auth);
