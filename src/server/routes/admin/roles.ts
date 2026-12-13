@@ -1,13 +1,9 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import type { Prisma } from "@prisma/client";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { ServerError } from "@/server/lib/server-error";
-import { listFolderKeys, type Db } from "@/server/lib/videos/visible-videos";
-import { MAX_FOLDER_KEY_LENGTH, isInFolder, trimTrailingSlashes } from "@/lib/folder-path";
-import { PERMISSIONS, type Role } from "@/lib/role";
-
-const BUILT_IN_ROLES: readonly string[] = ["admin", "viewer", "guest"] satisfies Role[];
+import { createRole, deleteRole, listRoles, updateRole } from "@/server/lib/roles";
+import { MAX_FOLDER_KEY_LENGTH, trimTrailingSlashes } from "@/lib/folder-path";
+import { PERMISSIONS } from "@/lib/role";
 
 const MAX_ROLE_NAME_LENGTH = 50;
 
@@ -41,57 +37,6 @@ const RoleResponse = z.object({
     userCount: z.number(),
 });
 
-const withUserCount = { _count: { select: { users: true } } } satisfies Prisma.RoleInclude;
-
-function roleResponse(role: Prisma.RoleGetPayload<{ include: typeof withUserCount }>): z.infer<typeof RoleResponse> {
-    return {
-        id: role.id,
-        name: role.name,
-        permissions: role.permissions,
-        allFolders: role.allFolders,
-        folders: role.folders,
-        exactFolders: role.exactFolders,
-        builtIn: BUILT_IN_ROLES.includes(role.name),
-        userCount: role._count.users,
-    };
-}
-
-async function isNameTaken(db: Db, name: string, ownId?: string): Promise<boolean> {
-    const roles = await db.role.findMany({ select: { id: true, name: true } });
-
-    return roles.some((role) => role.id !== ownId && role.name.toLowerCase() === name.toLowerCase());
-}
-
-type FolderLists = { folders: string[]; exactFolders: string[] };
-
-function existingFolders(folderKeys: string[], requested: string[], stored: string[]): string[] {
-    const exists = (folder: string) => folderKeys.some((key) => isInFolder(key, folder));
-
-    // A folder in `stored` that no longer exists is filtered out below, not refused.
-    const unknown = requested.find((folder) => !exists(folder) && !stored.includes(folder));
-    if (unknown !== undefined) {
-        throw new ServerError(`folder not found: ${unknown}`, 400);
-    }
-
-    return [...new Set(requested.filter(exists))];
-}
-
-async function storableFolderLists(db: Db, allFolders: boolean, requested: FolderLists, stored: FolderLists): Promise<FolderLists> {
-    if (allFolders) {
-        return { folders: [], exactFolders: [] };
-    }
-
-    const folderKeys = await listFolderKeys(db);
-    const existing = existingFolders(folderKeys, requested.folders, stored.folders);
-    const folders = existing.filter((folder) => !existing.some((other) => other !== folder && isInFolder(folder, other)));
-
-    // A folder in `folders` already gives the videos of every folder inside it.
-    const exactFolders = existingFolders(folderKeys, requested.exactFolders, stored.exactFolders)
-        .filter((folder) => !folders.some((other) => isInFolder(folder, other)));
-
-    return { folders, exactFolders };
-}
-
 export const rolesRouter = createRouter()
     .openapi(createRoute({
         method: "get",
@@ -111,17 +56,7 @@ export const rolesRouter = createRouter()
             403: errorResponse("Forbidden"),
         },
     }), async (c) => {
-        const db = c.get("db");
-
-        const roles = await db.role.findMany({
-            include: withUserCount,
-            orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-        });
-
-        const builtIn = BUILT_IN_ROLES.flatMap((name) => roles.filter((role) => role.name === name));
-        const custom = roles.filter((role) => !BUILT_IN_ROLES.includes(role.name));
-
-        return c.json({ roles: [...builtIn, ...custom].map(roleResponse) }, 200);
+        return c.json({ roles: await listRoles() }, 200);
     })
     .openapi(createRoute({
         method: "post",
@@ -152,24 +87,9 @@ export const rolesRouter = createRouter()
             409: errorResponse("A role with this name already exists"),
         },
     }), async (c) => {
-        const db = c.get("db");
-        const { name, permissions, allFolders, folders, exactFolders } = c.req.valid("json");
+        const role = await createRole(c.req.valid("json"));
 
-        if (await isNameTaken(db, name)) {
-            return c.json({ error: "a role with this name already exists" }, 409);
-        }
-
-        const role = await db.role.create({
-            data: {
-                name,
-                permissions,
-                allFolders,
-                ...await storableFolderLists(db, allFolders, { folders, exactFolders }, { folders: [], exactFolders: [] }),
-            },
-            include: withUserCount,
-        });
-
-        return c.json(roleResponse(role), 200);
+        return c.json(role, 200);
     })
     .openapi(createRoute({
         method: "patch",
@@ -205,39 +125,11 @@ export const rolesRouter = createRouter()
             409: errorResponse("A role with this name already exists"),
         },
     }), async (c) => {
-        const db = c.get("db");
         const { id } = c.req.valid("param");
-        const body = c.req.valid("json");
 
-        const stored = await db.role.findUnique({ where: { id } });
-        if (!stored) {
-            return c.json({ error: "role not found" }, 404);
-        }
+        const role = await updateRole(id, c.req.valid("json"));
 
-        if (BUILT_IN_ROLES.includes(stored.name)) {
-            return c.json({ error: "a built-in role cannot be changed" }, 403);
-        }
-
-        const name = body.name ?? stored.name;
-        if (await isNameTaken(db, name, id)) {
-            return c.json({ error: "a role with this name already exists" }, 409);
-        }
-
-        const allFolders = body.allFolders ?? stored.allFolders;
-        const requested = { folders: body.folders ?? stored.folders, exactFolders: body.exactFolders ?? stored.exactFolders };
-
-        const role = await db.role.update({
-            where: { id },
-            data: {
-                name,
-                permissions: body.permissions,
-                allFolders,
-                ...await storableFolderLists(db, allFolders, requested, stored),
-            },
-            include: withUserCount,
-        });
-
-        return c.json(roleResponse(role), 200);
+        return c.json(role, 200);
     })
     .openapi(createRoute({
         method: "delete",
@@ -261,23 +153,9 @@ export const rolesRouter = createRouter()
             409: errorResponse("A user holds the role"),
         },
     }), async (c) => {
-        const db = c.get("db");
         const { id } = c.req.valid("param");
 
-        const stored = await db.role.findUnique({ where: { id }, include: withUserCount });
-        if (!stored) {
-            return c.json({ error: "role not found" }, 404);
-        }
-
-        if (BUILT_IN_ROLES.includes(stored.name)) {
-            return c.json({ error: "a built-in role cannot be deleted" }, 403);
-        }
-
-        if (stored._count.users > 0) {
-            return c.json({ error: "a user holds this role; give them another role first" }, 409);
-        }
-
-        await db.role.delete({ where: { id } });
+        await deleteRole(id);
 
         return c.json({ success: true }, 200);
     });

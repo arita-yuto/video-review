@@ -238,6 +238,49 @@ const rawSqlVisibility = {
     },
 };
 
+// The Role table has one owner module, so every write and every check that keeps the table consistent sits in one file;
+// another file that queries the table is an exception declared in this rule's options.
+const roleTableOwner = {
+    meta: {
+        type: "problem",
+        schema: [{
+            type: "object",
+            properties: {
+                allow: { type: "array", items: { type: "string" } },
+            },
+            additionalProperties: false,
+        }],
+    },
+    create(context) {
+        const owner = "src/server/lib/roles.ts";
+        const { allow = [] } = context.options[0] ?? {};
+        const file = path.relative(repoRoot, context.filename).replaceAll("\\", "/");
+        if (file === owner || allow.includes(file)) {
+            return {};
+        }
+
+        // Matched by the query method that follows .role, which a user's role string does not have.
+        const queryMethods = /^(find(Many|Unique|First)(OrThrow)?|create(Many(AndReturn)?)?|update(Many(AndReturn)?)?|upsert|delete(Many)?|count|aggregate|groupBy)$/;
+        const nameOf = (node) => {
+            if (node.property.type === "Identifier" && !node.computed) {
+                return node.property.name;
+            }
+            return node.property.type === "Literal" ? node.property.value : null;
+        };
+
+        return {
+            MemberExpression(node) {
+                if (node.object.type === "MemberExpression" && nameOf(node.object) === "role" && queryMethods.test(nameOf(node))) {
+                    context.report({
+                        node,
+                        message: `The Role table is read and written only by ${owner}. Call its functions, or declare this file in local/role-table-owner's allow with the reason.`,
+                    });
+                }
+            },
+        };
+    },
+};
+
 const uiAliases = ["@/components/*", "@/ui/*", "@/app/*", "@/web/*"];
 const apiAliases = ["@/api", "@/api/*"];
 const serverAliases = ["@/server", "@/server/*"];
@@ -261,11 +304,12 @@ export default defineConfig([
             parser: tsParser,
             parserOptions: { ecmaFeatures: { jsx: true } },
         },
-        plugins: { shadcn, local: { rules: { "store-height": storeHeight, "router-gate": routerGate, "raw-sql-visibility": rawSqlVisibility } } },
+        plugins: { shadcn, local: { rules: { "store-height": storeHeight, "router-gate": routerGate, "raw-sql-visibility": rawSqlVisibility, "role-table-owner": roleTableOwner } } },
         // Colours, spacing and shapes come from the tokens in src/styles/globals.css and the
         // wrappers in src/components/ui; a finding means a hand-written exception crept back in.
         rules: {
             "local/store-height": "error",
+            "local/role-table-owner": "error",
             "shadcn/no-restyle": ["error", {
                 allow: ["layout", "typography"],
                 // A popover that wraps a Command list has no padding of its own.
