@@ -1,7 +1,7 @@
 "use client";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { api, setTokenSource } from "@/api";
+import { api, setTokenSink, setTokenSource } from "@/api";
 import { Role } from "@/lib/role";
 import { LoginType } from "@/lib/auth-types";
 
@@ -23,6 +23,7 @@ interface AuthState {
         provider: LoginType,
     ) => void;
     setDisplayName: (name: string) => void;
+    replaceToken: (token: string) => void;
     logout: () => void;
 }
 
@@ -61,6 +62,13 @@ export const useAuthStore = create<AuthState>()(
                 set({displayName: name})
             },
 
+            replaceToken: (token) => {
+                // A response that arrives after logout must not sign the browser back in.
+                if (get().token) {
+                    set({ token });
+                }
+            },
+
             logout: () => {
                 void api.auth.logout.$post().catch(() => {});
                 set({ userId: null, token: null, provider: null });
@@ -73,3 +81,4 @@ export const useAuthStore = create<AuthState>()(
 );
 
 setTokenSource(() => useAuthStore.getState().token);
+setTokenSink((token) => useAuthStore.getState().replaceToken(token));

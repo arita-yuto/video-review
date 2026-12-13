@@ -4,6 +4,9 @@ const prismaMock = vi.hoisted(() => ({
     user: {
         updateMany: vi.fn(),
     },
+    authSession: {
+        deleteMany: vi.fn(),
+    },
 }));
 
 const authorizeMock = vi.hoisted(() => vi.fn());

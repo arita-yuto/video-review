@@ -7,8 +7,15 @@ import "server-only"
 import { hash, randomBytes, timingSafeEqual } from "crypto";
 import { Context } from "hono";
 import { getCookie } from "hono/cookie";
+import { findPresentedSession, revokeSession } from "@/server/lib/login/auth-session";
+import { isGuestAllowed } from "@/server/lib/integrations/general";
 
 export const AUTH_COOKIE = "video_review_token";
+
+export const ACCESS_TOKEN_LIFETIME_SECONDS = 60 * 15;
+
+// Response header that carries a JWT renewed while answering the request.
+export const RENEWED_TOKEN_HEADER = "x-auth-token";
 
 type SecretKey = {
     dbKey: string;
@@ -92,10 +99,79 @@ export async function verifyToken(token: string): Promise<JwtPayload> {
 }
 
 export async function signToken(payload: Record<string, any>): Promise<string> {
-    return jwt.sign(payload, await getJwtSecret(), { expiresIn: "1d" });
+    return jwt.sign(payload, await getJwtSecret(), { expiresIn: ACCESS_TOKEN_LIFETIME_SECONDS });
 }
 
-function matchesHash(token: string, storedHash: string) {
+// authorize() only sees the Request, so a renewed token waits here for the middleware that writes the response.
+const renewedTokens = new WeakMap<Request, string>();
+
+export const renewedTokenOf = (req: Request) => renewedTokens.get(req);
+
+export async function verifyOrRenewToken(req: Request, token: string): Promise<JwtPayload> {
+    try {
+        return await verifyToken(token);
+    } catch (e) {
+        // Only jsonwebtoken's own rejection means a bad token; a signing secret that fails to load stays a server fault.
+        if (!(e instanceof jwt.JsonWebTokenError)) {
+            throw e;
+        }
+        if (!(e instanceof jwt.TokenExpiredError)) {
+            throw new ServerError("invalid token", 401);
+        }
+    }
+
+    const expired = jwt.verify(token, await getJwtSecret(), { ignoreExpiration: true });
+    if (typeof expired === "string") {
+        throw new ServerError("invalid token payload", 401);
+    }
+
+    // A route under a gated router calls authorize() again for the same Request.
+    const alreadyRenewed = renewedTokens.get(req);
+    if (alreadyRenewed) {
+        const renewed = await verifyToken(alreadyRenewed);
+        if (renewed.id !== expired.id) {
+            throw new ServerError("invalid token", 401);
+        }
+
+        return renewed;
+    }
+
+    // Renewal also needs the expired JWT of the session's subject, so the session cookie is not a credential by itself.
+    const session = await findPresentedSession(req);
+    if (!session || session.subjectId !== expired.id) {
+        throw new ServerError("invalid token", 401);
+    }
+
+    const claims = await currentClaims(session);
+    if (!claims) {
+        await revokeSession(session.id);
+        throw new ServerError("invalid token", 401);
+    }
+
+    const renewedToken = await signToken(claims);
+    renewedTokens.set(req, renewedToken);
+    return verifyToken(renewedToken);
+}
+
+// What a login of this subject would sign now, or null when the subject may no longer sign in.
+async function currentClaims(session: { subjectId: string; provider: string; displayName: string }) {
+    if (session.provider === "guest") {
+        if (!await isGuestAllowed()) {
+            return null;
+        }
+
+        return { id: session.subjectId, displayName: session.displayName, role: "guest", provider: session.provider };
+    }
+
+    const user = await prisma.user.findUnique({ where: { id: session.subjectId } });
+    if (!user || !user.active) {
+        return null;
+    }
+
+    return { id: user.id, displayName: user.displayName, role: user.role, provider: session.provider };
+}
+
+export function matchesHash(token: string, storedHash: string) {
     const sent = Buffer.from(hash("sha256", token));
     const stored = Buffer.from(storedHash);
     return sent.length === stored.length && timingSafeEqual(sent, stored);
@@ -125,14 +201,7 @@ export async function authorize(req: Request, permission: Permission) {
         throw new ServerError("invalid authorization format", 401);
     }
 
-    let decoded: Awaited<ReturnType<typeof verifyToken>>;
-    try {
-        decoded = await verifyToken(token);
-    } catch (e) {
-        // A missing/broken signing secret is a server fault (its own 500); a bad or expired token is a 401.
-        if (e instanceof ServerError) throw e;
-        throw new ServerError("invalid token", 401);
-    }
+    const decoded = await verifyOrRenewToken(req, token);
     if (!hasPermission(decoded.role, permission)) {
         throw new ServerError("forbidden", 403);
     }
@@ -165,13 +234,7 @@ export function userIdOf(auth: AuthIdentity): string {
 export async function authorizeMedia(c: Context, permission: Permission): Promise<AuthIdentity> {
     const cookieToken = getCookie(c, AUTH_COOKIE);
     if (cookieToken) {
-        let decoded: Awaited<ReturnType<typeof verifyToken>>;
-        try {
-            decoded = await verifyToken(cookieToken);
-        } catch (e) {
-            if (e instanceof ServerError) throw e;
-            throw new ServerError("invalid token", 401);
-        }
+        const decoded = await verifyOrRenewToken(c.req.raw, cookieToken);
         if (!hasPermission(decoded.role, permission)) {
             throw new ServerError("forbidden", 403);
         }

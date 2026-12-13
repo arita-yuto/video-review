@@ -12,7 +12,10 @@ const root = path.join(os.tmpdir(), `videoreview-tus-route-${randomUUID()}`);
 fs.mkdirSync(root, { recursive: true });
 const driver = new LocalDriver(root);
 
-vi.mock("@/server/lib/token", () => ({ authorize: vi.fn() }));
+vi.mock("@/server/lib/token", async (importOriginal) => ({
+    ...await importOriginal<typeof import("@/server/lib/token")>(),
+    authorize: vi.fn(),
+}));
 vi.mock("@/server/lib/storage", () => ({
     VideoReviewStorage: { getDriver: () => driver },
 }));

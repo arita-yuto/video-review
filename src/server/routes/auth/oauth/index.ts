@@ -8,6 +8,7 @@ import { ServerError } from "@/server/lib/server-error";
 import { requestOrigin } from "@/server/lib/request-origin";
 import { OAUTH_PATH } from "@/lib/auth-types";
 import { isHttps, setAuthCookie } from "@/server/lib/set-auth-cookie";
+import { createAuthSession } from "@/server/lib/login/auth-session";
 import { configuredOAuthProviders, finishOAuthLogin, oauthProviderNames, startOAuthLogin } from "@/server/lib/login/oauth";
 
 const STATE_COOKIE = "video_review_oauth_state";
@@ -116,6 +117,7 @@ export const oauthRouter = createRouter()
 
         try {
             const response = await finishOAuthLogin(provider, { code, redirectUri: callbackUrl(c, provider), codeVerifier: verifier });
+            await createAuthSession(c, response);
             setAuthCookie(c, response.token);
         } catch (e) {
             // The browser only sees "failed", so the cause is logged here; this path never reaches onError.

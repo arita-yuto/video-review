@@ -10,6 +10,9 @@ const prismaMock = vi.hoisted(() => ({
     identity: {
         updateMany: vi.fn(),
     },
+    authSession: {
+        deleteMany: vi.fn(),
+    },
 }));
 
 const authorizeMock = vi.hoisted(() => vi.fn());
@@ -161,5 +164,23 @@ describe("POST /users/import", () => {
 
         expect(res.status).toBe(200);
         expect(await res.json()).toEqual({ created: 0, updated: 0 });
+    });
+
+    it("ends the sessions of a user whose row sets a new password, and of nobody else", async () => {
+        prismaMock.user.findMany.mockResolvedValue([
+            { id: "user-1", displayName: "Kita", email: "kita@example.com", role: "viewer", active: true },
+            { id: "user-2", displayName: "Ryo", email: "ryo@example.com", role: "viewer", active: true },
+        ]);
+
+        const res = await importRequest([
+            "id,name,email,pass,role,active",
+            "user-1,Kita,kita@example.com,new-secret,viewer,true",
+            "user-2,Ryo renamed,ryo@example.com,,viewer,true",
+        ].join("\n"));
+
+        expect(res.status).toBe(200);
+        expect(await res.json()).toEqual({ created: 0, updated: 2 });
+        expect(prismaMock.authSession.deleteMany).toHaveBeenCalledTimes(1);
+        expect(prismaMock.authSession.deleteMany).toHaveBeenCalledWith({ where: { subjectId: "user-1" } });
     });
 });

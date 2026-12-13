@@ -7,6 +7,9 @@ const prismaMock = vi.hoisted(() => ({
         findFirst: vi.fn(),
         update: vi.fn(),
     },
+    authSession: {
+        deleteMany: vi.fn(),
+    },
 }));
 
 const authorizeMock = vi.hoisted(() => vi.fn());
@@ -61,5 +64,13 @@ describe("PATCH /user-password", () => {
 
         expect(res.status).toBe(403);
         expect(prismaMock.identity.update).not.toHaveBeenCalled();
+    });
+
+    it("ends every session of the user whose password an admin reset", async () => {
+        const res = await resetRequest({ userId: TARGET_ID, pass: "new-pass" });
+
+        expect(res.status).toBe(200);
+        expect(prismaMock.authSession.deleteMany).toHaveBeenCalledTimes(1);
+        expect(prismaMock.authSession.deleteMany).toHaveBeenCalledWith({ where: { subjectId: TARGET_ID } });
     });
 });

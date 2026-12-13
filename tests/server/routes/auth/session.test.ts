@@ -3,10 +3,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const verifyTokenMock = vi.hoisted(() => vi.fn());
 const findUniqueMock = vi.hoisted(() => vi.fn());
 
-vi.mock("@/server/lib/token", () => ({ AUTH_COOKIE: "video_review_token", verifyToken: verifyTokenMock }));
+vi.mock("@/server/lib/token", async (importOriginal) => ({
+    ...await importOriginal<typeof import("@/server/lib/token")>(),
+    verifyOrRenewToken: verifyTokenMock,
+}));
 vi.mock("@/server/lib/db", () => ({ prisma: { user: { findUnique: findUniqueMock } } }));
 
 import { api } from "@/server";
+import { ServerError } from "@/server/lib/server-error";
 
 describe("GET /auth/session", () => {
     beforeEach(() => {
@@ -23,7 +27,7 @@ describe("GET /auth/session", () => {
     });
 
     it("answers 401 for a cookie that does not verify", async () => {
-        verifyTokenMock.mockRejectedValue(new Error("jwt expired"));
+        verifyTokenMock.mockRejectedValue(new ServerError("invalid token", 401));
 
         const res = await api("/auth/session", { headers: { cookie: "video_review_token=stale" } });
 

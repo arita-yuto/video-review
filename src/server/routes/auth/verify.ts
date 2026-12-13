@@ -1,5 +1,4 @@
-import { verifyToken } from "@/server/lib/token";
-import { ServerError } from "@/server/lib/server-error";
+import { verifyOrRenewToken } from "@/server/lib/token";
 import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
@@ -41,20 +40,8 @@ export const verifyRouter = createRouter()
             500: errorResponse("Failed to verify token"),
         },
     }), async (c) => {
-        try {
-            const { token } = c.req.valid("json");
+        const { token } = c.req.valid("json");
 
-            try {
-                const decoded = await verifyToken(token);
-                return c.json({ valid: true, decoded: decoded as TokenClaims }, 200);
-            } catch (e) {
-                if (e instanceof ServerError) {
-                    return c.json({ error: e.message }, e.status as 401 | 500);
-                } else {
-                    return c.json({ error: "invalid token" }, 401);
-                }
-            }
-        } catch {
-            return c.json({ error: "failed to verify token" }, 500);
-        }
+        const decoded = await verifyOrRenewToken(c.req.raw, token);
+        return c.json({ valid: true, decoded: decoded as TokenClaims }, 200);
     });

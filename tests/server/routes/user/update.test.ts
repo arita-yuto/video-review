@@ -13,6 +13,9 @@ const prismaMock = vi.hoisted(() => ({
         findFirst: vi.fn(),
         update: vi.fn(),
     },
+    authSession: {
+        deleteMany: vi.fn(),
+    },
 }));
 
 const authorizeMock = vi.hoisted(() => vi.fn());

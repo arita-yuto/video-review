@@ -2,7 +2,7 @@ import { createRoute, z } from "@hono/zod-openapi";
 import { getCookie } from "hono/cookie";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { AUTH_COOKIE, verifyToken } from "@/server/lib/token";
+import { AUTH_COOKIE, renewedTokenOf, verifyOrRenewToken } from "@/server/lib/token";
 import { prisma } from "@/server/lib/db";
 import { ServerError } from "@/server/lib/server-error";
 import { ROLES } from "@/lib/role";
@@ -39,17 +39,12 @@ export const sessionRouter = createRouter()
             throw new ServerError("not logged in", 401);
         }
 
-        let claims: z.infer<typeof ClaimsSchema>;
-        try {
-            claims = ClaimsSchema.parse(await verifyToken(token));
-        } catch (e) {
-            // A missing signing secret is the server's fault; a bad or expired token is a 401.
-            if (e instanceof ServerError) {
-                throw e;
-            }
+        const parsed = ClaimsSchema.safeParse(await verifyOrRenewToken(c.req.raw, token));
+        if (!parsed.success) {
             throw new ServerError("not logged in", 401);
         }
+        const claims = parsed.data;
 
         const user = await prisma.user.findUnique({ where: { id: claims.id }, select: { email: true } });
-        return c.json({ ...claims, token, email: user?.email ?? null }, 200);
+        return c.json({ ...claims, token: renewedTokenOf(c.req.raw) ?? token, email: user?.email ?? null }, 200);
     });

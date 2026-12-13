@@ -17,6 +17,7 @@ import { errorResponse } from "@/server/lib/openapi/error-response";
 import { ASSIGNABLE_ROLES } from "@/lib/role";
 import bcrypt from "bcrypt";
 import { MIN_PASSWORD_LENGTH } from "@/lib/auth-types";
+import { revokeSubjectSessions } from "@/server/lib/login/auth-session";
 
 const CreateUserBody = z.object({
     displayName: z.string().optional(),
@@ -214,6 +215,8 @@ const adminOnlyRouter = createRouter("admin:access")
             where: { id: identity.id },
             data: { secretHash: await bcrypt.hash(pass, 10) },
         });
+        await revokeSubjectSessions(userId);
+
         return c.json({ success: true }, 200);
     })
     .openapi(createRoute({
@@ -256,6 +259,11 @@ const adminOnlyRouter = createRouter("admin:access")
         if (count === 0) {
             return c.json({ error: "user not found" }, 404);
         }
+
+        if (!active) {
+            await revokeSubjectSessions(userId);
+        }
+
         return c.json({ success: true }, 200);
     })
     .openapi(createRoute({

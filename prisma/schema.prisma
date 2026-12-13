@@ -72,6 +72,19 @@ model Identity {
   @@unique([provider, providerUid])
 }
 
+model AuthSession {
+  id          String   @id
+  secretHash  String
+  /// The User id, or the random id of a guest, who has no User row.
+  subjectId   String
+  provider    String
+  displayName String
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+
+  @@index([subjectId])
+}
+
 model Video {
   id                String            @id @default(uuid())
   title             String

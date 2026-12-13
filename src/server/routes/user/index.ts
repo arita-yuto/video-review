@@ -5,6 +5,7 @@ import { UserSchema } from "@/schema/zod";
 import { errorResponse } from "@/server/lib/openapi/error-response";
 import { ServerError } from "@/server/lib/server-error";
 import { MIN_PASSWORD_LENGTH } from "@/lib/auth-types";
+import { revokeSubjectSessions } from "@/server/lib/login/auth-session";
 
 const UpdateProfileBody = z.object({
     userId: z.string().optional(),
@@ -91,5 +92,10 @@ export const userRouter = createRouter("team:use")
 
             return user;
         });
+
+        if (pass) {
+            await revokeSubjectSessions(userId, c.req.raw);
+        }
+
         return c.json(updated, 200);
     });

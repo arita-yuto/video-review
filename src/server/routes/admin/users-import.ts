@@ -5,6 +5,7 @@ import { errorResponse } from "@/server/lib/openapi/error-response";
 import { CSV_ERROR_CODES, csvValues, defineCsv, readCsv, validateCsv, type CsvError } from "@/server/lib/csv-import";
 import { ASSIGNABLE_ROLES } from "@/lib/role";
 import { MIN_PASSWORD_LENGTH } from "@/lib/auth-types";
+import { revokeSubjectSessions } from "@/server/lib/login/auth-session";
 
 const userCsv = defineCsv({
     id: { schema: z.string(), unique: true },
@@ -190,6 +191,12 @@ export const usersImportRouter = createRouter()
                 }
             }
         });
+
+        for (const { user, hash, next } of updates) {
+            if (hash !== undefined || !next.active) {
+                await revokeSubjectSessions(user.id);
+            }
+        }
 
         return c.json({ created: creates.length, updated: updates.length }, 200);
     });

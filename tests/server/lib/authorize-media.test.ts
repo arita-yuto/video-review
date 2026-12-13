@@ -9,9 +9,11 @@ const mocks = vi.hoisted(() => ({
     sign: vi.fn(),
 }));
 
-vi.mock("jsonwebtoken", () => ({
-    default: { verify: mocks.verify, sign: mocks.sign },
-}));
+vi.mock("jsonwebtoken", async (importOriginal) => {
+    const actual = await importOriginal<{ default: typeof import("jsonwebtoken") }>();
+
+    return { default: { ...actual.default, verify: mocks.verify, sign: mocks.sign } };
+});
 
 vi.mock("@/server/lib/db", () => ({
     prisma: {
@@ -19,6 +21,7 @@ vi.mock("@/server/lib/db", () => ({
     },
 }));
 
+import jwt from "jsonwebtoken";
 import { authorizeMedia, AUTH_COOKIE } from "@/server/lib/token";
 
 // Mounts authorizeMedia behind the real handleServerError so the 401/403 mapping is exercised.
@@ -48,7 +51,7 @@ describe("authorizeMedia", () => {
     });
 
     it("rejects a cookie whose token fails verification with a 401", async () => {
-        mocks.verify.mockImplementation(() => { throw new Error("bad token"); });
+        mocks.verify.mockImplementation(() => { throw new jwt.JsonWebTokenError("bad token"); });
         const res = await buildApp("videos:review").request("http://localhost/api/v1/media", {
             headers: { Cookie: `${AUTH_COOKIE}=broken` },
         });

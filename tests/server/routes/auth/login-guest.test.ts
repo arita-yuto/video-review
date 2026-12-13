@@ -16,7 +16,14 @@ vi.mock("@/server/lib/integrations/general", async (importOriginal) => ({
     ...generalMock,
 }));
 vi.mock("@/server/lib/login", () => loginMock);
-vi.mock("@/server/lib/token", () => ({ AUTH_COOKIE: "auth" }));
+vi.mock("@/server/lib/token", async (importOriginal) => ({
+    ...await importOriginal<typeof import("@/server/lib/token")>(),
+    AUTH_COOKIE: "auth",
+}));
+vi.mock("@/server/lib/login/auth-session", async (importOriginal) => ({
+    ...await importOriginal<typeof import("@/server/lib/login/auth-session")>(),
+    createAuthSession: vi.fn(),
+}));
 
 import { api } from "@/server";
 
