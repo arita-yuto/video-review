@@ -10,8 +10,9 @@ vi.mock("@/server/lib/token", async (importOriginal) => ({
 
 import { prisma } from "@/server/lib/db";
 import { api } from "@/server";
+import { jwtCaller } from "@tests/mocks/authorize";
 
-const viewer = (id: string) => ({ type: "jwt" as const, decoded: { id, role: "viewer" as const } });
+const viewer = (id: string) => jwtCaller("viewer", { id });
 
 type Entry = { kind: string; id: string; video: { id: string } };
 

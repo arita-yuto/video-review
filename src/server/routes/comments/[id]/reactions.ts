@@ -1,9 +1,8 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { roleOf, type AuthIdentity } from "@/server/lib/token";
 import { ServerError } from "@/server/lib/server-error";
-import { findComment } from "@/server/lib/videos/guest-access";
+import { authorizeComment } from "@/server/lib/videos/guest-access";
 import { CommentResponseSchema, commentResponse, reactionKinds } from "@/server/lib/videos/comment-response";
 import { broadcastComments } from "@/server/lib/video-stream";
 
@@ -24,13 +23,15 @@ const responses = {
     404: errorResponse("Comment not found"),
 };
 
-function reactingUser(auth: AuthIdentity) {
-    // A reaction belongs to a user, which a guest and the API token are not.
-    if (auth.type !== "jwt" || roleOf(auth) === "guest") {
+async function authorizeReaction(req: Request, commentId: string) {
+    const { auth, comment } = await authorizeComment(req, "team:use", commentId);
+
+    // A reaction belongs to a user, which the API token is not.
+    if (auth.type !== "jwt") {
         throw new ServerError("forbidden", 403);
     }
 
-    return auth.decoded;
+    return { comment, user: auth.decoded };
 }
 
 export const reactionsRouter = createRouter()
@@ -45,9 +46,7 @@ export const reactionsRouter = createRouter()
         const db = c.get("db");
         const id = c.req.param("id") as string;
         const { kind } = c.req.valid("param");
-        const auth = c.get("auth");
-        const comment = await findComment(id);
-        const { id: userId, displayName } = reactingUser(auth);
+        const { comment, user: { id: userId, displayName } } = await authorizeReaction(c.req.raw, id);
 
         // The row rather than the token, so a renamed user gets the new name.
         const user = await db.user.findUnique({ where: { id: userId }, select: { displayName: true } });
@@ -73,9 +72,7 @@ export const reactionsRouter = createRouter()
         const db = c.get("db");
         const id = c.req.param("id") as string;
         const { kind } = c.req.valid("param");
-        const auth = c.get("auth");
-        const comment = await findComment(id);
-        const { id: userId } = reactingUser(auth);
+        const { comment, user: { id: userId } } = await authorizeReaction(c.req.raw, id);
 
         await db.videoCommentReaction.deleteMany({
             where: { commentId: id, userId, kind },

@@ -10,11 +10,11 @@ import { z } from "zod";
 import { toDateRange } from "@/lib/utils/date-helper";
 import { CommentResponseSchema, commentResponse, commentResponses } from "@/server/lib/videos/comment-response";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { roleOf, userIdOrNull } from "@/server/lib/token";
+import { userIdOrNull } from "@/server/lib/token";
+import { rolesGrantInFolder } from "@/server/lib/videos/role-scope";
 import { ServerError } from "@/server/lib/server-error";
 import { authorizeComment, authorizeVideo } from "@/server/lib/videos/guest-access";
 import { drawingKey } from "@/lib/storage-key";
-import { canEditComment } from "@/lib/role";
 import { v4 as uuidv4 } from "uuid";
 import { VideoReviewStorage } from "@/server/lib/storage";
 import { broadcastComments } from "@/server/lib/video-stream";
@@ -193,7 +193,7 @@ export const commentsRouter = createRouter("videos:review")
                     id,
                     drawingPath: drawingKey(id),
                     userId,
-                    isGuest: roleOf(auth) === "guest",
+                    isGuest: auth.type === "jwt" && auth.decoded.provider === "guest",
                     videoId,
                     videoRevNum,
                     userName,
@@ -245,8 +245,13 @@ export const commentsRouter = createRouter("videos:review")
 
         // The notification record stays open to everyone.
         const editsAuthorFields = comment !== undefined || issueId !== undefined || deleted !== undefined;
-        if (editsAuthorFields && !canEditComment(target, roleOf(auth), userIdOrNull(auth))) {
-            throw new ServerError("forbidden", 403);
+        const isAuthor = target.userId !== null && target.userId === userIdOrNull(auth);
+        if (editsAuthorFields && !isAuthor) {
+            // admin:access on the video's folder lets the caller edit another person's comment.
+            const video = await db.video.findUnique({ where: { id: target.videoId }, select: { folderKey: true } });
+            if (!video || !rolesGrantInFolder(auth.roles, "admin:access", video.folderKey)) {
+                throw new ServerError("forbidden", 403);
+            }
         }
         // A key the comment already has is never re-checked, so a comment whose issue is gone stays editable.
         const issueKey = issueId?.trim();

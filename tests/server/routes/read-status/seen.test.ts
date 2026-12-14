@@ -7,7 +7,9 @@ const userId = vi.hoisted(() => "00000000-0000-4000-8000-0000000000aa");
 
 vi.mock("@/server/lib/token", async (importOriginal) => {
     const actual = await importOriginal<typeof import("@/server/lib/token")>();
-    return { ...actual, authorize: vi.fn(async () => ({ type: "jwt" as const, decoded: { id: userId, role: "viewer" as const } })) };
+    const { jwtCaller } = await import("@tests/mocks/authorize");
+
+    return { ...actual, authorize: vi.fn(async () => jwtCaller("viewer", { id: userId })) };
 });
 
 const videoId = randomUUID();

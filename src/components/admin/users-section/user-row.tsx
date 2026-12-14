@@ -4,19 +4,21 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useLocale } from "@/app/locale-provider";
 import { TableCell, TableRow } from "@/ui/table";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select";
 import { Switch } from "@/ui/switch";
 import { KeyRound } from "lucide-react";
 import { IconAction } from "@/components/admin/icon-action";
 import { ResetPasswordDialog } from "@/components/admin/users-section/reset-password-dialog";
+import { RoleSelect, type RoleOption } from "@/components/admin/users-section/role-select";
 import type { User } from "@/lib/db-types";
-import { ASSIGNABLE_ROLES, type AssignableRole } from "@/lib/role";
+export type ListedUser = Omit<User, "role"> & { roles: { id: string; name: string }[] };
 
-export function UserRow({ user, isSelf, justAdded, onRoleChange, onActiveChange }: {
-    user: User;
+export function UserRow({ user, roleOptions, roleLabel, isSelf, justAdded, onRolesChange, onActiveChange }: {
+    user: ListedUser;
+    roleOptions: RoleOption[];
+    roleLabel: (role: { name: string }) => string;
     isSelf: boolean;
     justAdded: boolean;
-    onRoleChange: (role: AssignableRole) => void;
+    onRolesChange: (roleIds: string[]) => void;
     onActiveChange: (active: boolean) => void;
 }) {
     const t = useTranslations("admin-settings");
@@ -30,23 +32,15 @@ export function UserRow({ user, isSelf, justAdded, onRoleChange, onActiveChange 
                 {user.email ?? <span className="text-muted-foreground">-</span>}
             </TableCell>
             <TableCell>
-                <Select
-                    value={user.role}
-                    onValueChange={(role) => onRoleChange(role as AssignableRole)}
+                <RoleSelect
+                    options={roleOptions}
+                    heldLabels={user.roles.map(roleLabel)}
+                    value={user.roles.map(role => role.id)}
+                    label={t("users.rolesLabel", { name: user.displayName })}
                     // Never let an admin demote themselves, so at least one admin always remains.
                     disabled={isSelf}
-                >
-                    <SelectTrigger size="sm">
-                        <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                        {ASSIGNABLE_ROLES.map(role => (
-                            <SelectItem key={role} value={role}>
-                                {t(`users.roles.${role}`)}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
+                    onChange={onRolesChange}
+                />
             </TableCell>
             <TableCell>
                 <Switch

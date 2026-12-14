@@ -36,7 +36,8 @@ import { TimelineCardHeader } from "@/components/review/side-panel/timeline-card
 import { Avatar, AvatarFallback, AvatarImage } from "@/ui/avatar";
 import { useTranslations } from "next-intl";
 import { api } from "@/api";
-import { canEditComment, isGuest } from "@/lib/role";
+import { canEditComment } from "@/lib/role";
+import { useCan } from "@/components/hooks/use-can";
 import { useAvatarStore } from "@/components/stores/avatar-store";
 import { toast } from "sonner";
 
@@ -199,7 +200,8 @@ export function CommentAuthor(props: { comment: VideoComment }) {
 }
 
 export default function CommentCardHeader(props: { comment: VideoComment }) {
-    const { role, userId } = useAuthStore();
+    const { permissions, userId } = useAuthStore();
+    const canUseTeam = useCan("team:use");
     const hasIssue = useCommentStore((s) => !!props.comment.issueId && props.comment.issueId in s.issues);
 
     return (
@@ -214,11 +216,11 @@ export default function CommentCardHeader(props: { comment: VideoComment }) {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent>
                     <DropdownMenu_SharedLink />
-                    <DropdownMenu_CreateIssue disabled={(props.comment.issueId !== "" && props.comment.issueId !== null) || isGuest(role)} comment={props.comment} translateID="commentItemTask" />
-                    <DropdownMenu_CreateIssue disabled={(props.comment.issueId !== "" && props.comment.issueId !== null) || isGuest(role)} comment={props.comment} translateID="commentItemBug" />
-                    {hasIssue && !isGuest(role) && <DropdownMenu_TransitionIssue comment={props.comment} />}
+                    <DropdownMenu_CreateIssue disabled={(props.comment.issueId !== "" && props.comment.issueId !== null) || !canUseTeam} comment={props.comment} translateID="commentItemTask" />
+                    <DropdownMenu_CreateIssue disabled={(props.comment.issueId !== "" && props.comment.issueId !== null) || !canUseTeam} comment={props.comment} translateID="commentItemBug" />
+                    {hasIssue && canUseTeam && <DropdownMenu_TransitionIssue comment={props.comment} />}
                     <DropdownMenu_Edit comment={props.comment} />
-                    {canEditComment(props.comment, role, userId) && <DropdownMenu_Delete comment={props.comment} />}
+                    {canEditComment(props.comment, permissions, userId) && <DropdownMenu_Delete comment={props.comment} />}
                 </DropdownMenuContent>
             </DropdownMenu>
         </TimelineCardHeader>

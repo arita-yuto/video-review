@@ -32,6 +32,7 @@ vi.mock("@/server/lib/token", async (importOriginal) => ({
 }));
 
 import { api } from "@/server";
+import { jwtCaller } from "@tests/mocks/authorize";
 
 const COMMENT = {
     id: "comment-1",
@@ -70,7 +71,7 @@ function issueRequest(fields: Record<string, string> = {}, file?: File) {
 describe("POST /comments/:id/issue", () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        authorizeMock.mockResolvedValue({ type: "jwt", decoded: { id: "user-1" } });
+        authorizeMock.mockResolvedValue(jwtCaller("viewer", { id: "user-1" }));
         prismaMock.user.findUnique.mockResolvedValue({ email: "reporter@example.com" });
         prismaMock.videoComment.findUnique.mockResolvedValue(COMMENT);
         prismaMock.videoComment.update.mockImplementation(async ({ data }) => ({ ...COMMENT, ...data }));

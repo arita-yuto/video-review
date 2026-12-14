@@ -21,7 +21,8 @@ import { flowTarget, followStep, type FollowState } from "@/lib/list-flow";
 import { useCommentSearchStore } from "@/components/review/stores/comment-search-store";
 import { chatToast } from "@/components/review/side-panel/comment-panel/chat-notice";
 import { toast } from "sonner";
-import { canEditComment, isGuest } from "@/lib/role";
+import { canEditComment } from "@/lib/role";
+import { useCan } from "@/components/hooks/use-can";
 import { useSyncing } from "@/components/review/sync-session";
 import { Panel } from "@/components/controls/panel";
 
@@ -29,7 +30,8 @@ export default function VideoCommentContent() {
     const t = useTranslations("video-comment-panel");
     const containerRef = useRef<HTMLDivElement>(null);
     const commentCardRefs = useRef<Record<string, HTMLDivElement | null>>({});
-    const { displayName, email, userId, role } = useAuthStore();
+    const { displayName, email, userId, permissions } = useAuthStore();
+    const canUseTeam = useCan("team:use");
     const { selectedVideo, selectedRevision } = useVideoStore();
     const { setDisplayComments, comments, liveComments, addComment, updateComment, fetchComments, markRead } = useCommentStore();
     const { filterText, revisionFilter } = useCommentSearchStore();
@@ -55,13 +57,13 @@ export default function VideoCommentContent() {
 
     useEffect(() => {
         // A comment arriving live may not have been seen yet, so only the viewer's own fetch marks the video read.
-        if (!userId || isGuest(role) || !selectedVideo || comments === liveComments) {
+        if (!userId || !canUseTeam || !selectedVideo || comments === liveComments) {
             return;
         }
         markRead(selectedVideo.id);
     }, [comments]);
 
-    const canEditText = !editingComment || canEditComment(editingComment, role, userId);
+    const canEditText = !editingComment || canEditComment(editingComment, permissions, userId);
 
     const handleCommentConfirmed = async (comment: string, issueId: string | null) => {
         if (!editingComment) {

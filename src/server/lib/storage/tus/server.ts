@@ -11,6 +11,7 @@ import { LocalTusStore } from "@/server/lib/storage/tus/local-store";
 import { NextcloudKvStore } from "@/server/lib/storage/tus/nextcloud-kv-store";
 import { NextcloudTusStore } from "@/server/lib/storage/tus/nextcloud-store";
 import { authorize } from "@/server/lib/token";
+import { assertGrantedInFolders } from "@/server/lib/videos/role-scope";
 
 import "server-only";
 
@@ -81,7 +82,7 @@ async function authorizeUpload(req: Request): Promise<void> {
  * the caller itself rather than letting an unauthenticated request reach the database.
  */
 async function storageKeyOfSession(req: Request, metadata?: Record<string, string | null>): Promise<string> {
-    await authorizeUpload(req);
+    const auth = await authorize(req, "videos:manage");
 
     const sessionId = metadata?.sessionId;
     if (!sessionId) {
@@ -92,6 +93,8 @@ async function storageKeyOfSession(req: Request, metadata?: Record<string, strin
     if (!session) {
         throw { status_code: 400, body: "missing session" };
     }
+
+    assertGrantedInFolders(auth.roles, "videos:manage", [session.folderKey]);
 
     return session.storageKey;
 }

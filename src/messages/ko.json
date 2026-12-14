@@ -334,17 +334,13 @@
             "columns": {
                 "displayName": "표시 이름",
                 "email": "이메일",
-                "role": "권한",
+                "role": "역할",
                 "createdAt": "생성일",
                 "actions": "작업",
                 "active": "활성"
             },
-            "roles": {
-                "viewer": "뷰어",
-                "admin": "관리자"
-            },
+            "rolesLabel": "{name}의 역할",
             "loadFailed": "사용자를 불러오지 못했습니다",
-            "updateFailed": "권한 변경에 실패했습니다",
             "create": {
                 "title": "사용자 생성",
                 "displayName": "표시 이름",

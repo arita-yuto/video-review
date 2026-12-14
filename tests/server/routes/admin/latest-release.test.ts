@@ -9,10 +9,10 @@ vi.mock("@/server/lib/env", async (importOriginal) => {
     const actual = await importOriginal<typeof import("@/server/lib/env")>();
     return { ...actual, env: { ...actual.env, BUILD_VERSION: "v0.13.0", DEV_SERVER: false } };
 });
-vi.mock("@/server/lib/token", async (importOriginal) => ({
-    ...await importOriginal<typeof import("@/server/lib/token")>(),
-    authorize: vi.fn(async () => ({ type: "api-token" as const, role: "admin" as const })),
-}));
+vi.mock("@/server/lib/token", async (importOriginal) => {
+    const { withAuthorizePass } = await import("@tests/mocks/authorize");
+    return withAuthorizePass(await importOriginal<typeof import("@/server/lib/token")>());
+});
 vi.mock("@/server/lib/integrations/general", async (importOriginal) => ({
     ...await importOriginal<typeof import("@/server/lib/integrations/general")>(),
     isUpdateCheckEnabled: async () => checkEnabled.value,

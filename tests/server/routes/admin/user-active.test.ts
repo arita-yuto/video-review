@@ -18,6 +18,7 @@ vi.mock("@/server/lib/token", async (importOriginal) => ({
 }));
 
 import { api } from "@/server";
+import { jwtCaller } from "@tests/mocks/authorize";
 
 const ADMIN_ID = "admin-1";
 const TARGET_ID = "user-2";
@@ -33,7 +34,7 @@ function activeRequest(body: unknown) {
 describe("PATCH /user-active", () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        authorizeMock.mockResolvedValue({ type: "jwt", decoded: { id: ADMIN_ID, role: "admin" } });
+        authorizeMock.mockResolvedValue(jwtCaller("admin", { id: ADMIN_ID }));
         prismaMock.user.updateMany.mockResolvedValue({ count: 1 });
     });
 

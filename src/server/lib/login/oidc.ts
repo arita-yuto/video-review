@@ -1,7 +1,8 @@
 import "server-only";
-import { signToken } from "@/server/lib/token";
+import { signToken, tokenClaims } from "@/server/lib/token";
 import { prisma } from "@/server/lib/db";
-import { Role } from "@/lib/role";
+import { findRoles } from "@/server/lib/roles/find-roles";
+import { roleAccess } from "@/server/lib/videos/role-scope";
 import { LoginResponse } from "@/lib/auth-types";
 import { ServerError } from "@/server/lib/server-error";
 
@@ -21,7 +22,7 @@ export async function loginOidcUser(oidcUser: OidcUser): Promise<LoginResponse> 
 
     const user = existing
         ? await prisma.user.update({ where: { id: existing.id }, data: { displayName: oidcUser.displayName } })
-        : await prisma.user.create({ data: { email: oidcUser.email, displayName: oidcUser.displayName } });
+        : await prisma.user.create({ data: { email: oidcUser.email, displayName: oidcUser.displayName, roles: { connect: { name: "viewer" } } } });
 
     await prisma.identity.upsert({
         where: { provider_providerUid: { provider: "oidc", providerUid: oidcUser.sub } },
@@ -29,13 +30,12 @@ export async function loginOidcUser(oidcUser: OidcUser): Promise<LoginResponse> 
         create: { userId: user.id, provider: "oidc", providerUid: oidcUser.sub },
     });
 
-    // The provider vouched for the person, so the role is whatever the user list says.
-    const role = user.role as Role;
-    const token = await signToken({ id: user.id, displayName: user.displayName, role, provider: "oidc" });
+    // The provider vouched for the person, so the roles are whatever the user list says.
+    const claims = await tokenClaims({ id: user.id, displayName: user.displayName, provider: "oidc" });
 
     return {
-        token,
-        role,
+        token: await signToken(claims),
+        ...roleAccess(await findRoles(claims.roles)),
         email: user.email ?? undefined,
         displayName: user.displayName,
         id: user.id,

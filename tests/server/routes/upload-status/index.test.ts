@@ -19,6 +19,7 @@ vi.mock("@/server/lib/storage", () => ({
 
 import { authorize } from "@/server/lib/token";
 import { api } from "@/server";
+import { apiTokenCaller } from "@tests/mocks/authorize";
 
 const createdVideoIds: string[] = [];
 const createdSessionIds: string[] = [];
@@ -43,7 +44,7 @@ async function createUploadSession(storageKey: string) {
 describe("uploadStatusRouter (DB)", () => {
     beforeEach(() => {
         mocks.hasObject.mockReset();
-        vi.mocked(authorize).mockResolvedValue({ type: "api-token", role: "admin" });
+        vi.mocked(authorize).mockResolvedValue(apiTokenCaller);
     });
 
     afterAll(async () => {

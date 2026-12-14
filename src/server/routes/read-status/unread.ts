@@ -2,6 +2,7 @@ import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
 import { userIdOf } from "@/server/lib/token";
+import { visibleVideoIds } from "@/server/lib/videos/visible-videos";
 
 export const unreadRouter = createRouter()
     .openapi(createRoute({
@@ -24,10 +25,11 @@ export const unreadRouter = createRouter()
         },
     }), async (c) => {
         const db = c.get("db");
-        const userId = userIdOf(c.get("auth"));
+        const auth = c.get("auth");
+        const userId = userIdOf(auth);
 
         try {
-            // eslint-disable-next-line no-restricted-syntax, local/raw-sql-visibility -- Prisma would read every comment to pick the latest per video; viewer and admin only, who see every video
+            // eslint-disable-next-line no-restricted-syntax, local/raw-sql-visibility -- Prisma would read every comment to pick the latest per video; visibleVideoIds narrows the result below
             const unreadVideoIds = await db.$queryRaw<{ videoId: string }[]>`
             WITH latest AS (
                 SELECT v.id AS "videoId",
@@ -55,8 +57,10 @@ export const unreadRouter = createRouter()
                 );
         `;
 
+            const visible = await visibleVideoIds(auth, unreadVideoIds.map((x) => x.videoId), "team:use");
+
             return c.json({
-                unreadVideoIds: unreadVideoIds.map((x) => x.videoId),
+                unreadVideoIds: [...visible],
             }, 200);
 
         } catch {

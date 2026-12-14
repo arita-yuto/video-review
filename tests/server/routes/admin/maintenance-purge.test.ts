@@ -31,6 +31,7 @@ vi.mock("@/server/lib/integrations/general", async (importOriginal) => ({
 }));
 
 import { api } from "@/server";
+import { apiTokenCaller } from "@tests/mocks/authorize";
 
 function purgeRequest(revision = 2) {
     return api("/admin/maintenance/video/purge", {
@@ -43,7 +44,7 @@ function purgeRequest(revision = 2) {
 describe("POST /video/purge", () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        authorizeMock.mockResolvedValue({ type: "api-token", role: "admin" });
+        authorizeMock.mockResolvedValue(apiTokenCaller);
         prismaMock.videoRevision.findUnique.mockResolvedValue({
             id: "rev-2",
             videoId: "video-1",

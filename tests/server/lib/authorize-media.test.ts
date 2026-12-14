@@ -7,6 +7,17 @@ import type { Permission } from "@/lib/role";
 const mocks = vi.hoisted(() => ({
     verify: vi.fn(),
     sign: vi.fn(),
+    roles: [
+        {
+            id: "admin-id",
+            name: "admin",
+            permissions: ["videos:review", "team:use", "videos:manage", "admin:access"],
+            allFolders: true,
+            folders: [],
+            exactFolders: [],
+        },
+        { id: "guest-id", name: "guest", permissions: ["videos:review"], allFolders: false, folders: [], exactFolders: [] },
+    ],
 }));
 
 vi.mock("jsonwebtoken", async (importOriginal) => {
@@ -18,6 +29,7 @@ vi.mock("jsonwebtoken", async (importOriginal) => {
 vi.mock("@/server/lib/db", () => ({
     prisma: {
         systemSecret: { findUnique: vi.fn().mockResolvedValue({ valueHash: "test-secret" }) },
+        role: { findMany: vi.fn(async () => mocks.roles) },
     },
 }));
 
@@ -42,7 +54,7 @@ describe("authorizeMedia", () => {
     });
 
     it("accepts a valid cookie of an allowed role without a bearer header", async () => {
-        mocks.verify.mockReturnValue({ id: "u1", role: "admin" });
+        mocks.verify.mockReturnValue({ id: "u1", roles: ["admin-id"] });
         // No Authorization header: a 200 proves the cookie path, not the bearer fallback.
         const res = await buildApp("videos:review").request("http://localhost/api/v1/media", {
             headers: { Cookie: `${AUTH_COOKIE}=good-token` },
@@ -59,7 +71,7 @@ describe("authorizeMedia", () => {
     });
 
     it("falls through to the bearer authorize when no cookie is present", async () => {
-        mocks.verify.mockReturnValue({ id: "u1", role: "admin" });
+        mocks.verify.mockReturnValue({ id: "u1", roles: ["admin-id"] });
         const res = await buildApp("videos:review").request("http://localhost/api/v1/media", {
             headers: { Authorization: "Bearer good-token" },
         });
@@ -67,7 +79,7 @@ describe("authorizeMedia", () => {
     });
 
     it("rejects a cookie whose role is not allowed with a 403", async () => {
-        mocks.verify.mockReturnValue({ id: "u1", role: "guest" });
+        mocks.verify.mockReturnValue({ id: "u1", roles: ["guest-id"] });
         const res = await buildApp("admin:access").request("http://localhost/api/v1/media", {
             headers: { Cookie: `${AUTH_COOKIE}=good-token` },
         });

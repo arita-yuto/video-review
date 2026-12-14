@@ -3,8 +3,7 @@ import React from "react";
 import { usePlayback } from "@/components/review/stores/playback-store";
 import { createVideoTimeLink } from "@/lib/url";
 import { useVideoStore } from "@/components/stores/video-store";
-import { useAuthStore } from "@/components/stores/auth-store";
-import { isGuest } from "@/lib/role";
+import { useCan } from "@/components/hooks/use-can";
 import { useIsMobile } from "@/lib/hooks/use-mobile";
 import { PlayButton, VolumeControl, TimeDisplay, PlaybackSettingsMenu, PresentButton, SyncButton, usePlaybackSettings } from "./playback";
 import { useVideoPlayerStore } from "@/components/review/stores/video-player-store";
@@ -13,7 +12,7 @@ import { ButtonGroup } from "@/ui/button-group";
 import { ScreenshotButton, ShareLinkButton, DownloadButton, OpenSceneButton, FullscreenButton } from "./actions";
 
 export default function VideoControlPanel() {
-    const role = useAuthStore((s) => s.role);
+    const canUseTeam = useCan("team:use");
     const isMobile = useIsMobile();
     const currentTime = usePlayback((s) => s.currentTime);
     const { selectedVideo, selectedRevision } = useVideoStore();
@@ -48,10 +47,10 @@ export default function VideoControlPanel() {
 
                     <div className="ml-auto flex gap-1">
                         <PlaybackSettingsMenu settings={settings} />
-                        {/* Guests watch only; saving frames or files would take the footage out. */}
-                        {!isMobile && !isGuest(role) && <ScreenshotButton title={selectedVideo?.title ?? null} time={currentTime} />}
+                        {/* Without team:use a person watches only; saving frames or files would take the footage out. */}
+                        {!isMobile && canUseTeam && <ScreenshotButton title={selectedVideo?.title ?? null} time={currentTime} />}
                         {!isMobile && <OpenSceneButton scenePath={selectedVideo?.scenePath ?? null} />}
-                        {!isMobile && !isGuest(role) && <DownloadButton videoId={selectedVideo?.id ?? null} videoRevId={selectedRevision?.id ?? null} />}
+                        {!isMobile && canUseTeam && <DownloadButton videoId={selectedVideo?.id ?? null} videoRevId={selectedRevision?.id ?? null} />}
                         {!isMobile && <ShareLinkButton url={createLink()} />}
                         <FullscreenButton />
                     </div>

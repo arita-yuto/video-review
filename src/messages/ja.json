@@ -334,17 +334,13 @@
             "columns": {
                 "displayName": "表示名",
                 "email": "Email",
-                "role": "権限",
+                "role": "Role",
                 "createdAt": "作成日",
                 "actions": "操作",
                 "active": "Active"
             },
-            "roles": {
-                "viewer": "Viewer",
-                "admin": "Admin"
-            },
+            "rolesLabel": "{name} の Role",
             "loadFailed": "ユーザーの取得に失敗しました",
-            "updateFailed": "権限の更新に失敗しました",
             "create": {
                 "title": "ユーザーを作成",
                 "displayName": "表示名",

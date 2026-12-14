@@ -3,6 +3,7 @@ import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
 import { userIdOf } from "@/server/lib/token";
 import { authorizeVideo } from "@/server/lib/videos/guest-access";
+import { visibleVideoIds } from "@/server/lib/videos/visible-videos";
 
 export const seenRouter = createRouter()
     .openapi(createRoute({
@@ -24,14 +25,18 @@ export const seenRouter = createRouter()
         },
     }), async (c) => {
         const db = c.get("db");
-        const userId = userIdOf(c.get("auth"));
+        const auth = c.get("auth");
+        const userId = userIdOf(auth);
 
         const rows = await db.userVideoReadStatus.findMany({
             where: { userId, lastSeenRevision: { not: null } },
             select: { videoId: true, lastSeenRevision: true },
         });
 
-        return c.json({ seen: Object.fromEntries(rows.map((r) => [r.videoId, r.lastSeenRevision!])) }, 200);
+        const visible = await visibleVideoIds(auth, rows.map((r) => r.videoId), "team:use");
+        const seen = rows.filter((r) => visible.has(r.videoId));
+
+        return c.json({ seen: Object.fromEntries(seen.map((r) => [r.videoId, r.lastSeenRevision!])) }, 200);
     })
     .openapi(createRoute({
         method: "post",

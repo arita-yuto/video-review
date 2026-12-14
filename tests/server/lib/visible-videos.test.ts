@@ -14,6 +14,7 @@ const prismaMock = vi.hoisted(() => ({
 vi.mock("@/server/lib/db", () => ({ prisma: prismaMock }));
 
 import { scopedDb } from "@/server/lib/videos/visible-videos";
+import { jwtCaller } from "@tests/mocks/authorize";
 
 function modelsOwnedByVideo(): string[] {
     const owned = new Set(["Video"]);
@@ -37,7 +38,7 @@ function modelsOwnedByVideo(): string[] {
 
 describe("scopedDb for a guest", () => {
     it("narrows the reads of every model that belongs to a video", async () => {
-        scopedDb({ type: "jwt", decoded: { id: "guest-1", role: "guest" } } as Parameters<typeof scopedDb>[0]);
+        scopedDb(jwtCaller("guest", { id: "guest-1" }), "videos:review");
         const hook = prismaMock.hook as Hook;
         const notNarrowed: string[] = [];
 

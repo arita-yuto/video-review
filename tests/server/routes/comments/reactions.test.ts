@@ -11,14 +11,12 @@ vi.mock("@/server/lib/storage", () => ({ VideoReviewStorage: { deleteObject: vi.
 
 import { prisma } from "@/server/lib/db";
 import { api } from "@/server";
+import { authorizeAs, jwtCaller } from "@tests/mocks/authorize";
 
 // The token's name differs from the User row, which is where userName comes from.
-const viewer = (id: string) => ({
-    type: "jwt" as const,
-    decoded: { id, role: "viewer", provider: "password", displayName: "token name" },
-});
+const viewer = (id: string) => jwtCaller("viewer", { id, provider: "password", displayName: "token name" });
 
-type Caller = { type: "jwt"; decoded: { id: string; role: string } };
+type Caller = ReturnType<typeof jwtCaller>;
 
 describe("comment reactions (DB)", () => {
     const videoId = randomUUID();
@@ -28,7 +26,7 @@ describe("comment reactions (DB)", () => {
     let commentId: string;
 
     async function thumbsUp(caller: Caller, pressed: boolean) {
-        authorizeMock.mockResolvedValue(caller);
+        authorizeAs(caller);
 
         return api(`/comments/${commentId}/reactions/thumbsUp`, {
             method: pressed ? "PUT" : "DELETE",
@@ -103,7 +101,7 @@ describe("comment reactions (DB)", () => {
     });
 
     it("refuses a guest's thumbs-up", async () => {
-        const res = await thumbsUp({ type: "jwt", decoded: { id: "guest-1", role: "guest" } }, true);
+        const res = await thumbsUp(jwtCaller("guest", { id: "guest-1" }), true);
 
         expect(res.status).toBe(403);
         expect(await prisma.videoCommentReaction.count({ where: { commentId } })).toBe(0);

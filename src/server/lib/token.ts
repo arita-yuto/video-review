@@ -1,4 +1,4 @@
-import { hasPermission, Permission, Role } from "@/lib/role";
+import type { Permission } from "@/lib/role";
 import jwt, { JwtPayload } from "jsonwebtoken";
 import { prisma } from "@/server/lib/db";
 import { ServerError } from "@/server/lib/server-error";
@@ -9,6 +9,9 @@ import { Context } from "hono";
 import { getCookie } from "hono/cookie";
 import { findPresentedSession, revokeSession } from "@/server/lib/login/auth-session";
 import { isGuestAllowed } from "@/server/lib/integrations/general";
+import { findRoles } from "@/server/lib/roles/find-roles";
+import { roleIdsOf } from "@/server/lib/roles/user-roles";
+import { FULL_ACCESS_ROLES, passesGate } from "@/server/lib/videos/role-scope";
 
 export const AUTH_COOKIE = "video_review_token";
 
@@ -91,15 +94,24 @@ export async function isInitialized() {
 
 export async function verifyToken(token: string): Promise<JwtPayload> {
     const decoded = jwt.verify(token, await getJwtSecret());
-    if (typeof decoded === "string") {
+    if (typeof decoded === "string" || !Array.isArray(decoded.roles)) {
         throw new ServerError("invalid token payload", 401);
     }
 
     return decoded;
 }
 
-export async function signToken(payload: Record<string, any>): Promise<string> {
-    return jwt.sign(payload, await getJwtSecret(), { expiresIn: ACCESS_TOKEN_LIFETIME_SECONDS });
+export type TokenClaims = { id: string; displayName: string; provider: string; roles: string[] };
+
+export async function tokenClaims(subject: { id: string; displayName: string; provider: string }): Promise<TokenClaims> {
+    const { id, displayName, provider } = subject;
+    const roles = await roleIdsOf(subject);
+
+    return { id, displayName, provider, roles };
+}
+
+export async function signToken(claims: TokenClaims): Promise<string> {
+    return jwt.sign(claims, await getJwtSecret(), { expiresIn: ACCESS_TOKEN_LIFETIME_SECONDS });
 }
 
 // authorize() only sees the Request, so a renewed token waits here for the middleware that writes the response.
@@ -154,13 +166,13 @@ export async function verifyOrRenewToken(req: Request, token: string): Promise<J
 }
 
 // What a login of this subject would sign now, or null when the subject may no longer sign in.
-async function currentClaims(session: { subjectId: string; provider: string; displayName: string }) {
+async function currentClaims(session: { subjectId: string; provider: string; displayName: string }): Promise<TokenClaims | null> {
     if (session.provider === "guest") {
         if (!await isGuestAllowed()) {
             return null;
         }
 
-        return { id: session.subjectId, displayName: session.displayName, role: "guest", provider: session.provider };
+        return tokenClaims({ id: session.subjectId, displayName: session.displayName, provider: session.provider });
     }
 
     const user = await prisma.user.findUnique({ where: { id: session.subjectId } });
@@ -168,13 +180,24 @@ async function currentClaims(session: { subjectId: string; provider: string; dis
         return null;
     }
 
-    return { id: user.id, displayName: user.displayName, role: user.role, provider: session.provider };
+    return tokenClaims({ id: user.id, displayName: user.displayName, provider: session.provider });
 }
 
 export function matchesHash(token: string, storedHash: string) {
     const sent = Buffer.from(hash("sha256", token));
     const stored = Buffer.from(storedHash);
     return sent.length === stored.length && timingSafeEqual(sent, stored);
+}
+
+async function authorizeJwt(req: Request, token: string, permission: Permission) {
+    const decoded = await verifyOrRenewToken(req, token);
+    const roles = await findRoles(decoded.roles);
+
+    if (!passesGate(roles, permission)) {
+        throw new ServerError("forbidden", 403);
+    }
+
+    return { type: "jwt" as const, decoded, roles };
 }
 
 export async function authorize(req: Request, permission: Permission) {
@@ -189,7 +212,7 @@ export async function authorize(req: Request, permission: Permission) {
             throw new ServerError("invalid api token", 401);
         }
 
-        return { type: "api-token" as const, role: "admin" as const };
+        return { type: "api-token" as const, roles: FULL_ACCESS_ROLES };
     }
 
     const authHeader = req.headers.get("authorization");
@@ -201,19 +224,10 @@ export async function authorize(req: Request, permission: Permission) {
         throw new ServerError("invalid authorization format", 401);
     }
 
-    const decoded = await verifyOrRenewToken(req, token);
-    if (!hasPermission(decoded.role, permission)) {
-        throw new ServerError("forbidden", 403);
-    }
-    return { type: "jwt" as const, decoded };
+    return authorizeJwt(req, token, permission);
 }
 
 export type AuthIdentity = Awaited<ReturnType<typeof authorize>>;
-
-// The static API token always acts as admin; a JWT carries its own role.
-export function roleOf(auth: AuthIdentity): Role {
-    return auth.type === "api-token" ? auth.role : auth.decoded.role;
-}
 
 // The API token has no person behind it.
 export function userIdOrNull(auth: AuthIdentity): string | null {
@@ -234,11 +248,7 @@ export function userIdOf(auth: AuthIdentity): string {
 export async function authorizeMedia(c: Context, permission: Permission): Promise<AuthIdentity> {
     const cookieToken = getCookie(c, AUTH_COOKIE);
     if (cookieToken) {
-        const decoded = await verifyOrRenewToken(c.req.raw, cookieToken);
-        if (!hasPermission(decoded.role, permission)) {
-            throw new ServerError("forbidden", 403);
-        }
-        return { type: "jwt" as const, decoded };
+        return authorizeJwt(c.req.raw, cookieToken, permission);
     }
     return authorize(c.req.raw, permission);
 }

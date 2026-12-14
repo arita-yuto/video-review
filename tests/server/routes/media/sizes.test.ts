@@ -26,6 +26,7 @@ vi.mock("@/server/lib/integrations/general", async (importOriginal) => ({
 
 import { authorize } from "@/server/lib/token";
 import { api } from "@/server";
+import { apiTokenCaller } from "@tests/mocks/authorize";
 
 function writeFile(storageKey: string, bytes: number) {
     return fs.promises.writeFile(path.join(root, storageKey), Buffer.alloc(bytes));
@@ -41,7 +42,7 @@ describe("media sizesRouter", () => {
     });
 
     beforeEach(() => {
-        vi.mocked(authorize).mockResolvedValue({ type: "api-token", role: "admin" } as never);
+        vi.mocked(authorize).mockResolvedValue(apiTokenCaller);
     });
 
     afterAll(() => {

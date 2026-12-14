@@ -56,14 +56,18 @@ test.describe("admin settings dialog", () => {
 
         const row = dialog.getByRole("row", { name: email });
         await expect(row).toBeVisible();
-        await expect(row.getByRole("combobox")).toHaveText("Viewer");
+        const roles = row.getByRole("button", { name: `Roles of ${name}` });
+        await expect(roles).toHaveText("Viewer");
 
-        // The select updates optimistically, so the server response is what proves the promotion.
+        // The control updates optimistically, so the server response is what proves the promotion.
         const patched = page.waitForResponse(r => r.url().endsWith("/admin/role-update"));
-        await row.getByRole("combobox").click();
-        await page.getByRole("option", { name: "Admin" }).click();
+        await roles.click();
+        await page.getByRole("menuitemcheckbox", { name: "Admin" }).click();
         expect((await patched).status()).toBe(200);
-        await expect(row.getByRole("combobox")).toHaveText("Admin");
+
+        // The menu stays open after a tick and hides the row from role queries.
+        await page.keyboard.press("Escape");
+        await expect(roles).toHaveText("Admin");
     });
 
     test("deleting a video needs the exact word, and the video stays gone after a reload", async ({ page }) => {

@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/server/lib/db";
 import { api } from "@/server";
+import { authorize } from "@/server/lib/token";
+import { apiTokenCaller, builtInRoles, jwtCaller } from "@tests/mocks/authorize";
 
 vi.mock("@/server/lib/token", async (importOriginal) => {
     const { withAuthorizePass } = await import("@tests/mocks/authorize");
@@ -79,6 +81,17 @@ describe("videos patchVideoRouter title and folderKey", () => {
         const { res, update } = await patch({ folderKey: "projectB" }, true);
 
         expect(res.status).toBe(409);
+        expect(update).not.toHaveBeenCalled();
+    });
+
+    it("refuses to move a video into a folder the caller does not manage", async () => {
+        const manager = { id: "a-manager", name: "a-manager", permissions: ["videos:manage"], allFolders: false, folders: ["projectA"], exactFolders: [] };
+        vi.mocked(authorize).mockResolvedValue({ ...jwtCaller("viewer"), roles: [builtInRoles.viewer, manager] });
+
+        const { res, update } = await patch({ folderKey: "projectB" }, false);
+
+        vi.mocked(authorize).mockResolvedValue(apiTokenCaller);
+        expect(res.status).toBe(403);
         expect(update).not.toHaveBeenCalled();
     });
 });

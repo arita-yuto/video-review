@@ -259,7 +259,7 @@ export const listRouter = createRouter()
         },
     }), async (c) => {
         const db = c.get("db");
-        const visible = visibleVideos(c.get("auth"));
+        const visible = visibleVideos(c.get("auth"), "videos:review");
 
         // An event kind belongs to no video, so the client leaves it unnarrowed and the visible videos are named here.
         const items = await db.videoEventKind.findMany({

@@ -1,6 +1,7 @@
 import { createRoute } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
-import { authorize } from "@/server/lib/token";
+import { authorize, type AuthIdentity } from "@/server/lib/token";
+import { rolesGrantInFolder } from "@/server/lib/videos/role-scope";
 import { ServerError } from "@/server/lib/server-error";
 import { VideoReviewStorage } from "@/server/lib/storage";
 import { env } from "@/server/lib/env/storage-env";
@@ -45,11 +46,15 @@ export const initRouter = createRouter()
             401: {
                 description: "Unauthorized",
             },
+            403: {
+                description: "Forbidden",
+            },
         },
     }), async (c) => {
         const db = c.get("db");
+        let auth: AuthIdentity;
         try {
-            await authorize(c.req.raw, "videos:manage");
+            auth = await authorize(c.req.raw, "videos:manage");
         } catch (e) {
             if (e instanceof ServerError) {
                 return c.json({ error: e.message }, e.status as ContentfulStatusCode);
@@ -92,6 +97,11 @@ export const initRouter = createRouter()
 
                     if (!title || !folderKey) {
                         complete(c.json({ error: "missing parameter" }, { status: 400 }));
+                        return;
+                    }
+
+                    if (!rolesGrantInFolder(auth.roles, "videos:manage", folderKey)) {
+                        complete(c.json({ error: "forbidden" }, { status: 403 }));
                         return;
                     }
 

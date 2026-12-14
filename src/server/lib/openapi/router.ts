@@ -25,7 +25,7 @@ export const createRouter = (permission?: Permission) => {
         router.use("*", createMiddleware<RouterEnv>(async (c, next) => {
             const auth = await authorize(c.req.raw, permission);
             c.set("auth", auth);
-            c.set("db", scopedDb(auth));
+            c.set("db", scopedDb(auth, permission));
             await next();
         }));
     }

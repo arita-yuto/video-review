@@ -22,6 +22,7 @@ vi.mock("@/server/lib/token", async (importOriginal) => ({
 }));
 
 import { api } from "@/server";
+import { jwtCaller } from "@tests/mocks/authorize";
 
 function createRequest() {
     return api("/comments", {
@@ -68,7 +69,7 @@ describe("comments router login gate", () => {
     });
 
     it("lets an authenticated GET /comments through to the handler", async () => {
-        authorizeMock.mockResolvedValue({ type: "jwt", decoded: { id: "u", role: "viewer" } });
+        authorizeMock.mockResolvedValue(jwtCaller("viewer", { id: "u" }));
         prismaMock.videoComment.findMany.mockResolvedValue([]);
 
         const res = await api("/comments", { method: "GET" });

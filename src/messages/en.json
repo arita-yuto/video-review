@@ -334,17 +334,13 @@
             "columns": {
                 "displayName": "Display name",
                 "email": "Email",
-                "role": "Role",
+                "role": "Roles",
                 "createdAt": "Created",
                 "actions": "Actions",
                 "active": "Active"
             },
-            "roles": {
-                "viewer": "Viewer",
-                "admin": "Admin"
-            },
+            "rolesLabel": "Roles of {name}",
             "loadFailed": "Failed to load users",
-            "updateFailed": "Failed to update the role",
             "create": {
                 "title": "Create user",
                 "displayName": "Display name",

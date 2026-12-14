@@ -8,7 +8,7 @@ vi.mock("@/server/lib/token", async (importOriginal) => ({
 }));
 
 import { authorize } from "@/server/lib/token";
-import { authorizeAs } from "@tests/mocks/authorize";
+import { apiTokenCaller, authorizeAs, jwtCaller } from "@tests/mocks/authorize";
 import { api } from "@/server";
 
 const createdVideoIds: string[] = [];
@@ -57,7 +57,7 @@ describe("videos metadataRouter (DB)", () => {
     });
 
     beforeEach(() => {
-        authorizeAs({ type: "api-token", role: "admin" });
+        authorizeAs(apiTokenCaller);
     });
 
     afterAll(async () => {
@@ -268,7 +268,7 @@ describe("videos metadataRouter (DB)", () => {
             where: { id: revisionId },
             data: { summary: "untouched", tags: ["untouched"] },
         });
-        authorizeAs({ type: "jwt", decoded: { role: "viewer" } });
+        authorizeAs(jwtCaller("viewer"));
 
         const res = await api(`/videos/${revisionId}/metadata/annotate`, {
             method: "POST",
@@ -285,7 +285,7 @@ describe("videos metadataRouter (DB)", () => {
     });
 
     it("returns status from ServerError on authorization", async () => {
-        authorizeAs({ type: "jwt", decoded: { role: "viewer" } });
+        authorizeAs(jwtCaller("viewer"));
 
         const res = await api(`/videos/${revisionId}/metadata/upload`, {
             method: "PUT",

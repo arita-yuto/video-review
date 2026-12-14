@@ -1,4 +1,4 @@
-import { Role } from "@/lib/role";
+import type { Permission } from "@/lib/role";
 
 // How the current session authenticated. One vocabulary across the DB Identity.provider,
 // the JWT `provider` claim, and the login routes.
@@ -21,6 +21,7 @@ export interface LoginResponse {
     id: string;
     email?: string;
     displayName: string;
-    role: Role
+    permissions: Permission[];
+    roles: { id: string; name: string }[];
     provider: LoginType
 }

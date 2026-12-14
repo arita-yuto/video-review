@@ -14,7 +14,7 @@ import { videosImportRouter } from "@/server/routes/admin/videos-import";
 import { getVCSProvider } from "@/server/lib/integrations/vcs";
 import { limitProviderCall, listUTCDays, upsertMerge, upsertCommit } from "@/server/lib/vcs/cache";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { ASSIGNABLE_ROLES } from "@/lib/role";
+import { setUserRoles, userRolesSelect } from "@/server/lib/roles/user-roles";
 import bcrypt from "bcrypt";
 import { MIN_PASSWORD_LENGTH } from "@/lib/auth-types";
 import { revokeSubjectSessions } from "@/server/lib/login/auth-session";
@@ -25,10 +25,12 @@ const CreateUserBody = z.object({
     pass: z.string().min(MIN_PASSWORD_LENGTH).optional(),
 });
 
-const UpdateRoleBody = z.object({
-    userId: z.string().optional(),
-    role: z.enum(ASSIGNABLE_ROLES).optional(),
+const UpdateRolesBody = z.object({
+    userId: z.string(),
+    roleIds: z.array(z.string()),
 });
+
+const UserRoles = z.array(z.object({ id: z.string(), name: z.string() }));
 
 const ResetPasswordBody = z.object({
     userId: z.string(),
@@ -45,7 +47,7 @@ const UserListResponse = z.object({
         id: z.string(),
         email: z.string().nullable(),
         displayName: z.string(),
-        role: z.string(),
+        roles: UserRoles,
         avatarPath: z.string().nullable(),
         createdAt: z.string(),
         active: z.boolean(),
@@ -113,7 +115,7 @@ const adminOnlyRouter = createRouter("admin:access")
             data: {
                 email,
                 displayName: name,
-                role: "viewer",
+                roles: { connect: { name: "viewer" } },
                 identities: {
                     create: {
                         provider: "password",
@@ -127,45 +129,42 @@ const adminOnlyRouter = createRouter("admin:access")
     })
     .openapi(createRoute({
         method: "patch",
-        summary: "Update role",
+        summary: "Set a user's roles",
+        description: "Replaces the roles the user holds. A change reaches a signed-in user when their token is next renewed.",
         path: "/role-update",
         request: {
             body: {
                 content: {
                     "application/json": {
-                        schema: UpdateRoleBody,
+                        schema: UpdateRolesBody,
                     },
                 },
             },
         },
         responses: {
             200: {
-                description: "Role update successfully",
+                description: "The roles the user now holds",
+                content: {
+                    "application/json": {
+                        schema: z.object({ roles: UserRoles }),
+                    },
+                },
             },
-            400: {
-                description: "Invalid parameters",
-            },
-            403: {
-                description: "Forbidden",
-            },
-            410: {
-                description: "invalid userid",
-            },
+            400: errorResponse("No role, an unknown role, or the guest role"),
+            401: errorResponse("Unauthorized"),
+            403: errorResponse("Forbidden"),
+            404: errorResponse("User not found"),
+            409: errorResponse("The last admin cannot lose the admin role"),
         },
     }), async (c) => {
-        const db = c.get("db");
-        const body = c.req.valid("json");
-        const { userId, role } = body;
+        const auth = c.get("auth");
+        const { userId, roleIds } = c.req.valid("json");
 
-        if (!userId) {
-            return c.json({ error: "userId is required" }, 400);
+        if (auth.type === "jwt" && auth.decoded.id === userId) {
+            return c.json({ error: "you cannot change your own roles" }, 403);
         }
 
-        const updated = await db.user.update({
-            where: { id: userId },
-            data: { role },
-        });
-        return c.json(updated, { status: 200 });
+        return c.json({ roles: await setUserRoles(userId, roleIds) }, 200);
     })
     .openapi(createRoute({
         method: "patch",
@@ -285,9 +284,18 @@ const adminOnlyRouter = createRouter("admin:access")
         },
     }), async (c) => {
         const db = c.get("db");
-        // The row itself holds no secret: those live on Identity, which is not included here.
         const users = await db.user.findMany({
             orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+            select: {
+                id: true,
+                email: true,
+                displayName: true,
+                avatarPath: true,
+                createdAt: true,
+                active: true,
+                activitySeenAt: true,
+                ...userRolesSelect,
+            },
         });
         return c.json({
             users: users.map(u => ({

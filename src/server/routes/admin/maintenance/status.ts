@@ -1,8 +1,8 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { prisma } from "@/server/lib/db";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
 import { ServerError } from "@/server/lib/server-error";
+import { countAdmins } from "@/server/lib/roles/user-roles";
 import { getSecret, isInitialized, Secrets } from "@/server/lib/token";
 
 export const statusRouter = createRouter()
@@ -27,7 +27,7 @@ export const statusRouter = createRouter()
         },
     }), async (c) => {
         try {
-            const hasAdmin = await prisma.user.count({ where: { role: "admin" } }) > 0;
+            const hasAdmin = await countAdmins() > 0;
             const hasJwt = await getSecret(Secrets.JWT) !== undefined;
             return c.json({
                 hasAdmin,

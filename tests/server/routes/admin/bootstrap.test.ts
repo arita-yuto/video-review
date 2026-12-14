@@ -48,7 +48,7 @@ describe("POST /bootstrap", () => {
 
         expect(prismaMock.user.create).toHaveBeenCalledTimes(1);
         const created = prismaMock.user.create.mock.calls[0][0].data;
-        expect(created.role).toBe("admin");
+        expect(created.roles).toEqual({ connect: { name: "admin" } });
         expect(created.email).toBe(VALID.email);
         // The password is stored hashed, never in the clear.
         expect(created.identities.create.secretHash).not.toBe(VALID.pass);
@@ -73,7 +73,7 @@ describe("POST /bootstrap", () => {
     });
 
     it("keeps bootstrap closed when users exist but none is an admin", async () => {
-        prismaMock.user.count.mockImplementation(async (args) => (args?.where?.role === "admin" ? 0 : 1));
+        prismaMock.user.count.mockImplementation(async (args) => (args?.where?.roles?.some?.name === "admin" ? 0 : 1));
 
         const res = await bootstrapRequest(VALID);
 
@@ -110,7 +110,7 @@ describe("POST /bootstrap", () => {
 
 describe("GET /maintenance/status", () => {
     it("reports an instance with users but no admin as initialized", async () => {
-        prismaMock.user.count.mockImplementation(async (args) => (args?.where?.role === "admin" ? 0 : 1));
+        prismaMock.user.count.mockImplementation(async (args) => (args?.where?.roles?.some?.name === "admin" ? 0 : 1));
         prismaMock.systemSecret.findUnique.mockResolvedValue(null);
 
         const res = await api("/admin/maintenance/status");

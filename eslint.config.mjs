@@ -238,8 +238,8 @@ const rawSqlVisibility = {
     },
 };
 
-// The Role table has one owner module, so every write and every check that keeps the table consistent sits in one file;
-// another file that queries the table is an exception declared in this rule's options.
+// The Role table has one owner directory, so every write and every check that keeps the table consistent sits in it;
+// a file outside it that queries the table is an exception declared in this rule's options.
 const roleTableOwner = {
     meta: {
         type: "problem",
@@ -252,10 +252,10 @@ const roleTableOwner = {
         }],
     },
     create(context) {
-        const owner = "src/server/lib/roles.ts";
+        const owner = "src/server/lib/roles/";
         const { allow = [] } = context.options[0] ?? {};
         const file = path.relative(repoRoot, context.filename).replaceAll("\\", "/");
-        if (file === owner || allow.includes(file)) {
+        if (file.startsWith(owner) || allow.includes(file)) {
             return {};
         }
 
@@ -273,7 +273,7 @@ const roleTableOwner = {
                 if (node.object.type === "MemberExpression" && nameOf(node.object) === "role" && queryMethods.test(nameOf(node))) {
                     context.report({
                         node,
-                        message: `The Role table is read and written only by ${owner}. Call its functions, or declare this file in local/role-table-owner's allow with the reason.`,
+                        message: `The Role table is read and written only by the modules in ${owner}. Call their functions, or declare this file in local/role-table-owner's allow with the reason.`,
                     });
                 }
             },

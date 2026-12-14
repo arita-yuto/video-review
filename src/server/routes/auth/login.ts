@@ -7,6 +7,7 @@ import { setAuthCookie } from "@/server/lib/set-auth-cookie";
 import { createAuthSession } from "@/server/lib/login/auth-session";
 import { isGuestAllowed } from "@/server/lib/integrations/general";
 import { LOGIN_TYPES } from "@/lib/auth-types";
+import { PERMISSIONS } from "@/lib/role";
 
 const loginUserSchema = z.object({
     email: z.email(),
@@ -22,7 +23,8 @@ const LoginResponseSchema = z.object({
     id: z.string(),
     email: z.string().nullable().optional(),
     displayName: z.string(),
-    role: z.enum(["guest", "viewer", "admin"]),
+    permissions: z.array(z.enum(PERMISSIONS)),
+    roles: z.array(z.object({ id: z.string(), name: z.string() })),
     provider: z.enum(LOGIN_TYPES),
 });
 

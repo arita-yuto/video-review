@@ -7,8 +7,7 @@ import { Spinner } from "@/ui/spinner";
 import { useEffect, useState, type KeyboardEvent } from "react";
 import { usePlayback } from "@/components/review/stores/playback-store";
 import { useTranslations } from "next-intl";
-import { useAuthStore } from "@/components/stores/auth-store";
-import { isGuest } from "@/lib/role";
+import { useCan } from "@/components/hooks/use-can";
 import { useVideoStore } from "@/components/stores/video-store";
 import { useSyncing } from "@/components/review/sync-session";
 import { useIsMac } from "@/lib/platform";
@@ -33,7 +32,7 @@ export default function CommentConfirmed(props: {
     const [issueId, setIssueId] = useState(props.issueId);
     const [lookup, setLookup] = useState<IssueLookup>(null);
     const setIsPlaying = usePlayback((s) => s.setIsPlaying);
-    const { role } = useAuthStore();
+    const canUseTeam = useCan("team:use");
     const syncing = useSyncing(useVideoStore((s) => s.selectedVideo?.id ?? null));
 
     const pauseToWrite = () => {
@@ -133,7 +132,7 @@ export default function CommentConfirmed(props: {
             {editing && (
                 <>
                     <Input
-                        disabled={isGuest(role) || !props.canEditText}
+                        disabled={!canUseTeam || !props.canEditText}
                         className="mb-2"
                         value={issueId ?? ""}
                         onChange={(e) => setIssueId(e.target.value)}

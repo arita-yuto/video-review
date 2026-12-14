@@ -21,6 +21,7 @@ vi.mock("@/server/lib/token", async (importOriginal) => ({
 }));
 
 import { api } from "@/server";
+import { jwtCaller } from "@tests/mocks/authorize";
 
 const ADMIN_ID = "admin-1";
 const TARGET_ID = "user-2";
@@ -36,7 +37,7 @@ function resetRequest(body: unknown) {
 describe("PATCH /user-password", () => {
     beforeEach(async () => {
         vi.clearAllMocks();
-        authorizeMock.mockResolvedValue({ type: "jwt", decoded: { id: ADMIN_ID, role: "admin" } });
+        authorizeMock.mockResolvedValue(jwtCaller("admin", { id: ADMIN_ID }));
         prismaMock.identity.findFirst.mockResolvedValue({
             id: "identity-2",
             userId: TARGET_ID,

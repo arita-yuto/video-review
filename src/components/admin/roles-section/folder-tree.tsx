@@ -82,7 +82,7 @@ function leafPaths(node: FolderNode): string[] {
 }
 
 // `covered` is true when an ancestor of `siblings` is in `folders`.
-function selectedLeaves(siblings: FolderNode[], selection: FolderSelection, covered: boolean): string[] {
+export function selectedLeaves(siblings: FolderNode[], selection: FolderSelection, covered: boolean): string[] {
     return siblings.flatMap(node => {
         const nodeCovered = covered || selection.folders.includes(node.path);
         const leafSelected = nodeCovered || selection.exactFolders.includes(node.path);
@@ -102,7 +102,7 @@ function folderState(node: FolderNode, leaves: string[]): boolean | "indetermina
     return selectedCount > 0 ? "indeterminate" : false;
 }
 
-function storedSelection(siblings: FolderNode[], leaves: string[]): FolderSelection {
+export function storedSelection(siblings: FolderNode[], leaves: string[]): FolderSelection {
     const stored: FolderSelection = { folders: [], exactFolders: [] };
 
     for (const node of siblings) {

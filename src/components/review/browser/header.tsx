@@ -4,9 +4,8 @@ import React, { useEffect } from "react";
 import { X, Plus, LayoutGrid, MessageSquare, FolderTree } from "lucide-react";
 import { Button } from "@/ui/button";
 import { SidebarSearchInput } from "@/components/controls/sidebar-search-input";
-import { useAuthStore } from "@/components/stores/auth-store";
 import { useTranslations } from "next-intl";
-import { hasPermission, isAdmin, isGuest } from "@/lib/role";
+import { useCan } from "@/components/hooks/use-can";
 import { SidebarGroup, SidebarHeader, useSidebar } from "@/ui/sidebar";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faSearch } from "@fortawesome/free-solid-svg-icons";
@@ -33,7 +32,8 @@ export default function VideoListPanelHeader(
     const t = useTranslations("video-list-panel");
     const tChat = useTranslations("chat-search");
     const { isMobile, setOpenMobile } = useSidebar();
-    const { role } = useAuthStore();
+    const canUseTeam = useCan("team:use");
+    const canManageVideos = useCan("videos:manage");
     const { reloadOnViewChange } = useVideoStore();
     const { filterTree, setFilterTree, isFiltering, clear } = useVideoSearchStore();
     const videoDate = useVideoDateFilterStore();
@@ -74,14 +74,14 @@ export default function VideoListPanelHeader(
                     <Button variant="toolbar" size="icon-sm" title={tChat("title")} onClick={() => openChat()}>
                         <MessageSquare />
                     </Button>
-                    {!isGuest(role) && <Activity />}
+                    {canUseTeam && <Activity />}
                 </div>
 
                 <div className="flex items-center gap-1">
                     <Button
                         variant="toolbar"
                         size="icon-sm"
-                        hidden={!isAdmin(role) || isMobile}
+                        hidden={!canManageVideos || isMobile}
                         onClick={() => setOrganizing(true)}
                         title={t("organize.open")}
                     >
@@ -102,7 +102,7 @@ export default function VideoListPanelHeader(
                     <Button
                         variant="toolbar"
                         size="icon-sm"
-                        hidden={!hasPermission(role, "videos:manage")}
+                        hidden={!canManageVideos}
                         onClick={() => onUploadDialogShow()}
                         title={t("upload")}
                     >

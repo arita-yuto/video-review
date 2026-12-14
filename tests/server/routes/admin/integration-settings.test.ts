@@ -95,7 +95,6 @@ describe("admin integration settings", () => {
         db.settings.clear();
         db.secrets.clear();
         envMock.JIRA_API_TOKEN = undefined;
-        authorizeMock.mockReset().mockResolvedValue({ type: "api-token", role: "admin" });
 
         // The encryption key file is created under the working directory, so point that at a scratch folder.
         workDir = fs.mkdtempSync(path.join(os.tmpdir(), "jira-settings-"));
@@ -104,6 +103,9 @@ describe("admin integration settings", () => {
         // Re-imported per test so the settings caches and the key file path start fresh.
         vi.resetModules();
         ({ api } = await import("@/server"));
+
+        const { apiTokenCaller } = await import("@tests/mocks/authorize");
+        authorizeMock.mockReset().mockResolvedValue(apiTokenCaller);
         // Taken from the same fresh module graph, so the error handler recognises the errors the routes throw.
         const serverError = await import("@/server/lib/server-error");
         ServerError = serverError.ServerError;

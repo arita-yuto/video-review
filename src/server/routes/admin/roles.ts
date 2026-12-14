@@ -1,7 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { createRole, deleteRole, listRoles, updateRole } from "@/server/lib/roles";
+import { createRole, deleteRole, listRoles, updateRole } from "@/server/lib/roles/role-definitions";
 import { MAX_FOLDER_KEY_LENGTH, trimTrailingSlashes } from "@/lib/folder-path";
 import { PERMISSIONS } from "@/lib/role";
 

@@ -18,12 +18,13 @@ vi.mock("@/server/lib/token", async (importOriginal) => ({
 }));
 
 import { api } from "@/server";
+import { apiTokenCaller } from "@tests/mocks/authorize";
 
 const FIRST = {
     id: "user-1",
     email: "admin@example.com",
     displayName: "admin",
-    role: "admin",
+    roles: [{ id: "role-admin", name: "admin" }],
     avatarPath: null,
     createdAt: new Date("2026-01-01T00:00:00.000Z"),
     active: true,
@@ -33,7 +34,7 @@ const SECOND = {
     id: "user-2",
     email: null,
     displayName: "sso-user",
-    role: "viewer",
+    roles: [{ id: "role-viewer", name: "viewer" }],
     avatarPath: "avatars/user-2.png",
     createdAt: new Date("2026-02-01T00:00:00.000Z"),
     active: false,
@@ -46,7 +47,7 @@ function listRequest() {
 describe("GET /users", () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        authorizeMock.mockResolvedValue({ type: "api-token", role: "admin" });
+        authorizeMock.mockResolvedValue(apiTokenCaller);
         prismaMock.user.findMany.mockResolvedValue([FIRST, SECOND]);
     });
 
@@ -60,7 +61,7 @@ describe("GET /users", () => {
             id: "user-1",
             email: "admin@example.com",
             displayName: "admin",
-            role: "admin",
+            roles: [{ id: "role-admin", name: "admin" }],
             avatarPath: null,
             createdAt: "2026-01-01T00:00:00.000Z",
             active: true,

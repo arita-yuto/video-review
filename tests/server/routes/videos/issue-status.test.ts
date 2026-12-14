@@ -27,13 +27,14 @@ vi.mock("@/server/lib/token", async (importOriginal) => ({
 }));
 
 import { api } from "@/server";
+import { apiTokenCaller, jwtCaller } from "@tests/mocks/authorize";
 
 const JIRA_ISSUE = { key: "VR-9", fields: { summary: "Door clips through the wall", status: { name: "To Do", statusCategory: { key: "new" } } } };
 
 describe("GET /videos/:id/issue-status", () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        authorizeMock.mockResolvedValue({ type: "api-token", role: "admin" });
+        authorizeMock.mockResolvedValue(apiTokenCaller);
         prismaMock.videoComment.findMany.mockResolvedValue([{ issueId: "VR-9" }]);
     });
 
@@ -54,7 +55,7 @@ describe("GET /videos/:id/issue-status", () => {
 
     // The title may have been written in the tracker for the team only; a share-link viewer gets the status alone.
     it("leaves the issue title out for a guest", async () => {
-        authorizeMock.mockResolvedValue({ type: "jwt", decoded: { role: "guest" } });
+        authorizeMock.mockResolvedValue(jwtCaller("guest"));
         vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => JIRA_ISSUE })));
 
         const res = await api("/videos/video-1/issue-status");

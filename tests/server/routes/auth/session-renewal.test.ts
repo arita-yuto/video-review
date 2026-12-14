@@ -14,7 +14,9 @@ vi.mock("@/server/lib/integrations/general", async (importOriginal) => ({
 
 import { api } from "@/server";
 import { prisma } from "@/server/lib/db";
+import { setUserRoles } from "@/server/lib/roles/user-roles";
 import { getJwtSecret, verifyToken } from "@/server/lib/token";
+import { builtInRoleId } from "@tests/mocks/authorize";
 
 const PASSWORD = "renewal-pass-1";
 const SESSION_COOKIE_NAME = "video_review_session";
@@ -22,7 +24,7 @@ const SESSION_COOKIE_NAME = "video_review_session";
 const createdUserIds: string[] = [];
 const guestIds: string[] = [];
 
-type Claims = { id: string; displayName: string; role: string; provider: string };
+type Claims = { id: string; displayName: string; roles: string[]; provider: string };
 type Login = { claims: Claims; token: string; sessionCookie: string };
 
 async function createUser(role: "admin" | "viewer") {
@@ -32,7 +34,7 @@ async function createUser(role: "admin" | "viewer") {
         data: {
             email,
             displayName: `Renewal ${role}`,
-            role,
+            roles: { connect: { name: role } },
             identities: {
                 create: { provider: "password", providerUid: email, secretHash: await bcrypt.hash(PASSWORD, 10) },
             },
@@ -46,7 +48,7 @@ async function createUser(role: "admin" | "viewer") {
 async function readLogin(res: Response): Promise<Login> {
     expect(res.status).toBe(200);
 
-    const body = await res.json() as Claims & { token: string };
+    const body = await res.json() as Omit<Claims, "roles"> & { token: string; roles: { id: string }[] };
     const sessionCookie = res.headers.getSetCookie()
         .find((cookie) => cookie.startsWith(`${SESSION_COOKIE_NAME}=`))
         ?.split(";")[0];
@@ -56,7 +58,7 @@ async function readLogin(res: Response): Promise<Login> {
     }
 
     return {
-        claims: { id: body.id, displayName: body.displayName, role: body.role, provider: body.provider },
+        claims: { id: body.id, displayName: body.displayName, roles: body.roles.map((role) => role.id), provider: body.provider },
         token: body.token,
         sessionCookie,
     };
@@ -111,17 +113,18 @@ describe("renewing an expired token with the session cookie", () => {
     it("renews an expired token with the role the user has now, not the one it was signed with", async () => {
         const admin = await createUser("admin");
         const login = await loginWithPassword(admin.email);
-        expect(login.claims.role).toBe("admin");
+        expect(login.claims.roles).toEqual([await builtInRoleId("admin")]);
         const expired = await expiredToken(login.claims);
 
-        await prisma.user.update({ where: { id: admin.id }, data: { role: "viewer" } });
+        const viewerRoleId = await builtInRoleId("viewer");
+        await setUserRoles(admin.id, [viewerRoleId]);
 
         const folders = await request("/videos/folders", expired, login.sessionCookie);
 
         expect(folders.status).toBe(200);
         const renewed = folders.headers.get("x-auth-token");
         expect(renewed).toBeTruthy();
-        expect(await verifyToken(renewed!)).toMatchObject({ id: admin.id, role: "viewer" });
+        expect(await verifyToken(renewed!)).toMatchObject({ id: admin.id, roles: [viewerRoleId] });
         expect(folders.headers.getSetCookie().map((cookie) => cookie.split(";")[0])).toContain(`video_review_token=${renewed}`);
         expect(folders.headers.get("cache-control")).toBe("no-store");
 
@@ -198,7 +201,7 @@ describe("renewing an expired token with the session cookie", () => {
         const allowed = await request("/videos/folders", expired, login.sessionCookie);
 
         expect(allowed.status).toBe(200);
-        expect(await verifyToken(allowed.headers.get("x-auth-token")!)).toMatchObject({ id: login.claims.id, role: "guest" });
+        expect(await verifyToken(allowed.headers.get("x-auth-token")!)).toMatchObject({ id: login.claims.id, roles: [await builtInRoleId("guest")] });
 
         generalMock.isGuestAllowed.mockResolvedValue(false);
 

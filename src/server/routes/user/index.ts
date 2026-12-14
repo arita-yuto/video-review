@@ -34,7 +34,7 @@ export const userRouter = createRouter("team:use")
                 description: "Profile update successfully",
                 content: {
                     "application/json": {
-                        schema: UserSchema,
+                        schema: UserSchema.omit({ role: true }),
                     },
                 },
             },
@@ -69,6 +69,7 @@ export const userRouter = createRouter("team:use")
                     ...(email ? { email } : {}),
                     ...(displayName ? { displayName } : {}),
                 },
+                omit: { role: true },
             });
 
             if (pass) {

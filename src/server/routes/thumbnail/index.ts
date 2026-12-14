@@ -32,6 +32,8 @@ export const thumbnailRouter = createRouter("videos:manage")
             200: {description: "thumbnail transferred successfully"},
             400: {description: "Invalid parameters"},
             401: {description: "Unauthorized"},
+            403: {description: "Forbidden"},
+            404: {description: "Video not found"},
         },
     }), async (c) => {
         const formData = await c.req.formData();
@@ -42,6 +44,11 @@ export const thumbnailRouter = createRouter("videos:manage")
         const file = formData.get("file") as File | null;
         if (!file) {
             return c.json({ error: "missing file" }, { status: 400 });
+        }
+
+        const video = await c.get("db").video.findUnique({ where: { id: videoId }, select: { id: true } });
+        if (!video) {
+            return c.json({ error: "video not found" }, { status: 404 });
         }
 
         const storageKey = thumbnailKey(videoId);
