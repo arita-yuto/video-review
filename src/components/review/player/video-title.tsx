@@ -2,6 +2,7 @@
 import { useRef, useState } from "react";
 import { useVideoStore } from "@/components/stores/video-store";
 import { useAuthStore } from "@/components/stores/auth-store";
+import { useConfigStore } from "@/components/stores/config-store";
 import { useLocale } from "@/app/locale-provider";
 import { isAdmin } from "@/lib/role";
 import { useTranslations } from "next-intl";
@@ -34,6 +35,7 @@ export default function VideoTitle() {
     } = useVideoStore();
 
     const role = useAuthStore((s) => s.role);
+    const guestLoginEnabled = useConfigStore((s) => s.guestLoginEnabled);
     const canEditTags = isAdmin(role);
     const locked = usePresenterLock();
 
@@ -178,7 +180,7 @@ export default function VideoTitle() {
             </div>
 
             <div className="shrink-0 self-start mt-1 flex items-center gap-2">
-                {isAdmin(role) && selectedVideo && (
+                {isAdmin(role) && guestLoginEnabled && selectedVideo && (
                     <div className="flex items-center gap-2" title={t("guestVisible")}>
                         <Badge variant={selectedVideo.guestVisible ? "default" : "outline"}>Guests</Badge>
                         <Switch

@@ -11,6 +11,7 @@ interface ConfigState {
     // Read once logged in.
     urlSchema: string | null;
     resolutionPresets: number[];
+    guestLoginEnabled: boolean;
 
     loadLoginOptions: () => Promise<void>;
     loadConfig: () => Promise<void>;
@@ -21,6 +22,7 @@ export const useConfigStore = create<ConfigState>()((set) => ({
     loginDefaultType: null,
     urlSchema: null,
     resolutionPresets: [],
+    guestLoginEnabled: false,
 
     loadLoginOptions: async () => {
         // The server enforces the guest flag itself, so an unreadable answer falls back to the defaults rather than a blank screen.
@@ -38,10 +40,15 @@ export const useConfigStore = create<ConfigState>()((set) => ({
     },
 
     loadConfig: async () => {
-        const [schema, presets] = await Promise.all([
+        const [schema, presets, guest] = await Promise.all([
             api.config["url-schema"].$get().then(res => res.status === 200 ? res.json() : null).catch(() => null),
             api.config["resolution-presets"].$get().then(res => res.status === 200 ? res.json() : null).catch(() => null),
+            api.auth["guest-enabled"].$get().then(res => res.status === 200 ? res.json() : null).catch(() => null),
         ]);
-        set({ urlSchema: schema?.urlSchema ?? null, resolutionPresets: presets?.presets ?? [] });
+        set({
+            urlSchema: schema?.urlSchema ?? null,
+            resolutionPresets: presets?.presets ?? [],
+            guestLoginEnabled: guest?.enabled ?? false,
+        });
     },
 }));
