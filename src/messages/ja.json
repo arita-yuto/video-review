@@ -396,7 +396,8 @@
                 "review": { "label": "Review", "covers": "視聴、コメント、お絵かき" },
                 "team": { "label": "Team", "covers": "チケット、ダウンロード、AI チャット、MCP" },
                 "manage": { "label": "Manage", "covers": "タイトル、タグ、移動、アップロード" },
-                "admin": { "label": "Admin", "covers": "他の人のコメントの編集、削除" }
+                "admin": { "label": "Admin", "covers": "他の人のコメントの編集、削除" },
+                "superAdmin": { "label": "Administration", "covers": "すべての操作と管理画面" }
             },
             "allFolders": "All folders",
             "guestFolders": "Guestに公開の動画",

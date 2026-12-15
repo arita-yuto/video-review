@@ -21,6 +21,18 @@ export function PermissionCheckboxes({ permissions, onChange }: {
     const t = useTranslations("admin-settings");
     const id = useId();
 
+    // Only the built-in admin role holds super:admin, so one box stands for its permissions.
+    if (permissions.includes("super:admin")) {
+        return (
+            <div className="flex items-center gap-1.5 pr-4">
+                <Checkbox id={`${id}-super:admin`} checked disabled />
+                <Label htmlFor={`${id}-super:admin`} title={t("roles.permissions.superAdmin.covers")} className="font-normal">
+                    {t("roles.permissions.superAdmin.label")}
+                </Label>
+            </div>
+        );
+    }
+
     return (
         <div className="flex items-center gap-3 pr-4">
             {PERMISSION_MESSAGES.map(({ key, message }) => (
