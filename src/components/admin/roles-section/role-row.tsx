@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Film, Pencil, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { IconAction } from "@/components/admin/icon-action";
@@ -25,6 +25,22 @@ export type ListedRole = {
 };
 
 export type RoleChanges = Partial<Pick<ListedRole, "name" | "permissions" | "allFolders" | "folders" | "exactFolders">>;
+
+// A long folder key wraps after a slash before it breaks inside a name.
+function FolderKey({ folderKey }: { folderKey: string }) {
+    const parts = folderKey.split(/(?<=\/)/);
+
+    return (
+        <>
+            {parts.map((part, index) => (
+                <Fragment key={index}>
+                    {part}
+                    <wbr />
+                </Fragment>
+            ))}
+        </>
+    );
+}
 
 export function RoleRow({ role, otherNames, onChange, onEditFolders, onDelete }: {
     role: ListedRole;
@@ -107,30 +123,9 @@ export function RoleRow({ role, otherNames, onChange, onEditFolders, onDelete }:
                 </div>
             </TableCell>
 
-            {/* w-full with max-w-0 gives the entries the width the other columns leave, so they truncate instead of widening the table. */}
+            {/* w-full with max-w-0 gives the entries the width the other columns leave, so they wrap instead of widening the table. */}
             <TableCell divider className="w-full max-w-0 align-top">
-                <ul className="divide-y py-1 text-sm">
-                    {role.allFolders && <li className="py-1">{t("roles.allFolders")}</li>}
-
-                    {!role.allFolders && role.folders.length === 0 && role.exactFolders.length === 0 && (
-                        <li className="py-1 text-muted-foreground">{t("roles.noFolders")}</li>
-                    )}
-
-                    {!role.allFolders && role.folders.map(folder => (
-                        <li key={`folder:${folder}`} title={folder} className="truncate py-1">{folder}</li>
-                    ))}
-
-                    {!role.allFolders && role.exactFolders.map(folder => (
-                        <li key={`exactFolder:${folder}`} title={folder} className="flex items-center gap-2 py-1">
-                            <span className="truncate">{folder}</span>
-                            <Film aria-label={t("roles.folderVideos")} className="size-4 shrink-0 text-muted-foreground" />
-                        </li>
-                    ))}
-                </ul>
-            </TableCell>
-
-            <TableCell className="text-right align-top">
-                <div className="flex justify-end gap-2">
+                <div className="flex items-start gap-2">
                     <Tooltip>
                         <TooltipTrigger asChild>
                             <Button variant="ghost" size="icon" aria-label={t("roles.editFoldersLabel", { name: role.name })} disabled={role.id === null} onClick={onEditFolders}>
@@ -140,14 +135,35 @@ export function RoleRow({ role, otherNames, onChange, onEditFolders, onDelete }:
                         <TooltipContent>{t("roles.editFolders")}</TooltipContent>
                     </Tooltip>
 
-                    <IconAction
-                        icon={Trash2}
-                        tooltip={t("roles.delete")}
-                        label={t("roles.deleteLabel", { name: role.name })}
-                        disabled={role.creating}
-                        onClick={onDelete}
-                    />
+                    <ul className="min-w-0 flex-1 divide-y py-1 text-sm">
+                        {role.allFolders && <li className="py-1">{t("roles.allFolders")}</li>}
+
+                        {!role.allFolders && role.folders.length === 0 && role.exactFolders.length === 0 && (
+                            <li className="py-1 text-muted-foreground">{t("roles.noFolders")}</li>
+                        )}
+
+                        {!role.allFolders && role.folders.map(folder => (
+                            <li key={`folder:${folder}`} className="py-1 wrap-anywhere whitespace-normal"><FolderKey folderKey={folder} /></li>
+                        ))}
+
+                        {!role.allFolders && role.exactFolders.map(folder => (
+                            <li key={`exactFolder:${folder}`} className="flex items-start gap-2 py-1">
+                                <span className="wrap-anywhere whitespace-normal"><FolderKey folderKey={folder} /></span>
+                                <Film aria-label={t("roles.folderVideos")} className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                            </li>
+                        ))}
+                    </ul>
                 </div>
+            </TableCell>
+
+            <TableCell divider className="align-top">
+                <IconAction
+                    icon={Trash2}
+                    tooltip={t("roles.delete")}
+                    label={t("roles.deleteLabel", { name: role.name })}
+                    disabled={role.creating}
+                    onClick={onDelete}
+                />
             </TableCell>
         </TableRow>
     );

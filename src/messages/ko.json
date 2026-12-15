@@ -393,7 +393,7 @@
                 "guest": "게스트"
             },
             "permissions": {
-                "review": { "label": "리뷰", "covers": "시청, 댓글, 그리기" },
+                "review": { "label": "리뷰", "covers": "기본 권한: 시청, 댓글, 그리기" },
                 "team": { "label": "팀", "covers": "티켓, 다운로드, AI 채팅, MCP, 반응, 읽지 않음, 알림, 프로필 편집" },
                 "manage": { "label": "동영상", "covers": "제목, 태그, 썸네일, 이동, 폴더, 업로드" },
                 "comments": { "label": "댓글", "covers": "다른 사람의 댓글 수정, 삭제" },
