@@ -11,6 +11,7 @@ import { buildFolderTree } from "@/components/admin/roles-section/folder-tree";
 import { PermissionCheckboxes } from "@/components/admin/roles-section/permission-checkboxes";
 import { RoleRow, type ListedRole, type RoleChanges } from "@/components/admin/roles-section/role-row";
 import { Button } from "@/ui/button";
+import { Checkbox } from "@/ui/checkbox";
 import { Spinner } from "@/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/ui/table";
 import { PERMISSIONS, ROLES } from "@/lib/role";
@@ -71,6 +72,10 @@ export function RolesSection() {
         const known = ROLES.find(name => name === role.name);
 
         return known ? t(`roles.builtIn.${known}`) : role.name;
+    }
+
+    function builtInFolders(role: ListedRole): string {
+        return role.allFolders ? t("roles.allFolders") : t("roles.guestFolders");
     }
 
     function addRole() {
@@ -164,9 +169,20 @@ export function RolesSection() {
                     <TableHeader>
                         <TableRow>
                             <TableHead>{t("roles.columns.name")}</TableHead>
-                            <TableHead>{t("roles.columns.permissions")}</TableHead>
-                            <TableHead divider>{t("roles.columns.accessFolders")}</TableHead>
                             <TableHead>
+                                <div className="flex items-center gap-3">
+                                    {t("roles.columns.permissions")}
+
+                                    {/* Every role holds videos:review, so it is shown once here and not in each row. */}
+                                    <div title={t("roles.permissions.review.covers")} className="flex items-center gap-1.5 font-normal">
+                                        {/* Read-only and not disabled, so the box keeps its full colour. */}
+                                        <Checkbox checked aria-readonly tabIndex={-1} aria-label={t("roles.permissions.review.label")} className="pointer-events-none" />
+                                        {t("roles.permissions.review.label")} +
+                                    </div>
+                                </div>
+                            </TableHead>
+                            <TableHead divider>{t("roles.columns.accessFolders")}</TableHead>
+                            <TableHead divider>
                                 <span className="sr-only">{t("roles.columns.actions")}</span>
                             </TableHead>
                         </TableRow>
@@ -181,8 +197,11 @@ export function RolesSection() {
                                 <TableCell>
                                     <PermissionCheckboxes permissions={role.permissions} />
                                 </TableCell>
-                                <TableCell divider>{role.allFolders ? t("roles.allFolders") : t("roles.guestFolders")}</TableCell>
-                                <TableCell />
+                                <TableCell divider className="w-full max-w-0">
+                                    {/* pl-11 is the width of the edit button plus its gap, so the folders of every row start on one line. */}
+                                    <div className="pl-11 wrap-anywhere whitespace-normal">{builtInFolders(role)}</div>
+                                </TableCell>
+                                <TableCell divider />
                             </TableRow>
                         ))}
 

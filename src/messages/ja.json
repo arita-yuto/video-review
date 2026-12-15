@@ -393,7 +393,7 @@
                 "guest": "Guest"
             },
             "permissions": {
-                "review": { "label": "Review", "covers": "視聴、コメント、お絵かき" },
+                "review": { "label": "Review", "covers": "Default Permission: 視聴、コメント、お絵かき" },
                 "team": { "label": "Team", "covers": "チケット、ダウンロード、AI チャット、MCP、リアクション、未読、通知、プロフィール編集" },
                 "manage": { "label": "Videos", "covers": "タイトル、タグ、サムネイル、移動、フォルダ、アップロード" },
                 "comments": { "label": "Comments", "covers": "他の人のコメントの編集、削除" },

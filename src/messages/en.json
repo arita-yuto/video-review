@@ -393,14 +393,14 @@
                 "guest": "Guest"
             },
             "permissions": {
-                "review": { "label": "Review", "covers": "watch, comment, draw" },
+                "review": { "label": "Review", "covers": "Default permission: watch, comment, draw" },
                 "team": { "label": "Team", "covers": "issues, download, AI chat, MCP, reactions, unread, notifications, own profile" },
                 "manage": { "label": "Videos", "covers": "title, tags, thumbnail, move, folders, upload" },
                 "comments": { "label": "Comments", "covers": "edit and remove other people's comments" },
                 "superAdmin": { "label": "Administration", "covers": "everything, and the admin screens" }
             },
             "allFolders": "All folders",
-            "guestFolders": "Videos visible to guests",
+            "guestFolders": "Guest videos",
             "noFolders": "No folders",
             "folderVideos": "Videos in this folder",
             "newRole": "New role",

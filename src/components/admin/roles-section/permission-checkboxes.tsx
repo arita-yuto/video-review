@@ -11,11 +11,11 @@ export function PermissionCheckboxes({ permissions, onChange }: {
     permissions: Permission[];
     onChange?: (permissions: Permission[]) => void;
 }) {
-    const PERMISSION_MESSAGES: { key: Permission; message: "review" | "team" | "manage" | "comments" }[] = [
-        { key: "videos:review", message: "review" },
-        { key: "team:use", message: "team" },
+    // videos:review is part of every role, so it is not a choice here.
+    const PERMISSION_MESSAGES: { key: Permission; message: "team" | "manage" | "comments" }[] = [
         { key: "videos:manage", message: "manage" },
         { key: "comments:manage", message: "comments" },
+        { key: "team:use", message: "team" },
     ];
 
     const t = useTranslations("admin-settings");
@@ -40,12 +40,13 @@ export function PermissionCheckboxes({ permissions, onChange }: {
                     <Checkbox
                         id={`${id}-${key}`}
                         checked={permissions.includes(key)}
-                        disabled={!onChange || key === "videos:review"}
-                        onCheckedChange={(checked) => onChange?.(
-                            PERMISSION_MESSAGES
+                        disabled={!onChange}
+                        onCheckedChange={(checked) => onChange?.([
+                            "videos:review",
+                            ...PERMISSION_MESSAGES
                                 .map(permission => permission.key)
                                 .filter(permission => permission === key ? checked === true : permissions.includes(permission)),
-                        )}
+                        ])}
                     />
                     <Label htmlFor={`${id}-${key}`} className="font-normal">
                         {t(`roles.permissions.${message}.label`)}
