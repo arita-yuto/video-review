@@ -53,7 +53,7 @@ export default function Login() {
             return;
         }
         const data = await res.json();
-        setAuth(data.id, data.email, data.role, data.token, data.displayName, data.provider);
+        setAuth(data.id, data.email, data.permissions, data.roles, data.token, data.displayName, data.provider);
         router.replace(parseLoginReturnUrl(window.location.search));
     };
 
@@ -90,7 +90,7 @@ export default function Login() {
             }
             if (res.status !== 200) throw new Error("Failed to login");
             const data = await res.json();
-            setAuth(data.id, data.email ?? null, data.role, data.token, data.displayName, data.provider);
+            setAuth(data.id, data.email ?? null, data.permissions, data.roles, data.token, data.displayName, data.provider);
             router.push(parseLoginReturnUrl(window.location.search));
         } catch (e) {
             alert(t("loginFailedMsg"));

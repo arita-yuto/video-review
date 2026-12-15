@@ -61,7 +61,7 @@ const storeHeight = {
     },
 };
 
-// A directory under src/server/routes sets its widest access once, with createRouter([...roles]) in its index;
+// A directory under src/server/routes sets its widest access once, with createRouter(permission) in its index;
 // a router mounted outside that gate is an exception declared in this rule's options.
 const routerGate = {
     meta: {
@@ -114,7 +114,8 @@ const routerGate = {
 
         const isCreateRouter = (node) => node?.type === "CallExpression"
             && node.callee.type === "Identifier" && node.callee.name === "createRouter";
-        const isGate = (node) => isCreateRouter(node) && node.arguments[0]?.type === "ArrayExpression";
+        const isGate = (node) => isCreateRouter(node)
+            && node.arguments[0]?.type === "Literal" && typeof node.arguments[0].value === "string";
         // The router a method chain such as createRouter().openapi(...).route(...) starts from.
         const chainRoot = (node) => {
             let current = node;
@@ -174,7 +175,7 @@ const routerGate = {
                 if (gates.length !== 1) {
                     context.report({
                         node: gates[1] ?? program,
-                        message: `A directory's index sets its widest access with exactly one createRouter([...roles]); found ${gates.length}`,
+                        message: `A directory's index sets its widest access with exactly one createRouter(permission); found ${gates.length}`,
                     });
                 }
                 for (const mounted of mountsOutside) {
@@ -237,6 +238,49 @@ const rawSqlVisibility = {
     },
 };
 
+// The Role table has one owner directory, so every write and every check that keeps the table consistent sits in it;
+// a file outside it that queries the table is an exception declared in this rule's options.
+const roleTableOwner = {
+    meta: {
+        type: "problem",
+        schema: [{
+            type: "object",
+            properties: {
+                allow: { type: "array", items: { type: "string" } },
+            },
+            additionalProperties: false,
+        }],
+    },
+    create(context) {
+        const owner = "src/server/lib/roles/";
+        const { allow = [] } = context.options[0] ?? {};
+        const file = path.relative(repoRoot, context.filename).replaceAll("\\", "/");
+        if (file.startsWith(owner) || allow.includes(file)) {
+            return {};
+        }
+
+        // Matched by the query method that follows .role, which a user's role string does not have.
+        const queryMethods = /^(find(Many|Unique|First)(OrThrow)?|create(Many(AndReturn)?)?|update(Many(AndReturn)?)?|upsert|delete(Many)?|count|aggregate|groupBy)$/;
+        const nameOf = (node) => {
+            if (node.property.type === "Identifier" && !node.computed) {
+                return node.property.name;
+            }
+            return node.property.type === "Literal" ? node.property.value : null;
+        };
+
+        return {
+            MemberExpression(node) {
+                if (node.object.type === "MemberExpression" && nameOf(node.object) === "role" && queryMethods.test(nameOf(node))) {
+                    context.report({
+                        node,
+                        message: `The Role table is read and written only by the modules in ${owner}. Call their functions, or declare this file in local/role-table-owner's allow with the reason.`,
+                    });
+                }
+            },
+        };
+    },
+};
+
 const uiAliases = ["@/components/*", "@/ui/*", "@/app/*", "@/web/*"];
 const apiAliases = ["@/api", "@/api/*"];
 const serverAliases = ["@/server", "@/server/*"];
@@ -260,11 +304,12 @@ export default defineConfig([
             parser: tsParser,
             parserOptions: { ecmaFeatures: { jsx: true } },
         },
-        plugins: { shadcn, local: { rules: { "store-height": storeHeight, "router-gate": routerGate, "raw-sql-visibility": rawSqlVisibility } } },
+        plugins: { shadcn, local: { rules: { "store-height": storeHeight, "router-gate": routerGate, "raw-sql-visibility": rawSqlVisibility, "role-table-owner": roleTableOwner } } },
         // Colours, spacing and shapes come from the tokens in src/styles/globals.css and the
         // wrappers in src/components/ui; a finding means a hand-written exception crept back in.
         rules: {
             "local/store-height": "error",
+            "local/role-table-owner": "error",
             "shadcn/no-restyle": ["error", {
                 allow: ["layout", "typography"],
                 // A popover that wraps a Command list has no padding of its own.

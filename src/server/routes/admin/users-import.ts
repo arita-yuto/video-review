@@ -3,15 +3,18 @@ import bcrypt from "bcrypt";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
 import { CSV_ERROR_CODES, csvValues, defineCsv, readCsv, validateCsv, type CsvError } from "@/server/lib/csv-import";
-import { ASSIGNABLE_ROLES } from "@/lib/role";
+import { allRoles } from "@/server/lib/roles/find-roles";
+import { setUserRoles, userRolesSelect } from "@/server/lib/roles/user-roles";
 import { MIN_PASSWORD_LENGTH } from "@/lib/auth-types";
+import { revokeSubjectSessions } from "@/server/lib/login/auth-session";
 
 const userCsv = defineCsv({
     id: { schema: z.string(), unique: true },
     name: { schema: z.string(), required: true },
     email: { schema: z.email(), unique: true },
     pass: { schema: z.string().min(MIN_PASSWORD_LENGTH), trim: false },
-    role: { schema: z.enum(ASSIGNABLE_ROLES) },
+    // Role names separated by commas.
+    role: { schema: z.string().transform(cell => cell.split(",").map(name => name.trim()).filter(name => name !== "")) },
     active: { schema: z.enum(["true", "false"]) },
 });
 
@@ -38,6 +41,7 @@ export const usersImportRouter = createRouter()
         summary: "Create and update users from a CSV file",
         description: [
             "A row with an id updates that user and an empty cell keeps its value; a row without one creates a user.",
+            "The role column holds role names separated by commas; a new user without one becomes a viewer.",
             "Applies every row or none. On a problem, lists each one with its row (the header is row 1), column and reason.",
         ].join(" "),
         path: "/",
@@ -61,6 +65,7 @@ export const usersImportRouter = createRouter()
             },
             401: errorResponse("Unauthorized"),
             403: errorResponse("Forbidden"),
+            409: errorResponse("The last admin cannot lose the admin role; nothing was changed"),
             422: {
                 description: "Nothing was changed",
                 content: {
@@ -85,10 +90,23 @@ export const usersImportRouter = createRouter()
                 id: { in: records.map(r => r.cells.id).filter(id => id !== "") },
                 identities: { some: { provider: "password" } },
             },
+            select: { id: true, email: true, displayName: true, active: true, ...userRolesSelect },
         });
         const existingById = new Map(existing.map(u => [u.id, u]));
 
+        // setUserRoles refuses the guest role.
+        const assignableRoles = (await allRoles()).filter((role) => role.name !== "guest");
+        const roleIds = new Map(assignableRoles.map((role) => [role.name, role.id]));
+        const roleNames = (cell: string) => userCsv.role.schema.parse(cell);
+        const holdsRoles = (user: { roles: { name: string }[] }, names: string[]) =>
+            user.roles.length === new Set(names).size && user.roles.every(role => names.includes(role.name));
+
         for (const { line, cells } of records) {
+            const names = roleNames(cells.role);
+            if (cells.role !== "" && (names.length === 0 || names.some(name => !roleIds.has(name)))) {
+                errors.push({ line, column: "role", code: "notOneOf", params: { values: [...roleIds.keys()].join(", ") } });
+            }
+
             if (cells.id === "") {
                 if (cells.email === "") errors.push({ line, column: "email", code: "required" });
                 if (cells.pass === "") errors.push({ line, column: "pass", code: "required" });
@@ -103,7 +121,10 @@ export const usersImportRouter = createRouter()
 
             // The same guards as the Users tab: an admin cannot demote, disable or reset themselves here.
             if (user.id === selfId) {
-                if (cells.role !== "" && cells.role !== user.role) errors.push({ line, column: "role", code: "selfChange" });
+                if (cells.role !== "" && !holdsRoles(user, roleNames(cells.role))) {
+                    errors.push({ line, column: "role", code: "selfChange" });
+                }
+
                 if (cells.active !== "" && cells.active !== String(user.active)) errors.push({ line, column: "active", code: "selfChange" });
                 if (cells.pass !== "") errors.push({ line, column: "pass", code: "selfChange" });
             }
@@ -138,27 +159,30 @@ export const usersImportRouter = createRouter()
                 return {
                     user,
                     hash: row.hash,
+                    // An empty role cell keeps the roles the user holds.
+                    roles: row.role === undefined || holdsRoles(user, row.role) ? undefined : row.role,
                     next: {
                         displayName: row.name,
                         email: row.email ?? user.email,
-                        role: row.role ?? user.role,
                         active: row.active === undefined ? user.active : row.active === "true",
                     },
                 };
             })
-            .filter(({ user, hash, next }) => hash !== undefined
+            .filter(({ user, hash, roles, next }) => hash !== undefined
+                || roles !== undefined
                 || next.displayName !== user.displayName
                 || next.email !== user.email
-                || next.role !== user.role
                 || next.active !== user.active);
+
+        const idsOfRoles = (names: string[]) => names.map(name => roleIds.get(name)!);
 
         await db.$transaction(async (tx) => {
             for (const row of creates) {
-                await tx.user.create({
+                const created = await tx.user.create({
                     data: {
                         email: row.email,
                         displayName: row.name,
-                        role: row.role ?? "viewer",
+                        roles: { connect: { name: "viewer" } },
                         active: row.active !== "false",
                         identities: {
                             create: {
@@ -168,11 +192,20 @@ export const usersImportRouter = createRouter()
                             },
                         },
                     },
+                    select: { id: true },
                 });
+
+                if (row.role !== undefined) {
+                    await setUserRoles(created.id, idsOfRoles(row.role), tx);
+                }
             }
 
-            for (const { user, hash, next } of updates) {
+            for (const { user, hash, roles, next } of updates) {
                 await tx.user.update({ where: { id: user.id }, data: next });
+
+                if (roles !== undefined) {
+                    await setUserRoles(user.id, idsOfRoles(roles), tx);
+                }
 
                 // The password login finds the user by this copy of the email.
                 if (next.email !== user.email) {
@@ -190,6 +223,12 @@ export const usersImportRouter = createRouter()
                 }
             }
         });
+
+        for (const { user, hash, next } of updates) {
+            if (hash !== undefined || !next.active) {
+                await revokeSubjectSessions(user.id);
+            }
+        }
 
         return c.json({ created: creates.length, updated: updates.length }, 200);
     });

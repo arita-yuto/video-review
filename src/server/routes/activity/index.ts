@@ -145,7 +145,7 @@ const entryLoaders: Record<Kind, (db: Db, limit: number, before: Date | undefine
     reaction: loadReactionEntries,
 };
 
-export const activityRouter = createRouter(["viewer", "admin"])
+export const activityRouter = createRouter("team:use")
     .openapi(createRoute({
         method: "get",
         summary: "List activity",

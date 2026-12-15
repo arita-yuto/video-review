@@ -1,7 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/server/lib/db";
+import { createRole, deleteRole } from "@/server/lib/roles/role-definitions";
 import { api } from "@/server";
+import { authorize } from "@/server/lib/token";
+import { apiTokenCaller, builtInRoles, jwtCaller } from "@tests/mocks/authorize";
 
 vi.mock("@/server/lib/token", async (importOriginal) => {
     const { withAuthorizePass } = await import("@tests/mocks/authorize");
@@ -9,6 +12,7 @@ vi.mock("@/server/lib/token", async (importOriginal) => {
 });
 
 const createdVideoIds: string[] = [];
+const createdRoleIds: string[] = [];
 
 async function createVideo(folderKey: string, title: string) {
     const id = randomUUID();
@@ -79,6 +83,10 @@ describe("videos foldersRouter rename (DB)", () => {
 
     afterAll(async () => {
         await prisma.video.deleteMany({ where: { id: { in: createdVideoIds } } });
+
+        for (const roleId of createdRoleIds) {
+            await deleteRole(roleId);
+        }
     });
 
     function rename(body: { from: string; to: string }) {
@@ -118,6 +126,70 @@ describe("videos foldersRouter rename (DB)", () => {
 
         expect(res.status).toBe(409);
         expect(await folderOf(`Only here ${unique}`)).toBe(source);
+    });
+
+    it("renames a folder whose name has _ without moving a folder that differs at that character", async () => {
+        const underscored = `a_b-${unique}`;
+        const lookalike = `aXb-${unique}`;
+        const renamed = `c-${unique}`;
+        await createVideo(`${underscored}/x`, `Underscored ${unique}`);
+        await createVideo(`${lookalike}/x`, `Lookalike ${unique}`);
+
+        const res = await rename({ from: underscored, to: renamed });
+
+        expect(res.status).toBe(200);
+        expect(await res.json()).toEqual({ moved: 1 });
+        expect(await folderOf(`Underscored ${unique}`)).toBe(`${renamed}/x`);
+        expect(await folderOf(`Lookalike ${unique}`)).toBe(`${lookalike}/x`);
+    });
+
+    it("refuses to rename a folder to a name outside the caller's roles", async () => {
+        const managed = `scoped-a-${unique}`;
+        await createVideo(managed, `Scoped ${unique}`);
+        const manager = { id: "a-manager", name: "a-manager", permissions: ["videos:manage"], allFolders: false, folders: [managed], exactFolders: [] };
+        vi.mocked(authorize).mockResolvedValue({ ...jwtCaller("viewer"), roles: [builtInRoles.viewer, manager] });
+
+        const res = await rename({ from: managed, to: `scoped-b-${unique}` });
+
+        vi.mocked(authorize).mockResolvedValue(apiTokenCaller);
+        expect(res.status).toBe(403);
+        expect(await folderOf(`Scoped ${unique}`)).toBe(managed);
+    });
+
+    it("refuses to rename a folder for a caller who manages only that folder's own videos", async () => {
+        const own = `exact-a-${unique}`;
+        const target = `exact-b-${unique}`;
+        await createVideo(own, `Exact ${unique}`);
+        const manager = { id: "exact-manager", name: "exact-manager", permissions: ["videos:manage"], allFolders: false, folders: [], exactFolders: [own, target] };
+        vi.mocked(authorize).mockResolvedValue({ ...jwtCaller("viewer"), roles: [builtInRoles.viewer, manager] });
+
+        const res = await rename({ from: own, to: target });
+
+        vi.mocked(authorize).mockResolvedValue(apiTokenCaller);
+        expect(res.status).toBe(403);
+        expect(await folderOf(`Exact ${unique}`)).toBe(own);
+    });
+
+    it("a renamed folder keeps the roles that name it", async () => {
+        const source = `role-src-${unique}`;
+        const target = `role-dst-${unique}`;
+        const lookalike = `${source}2`;
+        await createVideo(`${source}/a`, `Role A ${unique}`);
+        await createVideo(`${source}/b`, `Role B ${unique}`);
+        await createVideo(`${lookalike}/a`, `Role Lookalike ${unique}`);
+
+        const fields = { permissions: ["videos:review" as const], allFolders: false, folders: [], exactFolders: [] };
+        const named = await createRole({ ...fields, name: `rename-named-${unique}`, folders: [`${source}/a`], exactFolders: [`${source}/b`] });
+        const untouched = await createRole({ ...fields, name: `rename-untouched-${unique}`, folders: [`${lookalike}/a`] });
+        createdRoleIds.push(named.id, untouched.id);
+
+        const res = await rename({ from: source, to: target });
+
+        expect(res.status).toBe(200);
+        expect(await prisma.role.findUnique({ where: { id: named.id }, select: { folders: true, exactFolders: true } }))
+            .toEqual({ folders: [`${target}/a`], exactFolders: [`${target}/b`] });
+        expect(await prisma.role.findUnique({ where: { id: untouched.id }, select: { folders: true, exactFolders: true } }))
+            .toEqual({ folders: [`${lookalike}/a`], exactFolders: [] });
     });
 });
 

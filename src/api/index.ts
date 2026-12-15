@@ -15,6 +15,7 @@ import type { thumbnailRouter } from "@/server/routes/thumbnail";
 import type { configRouter } from "@/server/routes/config";
 import type { versionRouter } from "@/server/routes/version";
 import type { activityRouter } from "@/server/routes/activity";
+import type { RENEWED_TOKEN_HEADER } from "@/server/lib/token";
 
 // The token lives in UI state; the auth store hands a reader in, so api never imports components.
 let tokenSource: () => string | null = () => null;
@@ -28,7 +29,27 @@ export function authHeaders(): Record<string, string> {
     return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
-const options = { headers: authHeaders };
+// The server may renew the token on any response; the auth store hands a writer in to keep it.
+let tokenSink: (token: string) => void = () => {};
+
+export function setTokenSink(sink: (token: string) => void) {
+    tokenSink = sink;
+}
+
+const fetchKeepingToken: typeof fetch = async (input, init) => {
+    // Typed by the server's constant, so the compiler rejects a name that differs from it.
+    const renewedTokenHeader: typeof RENEWED_TOKEN_HEADER = "x-auth-token";
+    const res = await fetch(input, init);
+
+    const renewedToken = res.headers.get(renewedTokenHeader);
+    if (renewedToken) {
+        tokenSink(renewedToken);
+    }
+
+    return res;
+};
+
+const options = { headers: authHeaders, fetch: fetchKeepingToken };
 
 const v1 = <T extends Hono<any, any, any>>(path: string) => hc<T>(`/api/v1${path}`, options);
 

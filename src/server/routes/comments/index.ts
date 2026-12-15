@@ -10,11 +10,11 @@ import { z } from "zod";
 import { toDateRange } from "@/lib/utils/date-helper";
 import { CommentResponseSchema, commentResponse, commentResponses } from "@/server/lib/videos/comment-response";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { roleOf, userIdOrNull } from "@/server/lib/token";
+import { userIdOrNull } from "@/server/lib/token";
+import { rolesGrantInFolder } from "@/server/lib/videos/role-scope";
 import { ServerError } from "@/server/lib/server-error";
 import { authorizeComment, authorizeVideo } from "@/server/lib/videos/guest-access";
 import { drawingKey } from "@/lib/storage-key";
-import { canEditComment } from "@/lib/role";
 import { v4 as uuidv4 } from "uuid";
 import { VideoReviewStorage } from "@/server/lib/storage";
 import { broadcastComments } from "@/server/lib/video-stream";
@@ -51,7 +51,7 @@ const UpdateCommentBody = z.object({
     notifiedProviders: z.string().array().optional(),
 });
 
-export const commentsRouter = createRouter(["guest", "viewer", "admin"])
+export const commentsRouter = createRouter("videos:review")
     .openapi(createRoute({
         method: "get",
         summary: "Get comments",
@@ -177,7 +177,7 @@ export const commentsRouter = createRouter(["guest", "viewer", "admin"])
             issueId,
             userEmail,
         } = c.req.valid("json");
-        const auth = await authorizeVideo(c.req.raw, ["guest", "viewer", "admin"], videoId);
+        const auth = await authorizeVideo(c.req.raw, "videos:review", videoId);
         const issueKey = issueId?.trim();
         if (issueKey) {
             await assertIssueExists(issueKey);
@@ -193,7 +193,7 @@ export const commentsRouter = createRouter(["guest", "viewer", "admin"])
                     id,
                     drawingPath: drawingKey(id),
                     userId,
-                    isGuest: roleOf(auth) === "guest",
+                    isGuest: auth.type === "jwt" && auth.decoded.provider === "guest",
                     videoId,
                     videoRevNum,
                     userName,
@@ -241,12 +241,17 @@ export const commentsRouter = createRouter(["guest", "viewer", "admin"])
     }), async (c) => {
         const db = c.get("db");
         const { id, comment, deleted, issueId, notifiedProviders } = c.req.valid("json");
-        const { auth, comment: target } = await authorizeComment(c.req.raw, ["guest", "viewer", "admin"], id);
+        const { auth, comment: target } = await authorizeComment(c.req.raw, "videos:review", id);
 
         // The notification record stays open to everyone.
         const editsAuthorFields = comment !== undefined || issueId !== undefined || deleted !== undefined;
-        if (editsAuthorFields && !canEditComment(target, roleOf(auth), userIdOrNull(auth))) {
-            throw new ServerError("forbidden", 403);
+        const isAuthor = target.userId !== null && target.userId === userIdOrNull(auth);
+        if (editsAuthorFields && !isAuthor) {
+            // admin:access on the video's folder lets the caller edit another person's comment.
+            const video = await db.video.findUnique({ where: { id: target.videoId }, select: { folderKey: true } });
+            if (!video || !rolesGrantInFolder(auth.roles, "admin:access", video.folderKey)) {
+                throw new ServerError("forbidden", 403);
+            }
         }
         // A key the comment already has is never re-checked, so a comment whose issue is gone stays editable.
         const issueKey = issueId?.trim();

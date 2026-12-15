@@ -18,7 +18,7 @@ export const issueTypesRouter = createRouter()
             403: errorResponse("Forbidden"),
         },
     }), async (c) => {
-        await authorize(c.req.raw, ["viewer", "admin"]);
+        await authorize(c.req.raw, "team:use");
 
         const tracker = await issueTracker();
         return c.json(tracker ? await tracker.issueTypes() : { task: null, bug: null }, 200);

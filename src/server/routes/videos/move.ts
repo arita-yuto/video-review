@@ -2,6 +2,9 @@ import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
 import { authorize } from "@/server/lib/token";
+import { renameRoleFolders } from "@/server/lib/roles/role-definitions";
+import { ServerError } from "@/server/lib/server-error";
+import { assertGrantedInFolders, assertGrantedSubtrees, grantedFolders } from "@/server/lib/videos/role-scope";
 import { MAX_FOLDER_KEY_LENGTH } from "@/lib/folder-path";
 
 // Drops empty segments and the spaces around them, so "/a//b/" and "a / b" both mean "a/b".
@@ -49,7 +52,7 @@ export const moveRouter = createRouter()
         },
     }), async (c) => {
         const db = c.get("db");
-        await authorize(c.req.raw, ["admin"]);
+        const auth = await authorize(c.req.raw, "videos:manage");
         const body = c.req.valid("json");
 
         if (body.videos.length === 0 && body.folders.length === 0) {
@@ -72,11 +75,25 @@ export const moveRouter = createRouter()
         const folders = requested.filter(f => !requested.some(other => other.from !== f.from && isIn(f.from, other.from)));
         const leaving = (key: string) => folders.some(f => isIn(key, f.from));
 
+        assertGrantedSubtrees(auth.roles, "videos:manage", body.folders.flatMap(f => [f.from, f.to]));
+        assertGrantedInFolders(auth.roles, "videos:manage", body.videos.map(v => v.folderKey));
+
         // Deleted videos count too: they move with their folder like the rest.
         const all = await db.video.findMany({ select: { id: true, folderKey: true, title: true } });
         const byId = new Map(all.map(v => [v.id, v]));
 
-        if (body.videos.some(v => !byId.has(v.id)) || folders.some(f => !all.some(v => isIn(v.folderKey, f.from)))) {
+        const sources = body.videos.map(v => byId.get(v.id)?.folderKey);
+        const knownSources = sources.filter(source => source !== undefined);
+        const hasUnknownVideo = knownSources.length < sources.length;
+
+        // 403 as for a video outside the caller's folders, so the answer does not say whether the video exists.
+        if (hasUnknownVideo && grantedFolders(auth.roles, "videos:manage") !== null) {
+            throw new ServerError("forbidden", 403);
+        }
+
+        assertGrantedInFolders(auth.roles, "videos:manage", knownSources);
+
+        if (hasUnknownVideo || folders.some(f => !all.some(v => isIn(v.folderKey, f.from)))) {
             return c.json({ error: "a video or folder to move does not exist" }, 404);
         }
 
@@ -118,6 +135,8 @@ export const moveRouter = createRouter()
             where: { id },
             data: { folderKey: to },
         })));
+
+        await renameRoleFolders(folders);
 
         return c.json({ moved: moves.length }, 200);
     });

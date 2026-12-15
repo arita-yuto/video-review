@@ -15,7 +15,7 @@ import { useFolderList } from "@/components/review/browser/video-tree/use-folder
 import { useMarkContext } from "@/components/review/browser/marks/use-mark-context";
 import { useVideoStore } from "@/components/stores/video-store";
 import { useAuthStore } from "@/components/stores/auth-store";
-import { isGuest } from "@/lib/role";
+import { useCan } from "@/components/hooks/use-can";
 import { useCommentStore } from "@/components/review/stores/comment-store";
 import { useVideoListStore } from "@/components/review/browser/stores/video-list-store";
 import { useVideoSearchStore } from "@/components/stores/video-search-store";
@@ -25,7 +25,8 @@ import DrawingToolPanel from "@/components/review/drawing-tool-panel";
 
 export default function VideoListPanel() {
     const router = useRouter();
-    const { userId, role } = useAuthStore();
+    const { userId } = useAuthStore();
+    const canUseTeam = useCan("team:use");
     const loadUnread = useCommentStore((s) => s.loadUnread);
     const recordVisit = useVideoListStore((s) => s.recordVisit);
     const loadSeen = useVideoListStore((s) => s.loadSeen);
@@ -57,23 +58,23 @@ export default function VideoListPanel() {
     }, [])
 
     // Once per page load and signed-in user; reading a video afterwards updates it in place (markRead / markSeen).
-    // A guest has no read marks on the server, so nothing is asked for.
+    // Read marks need team:use on the server, so nothing is asked for without it.
     useEffect(() => {
-        if (!userId || isGuest(role)) {
+        if (!userId || !canUseTeam) {
             return;
         }
         loadUnread().catch((reason) => console.error(reason));
         loadSeen().catch((reason) => console.error(reason));
-    }, [userId, role, loadUnread, loadSeen]);
+    }, [userId, canUseTeam, loadUnread, loadSeen]);
 
     const selectedVideoId = selectedVideo?.id;
     const selectedRevisionNumber = selectedRevision?.revision;
 
     useEffect(() => {
-        if (userId && !isGuest(role) && selectedVideoId && selectedRevisionNumber) {
+        if (userId && canUseTeam && selectedVideoId && selectedRevisionNumber) {
             markSeen(selectedVideoId, selectedRevisionNumber).catch((reason) => console.error(reason));
         }
-    }, [userId, role, selectedVideoId, selectedRevisionNumber, markSeen]);
+    }, [userId, canUseTeam, selectedVideoId, selectedRevisionNumber, markSeen]);
 
     return (
         <>

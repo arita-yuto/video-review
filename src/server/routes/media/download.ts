@@ -1,7 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { ContentfulStatusCode } from "hono/utils/http-status";
-import { authorize } from "@/server/lib/token";
+import { authorizeVideo } from "@/server/lib/videos/guest-access";
 import { ServerError } from "@/server/lib/server-error";
 import { VideoReviewStorage } from "@/server/lib/storage";
 import { downscaledVideoKey } from "@/lib/storage-key";
@@ -36,16 +36,16 @@ export const downloadRouter = createRouter()
         },
     }), async (c) => {
         const db = c.get("db");
+        const { videoId, videoRevId, width } = c.req.valid("query");
+
         try {
-            await authorize(c.req.raw, ["viewer", "admin"]);
+            await authorizeVideo(c.req.raw, "team:use", videoId);
         } catch (e) {
             if (e instanceof ServerError) {
                 return c.json({ error: e.message }, e.status as ContentfulStatusCode);
             }
             return c.json({ error: "unauthorized" }, { status: 401 });
         }
-
-        const { videoId, videoRevId, width } = c.req.valid("query");
 
         console.log(`Received download request for videoId: ${videoId}, videoRevId: ${videoRevId}, width: ${width}`);
 

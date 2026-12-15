@@ -16,7 +16,14 @@ vi.mock("@/server/lib/integrations/general", async (importOriginal) => ({
     ...generalMock,
 }));
 vi.mock("@/server/lib/login", () => loginMock);
-vi.mock("@/server/lib/token", () => ({ AUTH_COOKIE: "auth" }));
+vi.mock("@/server/lib/token", async (importOriginal) => ({
+    ...await importOriginal<typeof import("@/server/lib/token")>(),
+    AUTH_COOKIE: "auth",
+}));
+vi.mock("@/server/lib/login/auth-session", async (importOriginal) => ({
+    ...await importOriginal<typeof import("@/server/lib/login/auth-session")>(),
+    createAuthSession: vi.fn(),
+}));
 
 import { api } from "@/server";
 
@@ -34,7 +41,8 @@ describe("POST /auth/login/guest", () => {
         generalMock.isGuestAllowed.mockResolvedValue(true);
         loginMock.loginAsGuest.mockResolvedValue({
             token: "guest-token",
-            role: "guest",
+            permissions: ["videos:review"],
+            roles: [{ id: "role-guest", name: "guest" }],
             displayName: "Guest User",
             id: "guest-id",
         });
@@ -53,7 +61,7 @@ describe("POST /auth/login/guest", () => {
         const res = await guestRequest();
 
         expect(res.status).toBe(200);
-        await expect(res.json()).resolves.toMatchObject({ token: "guest-token", role: "guest" });
+        await expect(res.json()).resolves.toMatchObject({ token: "guest-token", permissions: ["videos:review"] });
         expect(loginMock.loginAsGuest).toHaveBeenCalledTimes(1);
     });
 });

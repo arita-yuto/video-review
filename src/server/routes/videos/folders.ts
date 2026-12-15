@@ -2,6 +2,9 @@ import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
 import { authorize } from "@/server/lib/token";
+import { renameRoleFolders } from "@/server/lib/roles/role-definitions";
+import { assertGrantedSubtrees } from "@/server/lib/videos/role-scope";
+import { folderKeyPrefix, listFolderKeys } from "@/server/lib/videos/visible-videos";
 import { MAX_FOLDER_KEY_LENGTH, trimTrailingSlashes } from "@/lib/folder-path";
 
 export const foldersRouter = createRouter()
@@ -28,12 +31,7 @@ export const foldersRouter = createRouter()
         const db = c.get("db");
 
         try {
-            const keys = await db.video.findMany({
-                select: { folderKey: true },
-                distinct: ["folderKey"],
-                orderBy: { folderKey: "asc" },
-            });
-            return c.json(keys.map((k) => k.folderKey));
+            return c.json(await listFolderKeys(db));
         } catch {
             return c.json({ error: "Failed to fetch folders" }, { status: 500 });
         }
@@ -76,15 +74,17 @@ export const foldersRouter = createRouter()
         },
     }), async (c) => {
         const db = c.get("db");
-        await authorize(c.req.raw, ["admin"]);
+        const auth = await authorize(c.req.raw, "videos:manage");
         const { from, to } = c.req.valid("json");
+
+        assertGrantedSubtrees(auth.roles, "videos:manage", [from, to]);
 
         if (from === to) {
             return c.json({ error: "the new name is the same as the old one" }, 400);
         }
 
         const videos = await db.video.findMany({
-            where: { OR: [{ folderKey: from }, { folderKey: { startsWith: `${from}/` } }] },
+            where: { OR: [{ folderKey: from }, { folderKey: { startsWith: folderKeyPrefix(from) } }] },
             select: { id: true, title: true, folderKey: true },
         });
         if (videos.length === 0) {
@@ -110,6 +110,8 @@ export const foldersRouter = createRouter()
             where: { id: m.id },
             data: { folderKey: m.folderKey },
         })));
+
+        await renameRoleFolders([{ from, to }]);
 
         return c.json({ moved: moves.length }, 200);
     });

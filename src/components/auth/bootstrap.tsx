@@ -26,7 +26,7 @@ export default function Bootstrap() {
             const login = await api.auth.login.password.$post({ json: { email, password: pass } });
             if (login.status !== 200) throw new Error("Failed to login");
             const data = await login.json();
-            setAuth(data.id, data.email ?? null, data.role, data.token, data.displayName, data.provider);
+            setAuth(data.id, data.email ?? null, data.permissions, data.roles, data.token, data.displayName, data.provider);
             location.href = "/";
         } catch (e) {
             alert(t("loginFailedMsg"));

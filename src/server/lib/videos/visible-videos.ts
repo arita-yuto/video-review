@@ -1,22 +1,65 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/server/lib/db";
-import { roleOf, type AuthIdentity } from "@/server/lib/token";
+import type { AuthIdentity } from "@/server/lib/token";
+import { grantedFolders } from "@/server/lib/videos/role-scope";
+import type { Permission } from "@/lib/role";
 
 export type Db = typeof prisma;
 
-// The videos the caller may read; null when no video is hidden from them.
-export function visibleVideos(auth: AuthIdentity): Prisma.VideoWhereInput | null {
-    if (roleOf(auth) === "guest") {
-        return { guestVisible: true };
+// startsWith is a LIKE pattern, so the wildcards in a folder key are escaped.
+export const folderKeyPrefix = (folder: string) => `${folder.replace(/[\\%_]/g, "\\$&")}/`;
+
+// The videos the permission reaches for the caller; null when it reaches every video.
+export function visibleVideos(auth: AuthIdentity, permission: Permission): Prisma.VideoWhereInput | null {
+    const granted = grantedFolders(auth.roles, permission);
+
+    if (granted === null) {
+        return null;
     }
 
-    return null;
+    const reached: Prisma.VideoWhereInput[] = [
+        { folderKey: { in: [...granted.folders, ...granted.exactFolders] } },
+        ...granted.folders.map((folder) => ({ folderKey: { startsWith: folderKeyPrefix(folder) } })),
+    ];
+
+    // The built-in guest role names no folder: it reaches the videos marked guestVisible.
+    if (permission === "videos:review" && auth.roles.some((role) => role.name === "guest")) {
+        reached.push({ guestVisible: true });
+    }
+
+    return { OR: reached };
+}
+
+// The ids among videoIds the permission reaches, for a model with no relation to Video.
+export async function visibleVideoIds(auth: AuthIdentity, videoIds: string[], permission: Permission): Promise<Set<string>> {
+    const visible = visibleVideos(auth, permission);
+
+    if (!visible) {
+        return new Set(videoIds);
+    }
+
+    const videos = await prisma.video.findMany({
+        where: { id: { in: videoIds }, AND: [visible] },
+        select: { id: true },
+    });
+
+    return new Set(videos.map((video) => video.id));
+}
+
+export async function listFolderKeys(db: Db): Promise<string[]> {
+    const keys = await db.video.findMany({
+        select: { folderKey: true },
+        distinct: ["folderKey"],
+        orderBy: { folderKey: "asc" },
+    });
+
+    return keys.map((video) => video.folderKey);
 }
 
 // A client that adds the caller's visible videos to the where of a top-level read on a model in conditions.
-export function scopedDb(auth: AuthIdentity): Db {
-    const visible = visibleVideos(auth);
+export function scopedDb(auth: AuthIdentity, permission: Permission): Db {
+    const visible = visibleVideos(auth, permission);
 
     if (!visible) {
         return prisma;

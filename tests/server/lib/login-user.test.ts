@@ -8,7 +8,7 @@ const prismaMock = vi.hoisted(() => ({
 }));
 
 vi.mock("@/server/lib/db", () => ({ prisma: prismaMock }));
-vi.mock("@/server/lib/token", () => ({ signToken: vi.fn(async () => "token") }));
+vi.mock("@/server/lib/token", () => ({ signToken: vi.fn(async () => "token"), tokenClaims: vi.fn() }));
 
 import { loginUser } from "@/server/lib/login/user";
 

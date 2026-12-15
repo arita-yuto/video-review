@@ -7,6 +7,9 @@ const prismaMock = vi.hoisted(() => ({
         findFirst: vi.fn(),
         update: vi.fn(),
     },
+    authSession: {
+        deleteMany: vi.fn(),
+    },
 }));
 
 const authorizeMock = vi.hoisted(() => vi.fn());
@@ -18,6 +21,7 @@ vi.mock("@/server/lib/token", async (importOriginal) => ({
 }));
 
 import { api } from "@/server";
+import { jwtCaller } from "@tests/mocks/authorize";
 
 const ADMIN_ID = "admin-1";
 const TARGET_ID = "user-2";
@@ -33,7 +37,7 @@ function resetRequest(body: unknown) {
 describe("PATCH /user-password", () => {
     beforeEach(async () => {
         vi.clearAllMocks();
-        authorizeMock.mockResolvedValue({ type: "jwt", decoded: { id: ADMIN_ID, role: "admin" } });
+        authorizeMock.mockResolvedValue(jwtCaller("admin", { id: ADMIN_ID }));
         prismaMock.identity.findFirst.mockResolvedValue({
             id: "identity-2",
             userId: TARGET_ID,
@@ -61,5 +65,13 @@ describe("PATCH /user-password", () => {
 
         expect(res.status).toBe(403);
         expect(prismaMock.identity.update).not.toHaveBeenCalled();
+    });
+
+    it("ends every session of the user whose password an admin reset", async () => {
+        const res = await resetRequest({ userId: TARGET_ID, pass: "new-pass" });
+
+        expect(res.status).toBe(200);
+        expect(prismaMock.authSession.deleteMany).toHaveBeenCalledTimes(1);
+        expect(prismaMock.authSession.deleteMany).toHaveBeenCalledWith({ where: { subjectId: TARGET_ID } });
     });
 });

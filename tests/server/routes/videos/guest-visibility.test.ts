@@ -7,8 +7,7 @@ vi.mock("@/server/lib/token", async (importOriginal) => ({
     authorize: vi.fn(),
 }));
 
-import type { AuthIdentity } from "@/server/lib/token";
-import { authorizeAs } from "@tests/mocks/authorize";
+import { authorizeAs, jwtCaller } from "@tests/mocks/authorize";
 import { api } from "@/server";
 
 const createdVideoIds: string[] = [];
@@ -46,7 +45,7 @@ async function createVideoWithRevision(title: string, guestVisible: boolean) {
 }
 
 describe("videos as a guest (DB)", () => {
-    const guest = { type: "jwt", decoded: { id: "guest-1", role: "guest" } } as AuthIdentity;
+    const guest = jwtCaller("guest", { id: "guest-1" });
     let openVideoId: string;
     let closedVideoId: string;
 

@@ -1,10 +1,9 @@
 "use client";
 import { useRef, useState } from "react";
 import { useVideoStore } from "@/components/stores/video-store";
-import { useAuthStore } from "@/components/stores/auth-store";
 import { useConfigStore } from "@/components/stores/config-store";
 import { useLocale } from "@/app/locale-provider";
-import { isAdmin } from "@/lib/role";
+import { useCan } from "@/components/hooks/use-can";
 import { useTranslations } from "next-intl";
 import { SidebarTrigger } from "@/ui/sidebar";
 import { Separator } from "@/ui/separator";
@@ -34,9 +33,8 @@ export default function VideoTitle() {
         setGuestVisible,
     } = useVideoStore();
 
-    const role = useAuthStore((s) => s.role);
+    const canManageVideos = useCan("videos:manage");
     const guestLoginEnabled = useConfigStore((s) => s.guestLoginEnabled);
-    const canEditTags = isAdmin(role);
     const locked = usePresenterLock();
 
     const [inputVisible, setInputVisible] = useState(false);
@@ -125,7 +123,7 @@ export default function VideoTitle() {
                             {currentTags.map((tag) => (
                                 <Badge key={tag} variant="outline">
                                     {tag}
-                                    {canEditTags && (
+                                    {canManageVideos && (
                                         <Button variant="inline-destructive" size="icon-xs" onClick={() => void removeTag(tag)}>
                                             <FontAwesomeIcon icon={faXmark} />
                                         </Button>
@@ -133,7 +131,7 @@ export default function VideoTitle() {
                                 </Badge>
                             ))}
 
-                            {canEditTags && (inputVisible ? (
+                            {canManageVideos && (inputVisible ? (
                                 <div className="relative">
                                     <Input
                                         ref={inputRef}
@@ -180,7 +178,7 @@ export default function VideoTitle() {
             </div>
 
             <div className="shrink-0 self-start mt-1 flex items-center gap-2">
-                {isAdmin(role) && guestLoginEnabled && selectedVideo && (
+                {canManageVideos && guestLoginEnabled && selectedVideo && (
                     <div className="flex items-center gap-2" title={t("guestVisible")}>
                         <Badge variant={selectedVideo.guestVisible ? "default" : "outline"}>Guests</Badge>
                         <Switch

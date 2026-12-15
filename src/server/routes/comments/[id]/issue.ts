@@ -1,5 +1,5 @@
 import { createVideoCommentLink } from "@/lib/url";
-import { authorize } from "@/server/lib/token";
+import { authorizeComment } from "@/server/lib/videos/guest-access";
 import { ServerError } from "@/server/lib/server-error";
 import { issueTracker } from "@/server/lib/issue-tracker";
 import { createRoute, z } from "@hono/zod-openapi";
@@ -48,9 +48,9 @@ export const issueRouter = createRouter()
         },
     }), async (c) => {
         const db = c.get("db");
-        await authorize(c.req.raw, ["viewer", "admin"]);
+        const id = c.req.param("id") as string;
+        await authorizeComment(c.req.raw, "team:use", id);
 
-        const id = c.req.param("id");
         const { baseURL, issueType, file } = c.req.valid("form");
 
         const comment = await db.videoComment.findUnique({ where: { id }, include: { video: { select: { title: true } } } });

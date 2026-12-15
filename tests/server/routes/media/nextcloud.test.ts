@@ -7,9 +7,11 @@ const storage = vi.hoisted(() => ({ driver: undefined as unknown }));
 
 vi.mock("@/server/lib/token", async (importOriginal) => {
     const actual = await importOriginal<typeof import("@/server/lib/token")>();
+    const { apiTokenCaller } = await import("@tests/mocks/authorize");
+
     return {
         ...actual,
-        authorizeMedia: vi.fn(async () => ({ type: "api-token" as const, role: "admin" as const })),
+        authorizeMedia: vi.fn(async () => apiTokenCaller),
     };
 });
 

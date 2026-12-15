@@ -1,19 +1,20 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/server/lib/token", () => {
-    return {
-        verifyToken: vi.fn(),
-    };
-});
+vi.mock("@/server/lib/token", async (importOriginal) => ({
+    ...await importOriginal<typeof import("@/server/lib/token")>(),
+    verifyOrRenewToken: vi.fn(),
+}));
 
 import { api } from "@/server";
-import { verifyToken } from "@/server/lib/token";
+import { verifyOrRenewToken } from "@/server/lib/token";
+import { builtInRoleId } from "@tests/mocks/authorize";
 
 describe("verifyRouter", () => {
     it("returns 200 when token is valid", async () => {
-        vi.mocked(verifyToken).mockResolvedValueOnce({
+        const adminRoleId = await builtInRoleId("admin");
+        vi.mocked(verifyOrRenewToken).mockResolvedValueOnce({
             userId: "test-user-id",
-            role: "admin",
+            roles: [adminRoleId],
         } as any);
 
         const res = await api("/auth/verify", {
@@ -29,7 +30,8 @@ describe("verifyRouter", () => {
             valid: true,
             decoded: {
                 userId: "test-user-id",
-                role: "admin",
+                permissions: ["videos:review", "team:use", "videos:manage", "admin:access"],
+                roles: [{ id: adminRoleId, name: "admin" }],
             },
         });
     });

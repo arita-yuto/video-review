@@ -7,6 +7,7 @@ const prismaMock = vi.hoisted(() => ({
         update: vi.fn(),
     },
     videoCommentReaction: { findMany: vi.fn(async () => []) },
+    video: { findUnique: vi.fn(async () => ({ folderKey: "folder" })) },
     systemSetting: { findUnique: vi.fn().mockResolvedValue(null) },
     systemSecret: { findUnique: vi.fn().mockResolvedValue(null) },
 }));
@@ -19,10 +20,10 @@ const envMock = vi.hoisted(() => ({
 
 vi.mock("@/server/lib/db", () => ({ prisma: prismaMock }));
 vi.mock("@/server/lib/env", () => ({ env: envMock }));
-vi.mock("@/server/lib/token", async (importOriginal) => ({
-    ...(await importOriginal<typeof import("@/server/lib/token")>()),
-    authorize: vi.fn(async () => ({ type: "api-token", role: "admin" })),
-}));
+vi.mock("@/server/lib/token", async (importOriginal) => {
+    const { withAuthorizePass } = await import("@tests/mocks/authorize");
+    return withAuthorizePass(await importOriginal<typeof import("@/server/lib/token")>());
+});
 
 import { api } from "@/server";
 

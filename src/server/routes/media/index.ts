@@ -5,7 +5,7 @@ import { localRouter } from "@/server/routes/media/local";
 import { nextCloudRouter } from "@/server/routes/media/nextcloud";
 import { downloadRouter } from "@/server/routes/media/download";
 
-const signedInRouter = createRouter(["guest", "viewer", "admin"])
+const signedInRouter = createRouter("videos:review")
     .route("/resolver", resolverRouter)
     .route("/sizes", sizesRouter)
     .route("/download", downloadRouter);

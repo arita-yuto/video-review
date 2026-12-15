@@ -27,8 +27,9 @@ vi.mock("@/server/lib/token", async (importOriginal) => ({
 vi.mock("@/server/lib/storage", () => ({ VideoReviewStorage: { deleteObject: vi.fn(async () => true) } }));
 
 import { api } from "@/server";
+import { jwtCaller } from "@tests/mocks/authorize";
 
-const viewer = (id: string) => ({ type: "jwt" as const, decoded: { id, role: "viewer" } });
+const viewer = (id: string) => jwtCaller("viewer", { id });
 
 function patch(body: object) {
     return api("/comments", {
@@ -65,7 +66,7 @@ describe("comment author", () => {
     });
 
     it("records the caller as the author of a new comment", async () => {
-        authorizeMock.mockResolvedValue({ type: "jwt", decoded: { id: "guest-1", role: "guest" } });
+        authorizeMock.mockResolvedValue(jwtCaller("guest", { id: "guest-1", provider: "guest" }));
 
         const res = await api("/comments", {
             method: "POST",

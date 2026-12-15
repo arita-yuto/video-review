@@ -3,8 +3,9 @@ import { createRouter } from "@/server/lib/openapi/router";
 import { VideoReviewStorage } from "@/server/lib/storage";
 import { getSession } from "@/server/lib/upload-session";
 import { errorResponse } from "@/server/lib/openapi/error-response";
+import { assertGrantedInFolders } from "@/server/lib/videos/role-scope";
 
-export const uploadStatusRouter = createRouter(["admin"])
+export const uploadStatusRouter = createRouter("videos:manage")
     .openapi(createRoute({
         method: "get",
         summary: "Get upload status",
@@ -48,10 +49,13 @@ export const uploadStatusRouter = createRouter(["admin"])
         },
     }), async (c) => {
         const db = c.get("db");
+        const { roles } = c.get("auth");
         const { session_id } = c.req.valid("query");
 
         const session = await getSession(session_id);
         if (session) {
+            assertGrantedInFolders(roles, "videos:manage", [session.folderKey]);
+
             // Local storage moves the file to its final key only once the transfer is complete.
             const hasObject = await VideoReviewStorage.hasObject(session.storageKey);
             const status = hasObject ? ("uploaded" as const) : ("progress" as const);

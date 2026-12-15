@@ -5,6 +5,7 @@ import { UserSchema } from "@/schema/zod";
 import { errorResponse } from "@/server/lib/openapi/error-response";
 import { ServerError } from "@/server/lib/server-error";
 import { MIN_PASSWORD_LENGTH } from "@/lib/auth-types";
+import { revokeSubjectSessions } from "@/server/lib/login/auth-session";
 
 const UpdateProfileBody = z.object({
     userId: z.string().optional(),
@@ -14,7 +15,7 @@ const UpdateProfileBody = z.object({
     currentPass: z.string().optional(),
 });
 
-export const userRouter = createRouter(["viewer", "admin"])
+export const userRouter = createRouter("team:use")
     .openapi(createRoute({
         method: "patch",
         summary: "Update Profile",
@@ -33,7 +34,7 @@ export const userRouter = createRouter(["viewer", "admin"])
                 description: "Profile update successfully",
                 content: {
                     "application/json": {
-                        schema: UserSchema,
+                        schema: UserSchema.omit({ role: true }),
                     },
                 },
             },
@@ -68,6 +69,7 @@ export const userRouter = createRouter(["viewer", "admin"])
                     ...(email ? { email } : {}),
                     ...(displayName ? { displayName } : {}),
                 },
+                omit: { role: true },
             });
 
             if (pass) {
@@ -91,5 +93,10 @@ export const userRouter = createRouter(["viewer", "admin"])
 
             return user;
         });
+
+        if (pass) {
+            await revokeSubjectSessions(userId, c.req.raw);
+        }
+
         return c.json(updated, 200);
     });

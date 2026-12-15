@@ -10,17 +10,36 @@ const prismaMock = vi.hoisted(() => ({
     identity: {
         updateMany: vi.fn(),
     },
+    authSession: {
+        deleteMany: vi.fn(),
+    },
 }));
 
 const authorizeMock = vi.hoisted(() => vi.fn());
+const allRolesMock = vi.hoisted(() => vi.fn());
+const setUserRolesMock = vi.hoisted(() => vi.fn());
 
 vi.mock("@/server/lib/db", () => ({ prisma: prismaMock }));
 vi.mock("@/server/lib/token", async (importOriginal) => ({
     ...(await importOriginal<typeof import("@/server/lib/token")>()),
     authorize: authorizeMock,
 }));
+vi.mock("@/server/lib/roles/find-roles", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/server/lib/roles/find-roles")>()),
+    allRoles: allRolesMock,
+}));
+vi.mock("@/server/lib/roles/user-roles", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/server/lib/roles/user-roles")>()),
+    setUserRoles: setUserRolesMock,
+}));
 
 import { api } from "@/server";
+import { builtInRoles, jwtCaller } from "@tests/mocks/authorize";
+
+const VIEWER = { ...builtInRoles.viewer, id: "role-viewer" };
+const ADMIN = { ...builtInRoles.admin, id: "role-admin" };
+const GUEST = { ...builtInRoles.guest, id: "role-guest" };
+const QA = { ...builtInRoles.viewer, id: "role-qa", name: "qa" };
 
 function importRequest(csv: string) {
     return api("/admin/users/import", {
@@ -34,16 +53,17 @@ function createdUsers() {
     return prismaMock.user.create.mock.calls.map(([{ data }]) => ({
         email: data.email,
         displayName: data.displayName,
-        role: data.role,
+        roles: data.roles,
     }));
 }
 
 describe("POST /users/import", () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        authorizeMock.mockResolvedValue({ type: "jwt", decoded: { id: "admin-1", role: "admin" } });
+        authorizeMock.mockResolvedValue(jwtCaller("admin", { id: "admin-1" }));
+        allRolesMock.mockResolvedValue([VIEWER, ADMIN, GUEST]);
         prismaMock.user.findMany.mockResolvedValue([]);
-        prismaMock.user.create.mockImplementation((args: unknown) => args);
+        prismaMock.user.create.mockImplementation(async ({ data }: { data: { email: string } }) => ({ id: `new-${data.email}` }));
         prismaMock.$transaction.mockImplementation(async (write: (tx: typeof prismaMock) => Promise<void>) => write(prismaMock));
     });
 
@@ -58,9 +78,10 @@ describe("POST /users/import", () => {
         expect(await res.json()).toEqual({ created: 2, updated: 0 });
         expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
         expect(createdUsers()).toEqual([
-            { email: "kita@example.com", displayName: "Kita", role: "viewer" },
-            { email: "ryo@example.com", displayName: "Ryo", role: "admin" },
+            { email: "kita@example.com", displayName: "Kita", roles: { connect: { name: "viewer" } } },
+            { email: "ryo@example.com", displayName: "Ryo", roles: { connect: { name: "viewer" } } },
         ]);
+        expect(setUserRolesMock.mock.calls).toEqual([["new-ryo@example.com", [ADMIN.id], prismaMock]]);
     });
 
     it("reads the cells missing at the end of a short row as empty, and refuses a row with extra cells", async () => {
@@ -79,7 +100,7 @@ describe("POST /users/import", () => {
         ].join("\n"));
 
         expect(short.status).toBe(200);
-        expect(createdUsers()).toEqual([{ email: "kita@example.com", displayName: "Kita", role: "viewer" }]);
+        expect(createdUsers()).toEqual([{ email: "kita@example.com", displayName: "Kita", roles: { connect: { name: "viewer" } } }]);
     });
 
     it("creates nobody when any row is wrong, and names each row, column and reason", async () => {
@@ -135,7 +156,7 @@ describe("POST /users/import", () => {
 
     it("moves the password login to the new email when a row changes it", async () => {
         prismaMock.user.findMany.mockResolvedValueOnce([
-            { id: "user-1", displayName: "Kita", email: "old@example.com", role: "viewer", active: true },
+            { id: "user-1", displayName: "Kita", email: "old@example.com", roles: [VIEWER], active: true },
         ]);
 
         const res = await importRequest([
@@ -152,14 +173,36 @@ describe("POST /users/import", () => {
 
     it("changes nothing when the exported file is imported as it is", async () => {
         prismaMock.user.findMany.mockResolvedValue([
-            { id: "user-1", displayName: "=cmd", email: "a@example.com", role: "admin", active: true },
-            { id: "user-2", displayName: "'-x", email: "b@example.com", role: "viewer", active: false },
+            { id: "user-1", displayName: "=cmd", email: "a@example.com", roles: [ADMIN], active: true },
+            { id: "user-2", displayName: "'-x", email: "b@example.com", roles: [VIEWER], active: false },
+            { id: "user-3", displayName: "Nijika", email: "c@example.com", roles: [VIEWER, QA], active: true },
         ]);
+        allRolesMock.mockResolvedValue([VIEWER, ADMIN, GUEST, QA]);
 
         const exported = await (await api("/admin/users/export")).text();
+        expect(exported).toContain("\"viewer,qa\"");
         const res = await importRequest(exported);
 
         expect(res.status).toBe(200);
         expect(await res.json()).toEqual({ created: 0, updated: 0 });
+        expect(setUserRolesMock).not.toHaveBeenCalled();
+    });
+
+    it("ends the sessions of a user whose row sets a new password, and of nobody else", async () => {
+        prismaMock.user.findMany.mockResolvedValue([
+            { id: "user-1", displayName: "Kita", email: "kita@example.com", roles: [VIEWER], active: true },
+            { id: "user-2", displayName: "Ryo", email: "ryo@example.com", roles: [VIEWER], active: true },
+        ]);
+
+        const res = await importRequest([
+            "id,name,email,pass,role,active",
+            "user-1,Kita,kita@example.com,new-secret,viewer,true",
+            "user-2,Ryo renamed,ryo@example.com,,viewer,true",
+        ].join("\n"));
+
+        expect(res.status).toBe(200);
+        expect(await res.json()).toEqual({ created: 0, updated: 2 });
+        expect(prismaMock.authSession.deleteMany).toHaveBeenCalledTimes(1);
+        expect(prismaMock.authSession.deleteMany).toHaveBeenCalledWith({ where: { subjectId: "user-1" } });
     });
 });

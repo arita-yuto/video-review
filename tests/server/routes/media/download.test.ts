@@ -18,7 +18,7 @@ vi.mock("@/server/lib/storage", () => ({
 }));
 
 import { authorize } from "@/server/lib/token";
-import { authorizeAs } from "@tests/mocks/authorize";
+import { apiTokenCaller, authorizeAs, jwtCaller } from "@tests/mocks/authorize";
 import { api } from "@/server";
 
 describe("media downloadRouter (DB)", () => {
@@ -54,7 +54,7 @@ describe("media downloadRouter (DB)", () => {
     });
 
     it("serves the latest non-deleted revision when videoRevId is omitted", async () => {
-        authorizeAs({ type: "api-token", role: "admin" });
+        authorizeAs(apiTokenCaller);
         mocks.download.mockResolvedValueOnce(new Response("video-bytes"));
 
         const res = await api(`/media/download?videoId=${videoId}`, { method: "GET" });
@@ -64,13 +64,13 @@ describe("media downloadRouter (DB)", () => {
     });
 
     it("does not let guests download", async () => {
-        authorizeAs({ type: "jwt", decoded: { role: "guest" } });
+        authorizeAs(jwtCaller("guest"));
         mocks.download.mockClear();
 
         const res = await api(`/media/download?videoId=${videoId}`, { method: "GET" });
 
         expect(res.status).toBe(403);
         expect(mocks.download).not.toHaveBeenCalled();
-        expect(vi.mocked(authorize).mock.lastCall?.[1]).not.toContain("guest");
+        expect(vi.mocked(authorize).mock.lastCall?.[1]).toBe("team:use");
     });
 });

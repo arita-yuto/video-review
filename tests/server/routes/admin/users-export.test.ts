@@ -15,14 +15,15 @@ vi.mock("@/server/lib/token", async (importOriginal) => ({
 }));
 
 import { api } from "@/server";
+import { jwtCaller } from "@tests/mocks/authorize";
 
 describe("GET /users/export", () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        authorizeMock.mockResolvedValue({ type: "jwt", decoded: { id: "admin-1", role: "admin" } });
+        authorizeMock.mockResolvedValue(jwtCaller("admin", { id: "admin-1" }));
         prismaMock.user.findMany.mockResolvedValue([
-            { id: "user-1", displayName: "Kita", email: "kita@example.com", role: "admin", active: true },
-            { id: "user-2", displayName: "Yamada, Ryo", email: "ryo@example.com", role: "viewer", active: false },
+            { id: "user-1", displayName: "Kita", email: "kita@example.com", roles: [{ name: "admin" }], active: true },
+            { id: "user-2", displayName: "Yamada, Ryo", email: "ryo@example.com", roles: [{ name: "viewer" }], active: false },
         ]);
     });
 

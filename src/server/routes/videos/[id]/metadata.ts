@@ -1,7 +1,7 @@
 import { createRoute } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { z } from "zod";
-import { authorize } from "@/server/lib/token";
+import { authorizeRevision } from "@/server/lib/videos/guest-access";
 import { ServerError } from "@/server/lib/server-error";
 import { ContentfulStatusCode } from "hono/utils/http-status";
 import { randomUUID } from "crypto";
@@ -72,9 +72,9 @@ export const metaDataRouter = createRouter()
         },
     }), async (c) => {
         const db = c.get("db");
-        await authorize(c.req.raw, ["admin"]);
+        const id = c.req.param("id") as string;
+        await authorizeRevision(c.req.raw, "videos:manage", id);
 
-        const id = c.req.param("id");
         const body = c.req.valid("json");
         const { tags, summary } = body;
 
@@ -119,8 +119,9 @@ export const metaDataRouter = createRouter()
         },
     }), async (c) => {
         const db = c.get("db");
+        const id = c.req.param("id") as string;
         try {
-            await authorize(c.req.raw, ["admin"]);
+            await authorizeRevision(c.req.raw, "videos:manage", id);
         } catch (e) {
             if (e instanceof ServerError) {
                 return c.json({ error: e.message }, e.status as ContentfulStatusCode);
@@ -128,7 +129,6 @@ export const metaDataRouter = createRouter()
             return c.json({ error: "unauthorized" }, { status: 401 });
         }
 
-        const id = c.req.param("id");
         const body = c.req.valid("json");
         const { events } = body;
 

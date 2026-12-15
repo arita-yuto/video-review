@@ -8,6 +8,10 @@ const oauthMock = vi.hoisted(() => ({
 }));
 
 vi.mock("@/server/lib/login/oauth", () => oauthMock);
+vi.mock("@/server/lib/login/auth-session", async (importOriginal) => ({
+    ...await importOriginal<typeof import("@/server/lib/login/auth-session")>(),
+    createAuthSession: vi.fn(),
+}));
 
 import { api } from "@/server";
 import { ServerError } from "@/server/lib/server-error";

@@ -11,10 +11,12 @@ const prismaMock = vi.hoisted(() => ({
 
 vi.mock("@/server/lib/db", () => ({ prisma: prismaMock }));
 
-// Keep roleOf real; force the login gate to resolve as a guest.
+// Force the login gate to resolve as a guest.
 vi.mock("@/server/lib/token", async (importOriginal) => {
     const actual = await importOriginal<typeof import("@/server/lib/token")>();
-    const guest = { type: "jwt" as const, decoded: { role: "guest" } };
+    const { jwtCaller } = await import("@tests/mocks/authorize");
+    const guest = jwtCaller("guest");
+
     return {
         ...actual,
         authorize: vi.fn(async () => guest),
@@ -74,6 +76,6 @@ describe("guest media enforcement", () => {
         const res = await api("/media/resolver/thumbnails/vid-1/thumb.png");
 
         expect(res.status).toBe(403);
-        expect(prismaMock.video.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "vid-1", AND: [{ guestVisible: true }] } }));
+        expect(prismaMock.video.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "vid-1", AND: [{ OR: [{ folderKey: { in: [] } }, { guestVisible: true }] }] } }));
     });
 });

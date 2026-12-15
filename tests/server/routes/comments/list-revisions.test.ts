@@ -9,13 +9,16 @@ const prismaMock = vi.hoisted(() => ({
     },
     videoCommentReaction: { findMany: vi.fn(async () => []) },
 }));
-const authorizeMock = vi.hoisted(() => vi.fn(async () => ({ type: "jwt" as const, decoded: { id: "viewer-1", role: "viewer" } })));
 
 vi.mock("@/server/lib/db", () => ({ prisma: prismaMock }));
-vi.mock("@/server/lib/token", async (importOriginal) => ({
-    ...(await importOriginal<typeof import("@/server/lib/token")>()),
-    authorize: authorizeMock,
-}));
+vi.mock("@/server/lib/token", async (importOriginal) => {
+    const { jwtCaller } = await import("@tests/mocks/authorize");
+
+    return {
+        ...(await importOriginal<typeof import("@/server/lib/token")>()),
+        authorize: vi.fn(async () => jwtCaller("viewer", { id: "viewer-1" })),
+    };
+});
 vi.mock("@/server/lib/storage", () => ({ VideoReviewStorage: { deleteObject: vi.fn(async () => true) } }));
 
 import { api } from "@/server";

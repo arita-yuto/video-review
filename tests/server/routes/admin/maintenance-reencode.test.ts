@@ -11,6 +11,7 @@ vi.mock("@/server/lib/token", async (importOriginal) => {
 
 import { authorize } from "@/server/lib/token";
 import { api } from "@/server";
+import { apiTokenCaller } from "@tests/mocks/authorize";
 
 const videoIds: string[] = [];
 
@@ -61,7 +62,7 @@ function reencodeRequest(videoId: string) {
 
 describe("POST /video/reencode", () => {
     beforeEach(() => {
-        vi.mocked(authorize).mockResolvedValue({ type: "api-token", role: "admin" } as never);
+        vi.mocked(authorize).mockResolvedValue(apiTokenCaller);
     });
 
     afterAll(async () => {

@@ -18,7 +18,7 @@ vi.mock("@/server/lib/storage", () => ({
 }));
 
 import { authorize } from "@/server/lib/token";
-import { authorizeAs } from "@tests/mocks/authorize";
+import { apiTokenCaller, authorizeAs } from "@tests/mocks/authorize";
 import { api } from "@/server";
 
 const createdVideoIds: string[] = [];
@@ -100,7 +100,7 @@ describe("videos upload finishRouter (DB)", () => {
     });
 
     it("returns 400 when session_id is missing", async () => {
-        authorizeAs({ type: "api-token", role: "admin" });
+        authorizeAs(apiTokenCaller);
 
         const res = await api("/videos/upload/finish", {
             method: "POST",
@@ -111,7 +111,7 @@ describe("videos upload finishRouter (DB)", () => {
     });
 
     it("returns 400 when upload session does not exist", async () => {
-        authorizeAs({ type: "api-token", role: "admin" });
+        authorizeAs(apiTokenCaller);
 
         const res = await api(`/videos/upload/finish?session_id=${randomUUID()}`, {
             method: "POST",
@@ -122,7 +122,7 @@ describe("videos upload finishRouter (DB)", () => {
     });
 
     it("returns 409 and keeps the video unpublished when the file is not in storage", async () => {
-        authorizeAs({ type: "api-token", role: "admin" });
+        authorizeAs(apiTokenCaller);
         mocks.hasObject.mockResolvedValue(false);
 
         const title = `Upload Finish ${randomUUID().slice(0, 8)}`;
@@ -162,7 +162,7 @@ describe("videos upload finishRouter (DB)", () => {
     });
 
     it("creates revision, publishes video, and deletes upload session", async () => {
-        authorizeAs({ type: "api-token", role: "admin" });
+        authorizeAs(apiTokenCaller);
 
         const title = `Upload Finish ${randomUUID().slice(0, 8)}`;
         const folderKey = `upload-tests-${randomUUID().slice(0, 8)}`;

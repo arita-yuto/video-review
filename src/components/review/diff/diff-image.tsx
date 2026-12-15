@@ -10,8 +10,7 @@ import { Slider } from "@/ui/slider";
 import { Switch } from "@/ui/switch";
 import { Spinner } from "@/ui/spinner";
 import { cn, formatTime } from "@/lib/utils";
-import { isGuest } from "@/lib/role";
-import { useAuthStore } from "@/components/stores/auth-store";
+import { useCan } from "@/components/hooks/use-can";
 import { usePlayback, usePlaybackStoreApi } from "@/components/review/stores/playback-store";
 import { useDiffViewStore } from "@/components/review/diff/stores/diff-view-store";
 import { useDiffImage } from "./use-diff-image";
@@ -84,7 +83,7 @@ function DiffImageControls({ canvasRef, saveable, fileName }: {
     fileName: string,
 }) {
     const t = useTranslations("revision-diff-view");
-    const role = useAuthStore((s) => s.role);
+    const canUseTeam = useCan("team:use");
     const playback = usePlaybackStoreApi();
     const diffThreshold = useDiffViewStore((s) => s.diffThreshold);
     const diffBaseOpacity = useDiffViewStore((s) => s.diffBaseOpacity);
@@ -107,8 +106,8 @@ function DiffImageControls({ canvasRef, saveable, fileName }: {
         <>
             <SettingSlider label={t("threshold")} value={diffThreshold} min={1} max={100} step={1} onCommit={setDiffThreshold} />
             <SettingSlider label={t("base")} value={diffBaseOpacity} min={0} max={1} step={0.05} onCommit={setDiffBaseOpacity} />
-            {/* Guests watch only; saving images would take the footage out. */}
-            {!isGuest(role) && (
+            {/* Without team:use a person watches only; saving images would take the footage out. */}
+            {canUseTeam && (
                 <Button size="icon-sm" aria-label={t("saveDiffImage")} disabled={!saveable} onClick={save}>
                     <FontAwesomeIcon icon={faCamera} />
                 </Button>

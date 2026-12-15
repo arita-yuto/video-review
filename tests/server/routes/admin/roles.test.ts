@@ -1,0 +1,187 @@
+import { afterAll, describe, expect, it, vi } from "vitest";
+import { randomUUID } from "node:crypto";
+import { prisma } from "@/server/lib/db";
+import { api } from "@/server";
+
+vi.mock("@/server/lib/token", async (importOriginal) => {
+    const { withAuthorizePass } = await import("@tests/mocks/authorize");
+    return withAuthorizePass(await importOriginal<typeof import("@/server/lib/token")>());
+});
+
+const unique = randomUUID().slice(0, 8);
+const createdRoleNames: string[] = [];
+const createdUserIds: string[] = [];
+const createdVideoIds: string[] = [];
+
+function send(method: "POST" | "PATCH" | "DELETE", path: string, body?: unknown) {
+    return api(`/admin/roles${path}`, {
+        method,
+        headers: { "content-type": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body),
+    });
+}
+
+async function createVideo(folderKey: string) {
+    const id = randomUUID();
+    createdVideoIds.push(id);
+
+    await prisma.video.create({
+        data: {
+            id,
+            title: `Role folder video ${unique}`,
+            folderKey,
+            deleted: false,
+        },
+    });
+}
+
+async function createRole(label: string) {
+    const name = `${label}-${unique}`;
+    createdRoleNames.push(name);
+
+    const res = await send("POST", "", { name, permissions: ["videos:review", "videos:manage"], allFolders: true, folders: [], exactFolders: [] });
+    expect(res.status).toBe(200);
+
+    return await res.json() as { id: string; name: string };
+}
+
+describe("admin rolesRouter (DB)", () => {
+    afterAll(async () => {
+        await prisma.user.deleteMany({ where: { id: { in: createdUserIds } } });
+        await prisma.role.deleteMany({ where: { name: { in: createdRoleNames } } });
+        await prisma.video.deleteMany({ where: { id: { in: createdVideoIds } } });
+    });
+
+    it("refuses to change or delete a built-in role", async () => {
+        const admin = await prisma.role.findUniqueOrThrow({ where: { name: "admin" } });
+
+        const patched = await send("PATCH", `/${admin.id}`, { permissions: ["videos:review"] });
+        const deleted = await send("DELETE", `/${admin.id}`);
+
+        expect(patched.status).toBe(403);
+        expect(deleted.status).toBe(403);
+        expect((await prisma.role.findUnique({ where: { name: "admin" } }))?.permissions)
+            .toEqual(["videos:review", "team:use", "videos:manage", "admin:access"]);
+    });
+
+    it("never stores a role without videos:review", async () => {
+        const name = `no-review-${unique}`;
+        createdRoleNames.push(name);
+
+        const created = await send("POST", "", { name, permissions: ["videos:manage"], allFolders: true, folders: [], exactFolders: [] });
+
+        expect(created.status).toBe(400);
+        expect(await prisma.role.findUnique({ where: { name } })).toBeNull();
+
+        const role = await createRole("keeps-review");
+
+        const patched = await send("PATCH", `/${role.id}`, { permissions: ["team:use"] });
+
+        expect(patched.status).toBe(400);
+        expect((await prisma.role.findUnique({ where: { id: role.id } }))?.permissions).toEqual(["videos:review", "videos:manage"]);
+    });
+
+    it("refuses to delete a role that a user still holds", async () => {
+        const role = await createRole("held");
+        const user = await prisma.user.create({
+            data: { displayName: `Role holder ${unique}`, roles: { connect: { id: role.id } } },
+        });
+        createdUserIds.push(user.id);
+
+        const held = await send("DELETE", `/${role.id}`);
+
+        expect(held.status).toBe(409);
+        expect(await prisma.role.findUnique({ where: { id: role.id }, include: { users: { select: { id: true } } } }))
+            .toMatchObject({ id: role.id, users: [{ id: user.id }] });
+
+        await prisma.user.update({ where: { id: user.id }, data: { roles: { disconnect: { id: role.id } } } });
+
+        const free = await send("DELETE", `/${role.id}`);
+
+        expect(free.status).toBe(200);
+        expect(await prisma.role.findUnique({ where: { id: role.id } })).toBeNull();
+    });
+
+    it("keeps a folder's own videos apart from the folders that include what is under them", async () => {
+        const parent = `own-videos-${unique}`;
+        await createVideo(parent);
+        await createVideo(`${parent}/a`);
+        await createVideo(`${parent}/b`);
+
+        const name = `own-videos-${unique}`;
+        createdRoleNames.push(name);
+
+        const created = await send("POST", "", {
+            name,
+            permissions: ["videos:review"],
+            allFolders: false,
+            folders: [`${parent}/a`],
+            exactFolders: [parent],
+        });
+
+        expect(created.status).toBe(200);
+        expect(await prisma.role.findUnique({ where: { name }, select: { folders: true, exactFolders: true } }))
+            .toEqual({ folders: [`${parent}/a`], exactFolders: [parent] });
+    });
+
+    it("refuses a folder that does not exist, and stores nothing", async () => {
+        const missing = `missing-folder-${unique}`;
+
+        const inFoldersName = `missing-in-folders-${unique}`;
+        const inExactFoldersName = `missing-in-exact-folders-${unique}`;
+        createdRoleNames.push(inFoldersName, inExactFoldersName);
+
+        const inFolders = await send("POST", "", {
+            name: inFoldersName,
+            permissions: ["videos:review"],
+            allFolders: false,
+            folders: [missing],
+            exactFolders: [],
+        });
+
+        expect(inFolders.status).toBe(400);
+        expect(await prisma.role.findUnique({ where: { name: inFoldersName } })).toBeNull();
+
+        const inExactFolders = await send("POST", "", {
+            name: inExactFoldersName,
+            permissions: ["videos:review"],
+            allFolders: false,
+            folders: [],
+            exactFolders: [missing],
+        });
+
+        expect(inExactFolders.status).toBe(400);
+        expect(await prisma.role.findUnique({ where: { name: inExactFoldersName } })).toBeNull();
+    });
+
+    it("drops a folder that no longer exists when the role is saved, and keeps the rest", async () => {
+        const parent = `drops-parent-${unique}`;
+        const single = `drops-single-${unique}`;
+        await createVideo(parent);
+        await createVideo(`${parent}/a`);
+        await createVideo(`${parent}/gone`);
+        await createVideo(single);
+
+        const name = `drops-gone-${unique}`;
+        createdRoleNames.push(name);
+
+        const created = await send("POST", "", {
+            name,
+            permissions: ["videos:review"],
+            allFolders: false,
+            folders: [`${parent}/a`, `${parent}/gone`],
+            exactFolders: [parent, single],
+        });
+        expect(created.status).toBe(200);
+
+        const role = await created.json() as { id: string };
+
+        await prisma.video.deleteMany({ where: { folderKey: { in: [`${parent}/gone`, single] } } });
+
+        const saved = await send("PATCH", `/${role.id}`, { name });
+
+        expect(saved.status).toBe(200);
+        expect(await prisma.role.findUnique({ where: { id: role.id }, select: { folders: true, exactFolders: true } }))
+            .toEqual({ folders: [`${parent}/a`], exactFolders: [parent] });
+    });
+});

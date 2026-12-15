@@ -1,6 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
-import { authorize } from "@/server/lib/token";
+import { authorize, type AuthIdentity } from "@/server/lib/token";
+import { assertGrantedInFolders } from "@/server/lib/videos/role-scope";
 import { ServerError } from "@/server/lib/server-error";
 import { deleteSession, getSession } from "@/server/lib/upload-session";
 import { errorResponse } from "@/server/lib/openapi/error-response";
@@ -31,8 +32,9 @@ export const finishRouter = createRouter()
         },
     }), async (c) => {
         const db = c.get("db");
+        let auth: AuthIdentity;
         try {
-            await authorize(c.req.raw, ["admin"]);
+            auth = await authorize(c.req.raw, "videos:manage");
         } catch (e) {
             if (e instanceof ServerError) {
                 return c.json({ error: e.message }, e.status as 401 | 403 | 500);
@@ -46,6 +48,8 @@ export const finishRouter = createRouter()
         if (!session) {
             return c.json({ error: "missing session" }, 400);
         }
+
+        assertGrantedInFolders(auth.roles, "videos:manage", [session.folderKey]);
 
         const title = session.title
         const folderKey = session.folderKey

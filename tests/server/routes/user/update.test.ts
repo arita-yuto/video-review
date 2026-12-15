@@ -13,6 +13,9 @@ const prismaMock = vi.hoisted(() => ({
         findFirst: vi.fn(),
         update: vi.fn(),
     },
+    authSession: {
+        deleteMany: vi.fn(),
+    },
 }));
 
 const authorizeMock = vi.hoisted(() => vi.fn());
@@ -24,6 +27,7 @@ vi.mock("@/server/lib/token", async (importOriginal) => ({
 }));
 
 import { api } from "@/server";
+import { jwtCaller } from "@tests/mocks/authorize";
 
 function updateRequest(body: unknown) {
     return api("/user/update", {
@@ -55,7 +59,7 @@ describe("PATCH /update", () => {
     });
 
     it("refuses to update another user's profile", async () => {
-        authorizeMock.mockResolvedValue({ type: "jwt", decoded: { id: "user-a", role: "viewer" } });
+        authorizeMock.mockResolvedValue(jwtCaller("viewer", { id: "user-a" }));
 
         const res = await updateRequest({ userId: "user-b", displayName: "hijacked" });
 
@@ -65,7 +69,7 @@ describe("PATCH /update", () => {
     });
 
     it("updates the caller's own profile", async () => {
-        authorizeMock.mockResolvedValue({ type: "jwt", decoded: { id: "user-a", role: "viewer" } });
+        authorizeMock.mockResolvedValue(jwtCaller("viewer", { id: "user-a" }));
 
         const res = await updateRequest({ userId: "user-a", displayName: "A renamed" });
 
@@ -78,7 +82,7 @@ describe("PATCH /update", () => {
     });
 
     it("changes the password on the 'password' identity after verifying the current one", async () => {
-        authorizeMock.mockResolvedValue({ type: "jwt", decoded: { id: "user-a", role: "viewer" } });
+        authorizeMock.mockResolvedValue(jwtCaller("viewer", { id: "user-a" }));
         const currentHash = await bcrypt.hash("old-pass", 10);
         prismaMock.identity.findFirst.mockResolvedValue({ id: "identity-a", secretHash: currentHash });
         prismaMock.identity.update.mockResolvedValue({});
@@ -99,7 +103,7 @@ describe("PATCH /update", () => {
     });
 
     it("rejects a wrong current password without writing", async () => {
-        authorizeMock.mockResolvedValue({ type: "jwt", decoded: { id: "user-a", role: "viewer" } });
+        authorizeMock.mockResolvedValue(jwtCaller("viewer", { id: "user-a" }));
         const currentHash = await bcrypt.hash("old-pass", 10);
         prismaMock.identity.findFirst.mockResolvedValue({ id: "identity-a", secretHash: currentHash });
 
@@ -110,7 +114,7 @@ describe("PATCH /update", () => {
     });
 
     it("rejects a password change that omits the current password", async () => {
-        authorizeMock.mockResolvedValue({ type: "jwt", decoded: { id: "user-a", role: "viewer" } });
+        authorizeMock.mockResolvedValue(jwtCaller("viewer", { id: "user-a" }));
         prismaMock.identity.findFirst.mockResolvedValue({ id: "identity-a", secretHash: await bcrypt.hash("old-pass", 10) });
 
         const res = await updateRequest({ userId: "user-a", pass: "new-pass-123" });

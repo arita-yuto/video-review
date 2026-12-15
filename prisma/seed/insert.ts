@@ -83,7 +83,7 @@ export async function insertUser(prisma: PrismaClient, displayName: string): Pro
             email,
             displayName,
             avatarPath: `/avatars/${displayName}.png`,
-            role: "admin",
+            roles: { connect: { name: "admin" } },
             identities: {
                 create: {
                     id: randomUUID(),

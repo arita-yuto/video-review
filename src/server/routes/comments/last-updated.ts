@@ -28,7 +28,7 @@ export const lastUpdatedRouter = createRouter()
         if (!videoId) {
             return c.json({ error: "missing videoId" }, 400);
         }
-        await authorizeVideo(c.req.raw, ["guest", "viewer", "admin"], videoId);
+        await authorizeVideo(c.req.raw, "videos:review", videoId);
         if (!email) {
             return c.json({ error: "missing email" }, 400);
         }

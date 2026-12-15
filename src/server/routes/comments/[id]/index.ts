@@ -12,7 +12,7 @@ import { assertRoleCanSeeComment, findComment } from "@/server/lib/videos/guest-
 
 const router = createRouter();
 
-// Every route under :id is about this comment's video, so a guest is held to its guestVisible flag here once.
+// Every route under :id is about this comment's video, so the caller is held to the videos they may read here once.
 router.use("*", createMiddleware<RouterEnv>(async (c, next) => {
     await assertRoleCanSeeComment(c.req.param("id") as string, c.get("auth"));
     await next();

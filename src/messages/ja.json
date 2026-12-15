@@ -310,6 +310,7 @@
         "sections": {
             "general": "General",
             "users": "Users",
+            "roles": "Roles",
             "apiToken": "API Token",
             "integrations": "Integrations",
             "videos": "Videos"
@@ -333,17 +334,13 @@
             "columns": {
                 "displayName": "表示名",
                 "email": "Email",
-                "role": "権限",
+                "role": "Role",
                 "createdAt": "作成日",
                 "actions": "操作",
                 "active": "Active"
             },
-            "roles": {
-                "viewer": "Viewer",
-                "admin": "Admin"
-            },
+            "rolesLabel": "{name} の Role",
             "loadFailed": "ユーザーの取得に失敗しました",
-            "updateFailed": "権限の更新に失敗しました",
             "create": {
                 "title": "ユーザーを作成",
                 "displayName": "表示名",
@@ -382,6 +379,37 @@
             "created": "ユーザーを作成しました",
             "activeLabel": "{name} のログインを許可",
             "activeFailed": "ログインの許可の切り替えに失敗しました"
+        },
+        "roles": {
+            "columns": {
+                "name": "名前",
+                "permissions": "Permissions",
+                "accessFolders": "Access folders",
+                "actions": "操作"
+            },
+            "builtIn": {
+                "admin": "Admin",
+                "viewer": "Viewer",
+                "guest": "Guest"
+            },
+            "permissions": {
+                "review": { "label": "Review", "covers": "視聴、コメント、お絵かき" },
+                "team": { "label": "Team", "covers": "チケット、ダウンロード、AI チャット、MCP" },
+                "manage": { "label": "Manage", "covers": "タイトル、タグ、移動、アップロード" },
+                "admin": { "label": "Admin", "covers": "設定とユーザー" }
+            },
+            "allFolders": "All folders",
+            "guestFolders": "Guestに公開の動画",
+            "noFolders": "フォルダなし",
+            "folderVideos": "このフォルダの動画",
+            "newRole": "Role を追加",
+            "name": "Role 名",
+            "editFolders": "フォルダを編集",
+            "editFoldersLabel": "{name} のフォルダを編集",
+            "delete": "Delete",
+            "deleteLabel": "{name} を削除",
+            "submit": "OK",
+            "cancel": "キャンセル"
         },
         "apiToken": {
             "description": "REST API や maintenance で使用するトークンです",

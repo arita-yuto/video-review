@@ -56,7 +56,7 @@ export const bootstrapRouter = createRouter()
             data: {
                 email,
                 displayName: "admin",
-                role: "admin",
+                roles: { connect: { name: "admin" } },
                 identities: {
                     create: {
                         provider: "password",

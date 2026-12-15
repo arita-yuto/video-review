@@ -12,13 +12,17 @@ const root = path.join(os.tmpdir(), `videoreview-tus-route-${randomUUID()}`);
 fs.mkdirSync(root, { recursive: true });
 const driver = new LocalDriver(root);
 
-vi.mock("@/server/lib/token", () => ({ authorize: vi.fn() }));
+vi.mock("@/server/lib/token", async (importOriginal) => ({
+    ...await importOriginal<typeof import("@/server/lib/token")>(),
+    authorize: vi.fn(),
+}));
 vi.mock("@/server/lib/storage", () => ({
     VideoReviewStorage: { getDriver: () => driver },
 }));
 
 import { authorize } from "@/server/lib/token";
 import { app } from "@/server";
+import { apiTokenCaller } from "@tests/mocks/authorize";
 import { TUS_PATH } from "@/server/lib/storage/tus/server";
 
 const payload = Buffer.from(Array.from({ length: 250_000 }, (_, i) => i % 251));
@@ -49,7 +53,7 @@ function create(sessionId: string, size: number) {
 }
 
 beforeEach(() => {
-    vi.mocked(authorize).mockResolvedValue({ type: "api-token", role: "admin" } as never);
+    vi.mocked(authorize).mockResolvedValue(apiTokenCaller);
 });
 
 afterAll(async () => {
