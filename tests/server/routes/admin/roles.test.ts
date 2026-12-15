@@ -61,7 +61,7 @@ describe("admin rolesRouter (DB)", () => {
         expect(patched.status).toBe(403);
         expect(deleted.status).toBe(403);
         expect((await prisma.role.findUnique({ where: { name: "admin" } }))?.permissions)
-            .toEqual(["videos:review", "team:use", "videos:manage", "admin:access", "super:admin"]);
+            .toEqual(["videos:review", "team:use", "videos:manage", "comments:manage", "super:admin"]);
     });
 
     it("never stores a role without videos:review", async () => {
@@ -104,8 +104,25 @@ describe("admin rolesRouter (DB)", () => {
         expect((await prisma.role.findUnique({ where: { id: role.id } }))?.permissions).toEqual(["videos:review", "videos:manage"]);
     });
 
-    it("stores a custom role that holds admin:access in every folder", async () => {
+    it("stores a custom role that holds comments:manage in every folder", async () => {
         const name = `comment-manager-${unique}`;
+        createdRoleNames.push(name);
+
+        const created = await send("POST", "", {
+            name,
+            permissions: ["videos:review", "comments:manage"],
+            allFolders: true,
+            folders: [],
+            exactFolders: [],
+        });
+
+        expect(created.status).toBe(200);
+        expect(await prisma.role.findUnique({ where: { name }, select: { permissions: true, allFolders: true } }))
+            .toEqual({ permissions: ["videos:review", "comments:manage"], allFolders: true });
+    });
+
+    it("refuses a permission name outside PERMISSIONS, and stores nothing", async () => {
+        const name = `old-permission-name-${unique}`;
         createdRoleNames.push(name);
 
         const created = await send("POST", "", {
@@ -116,9 +133,15 @@ describe("admin rolesRouter (DB)", () => {
             exactFolders: [],
         });
 
-        expect(created.status).toBe(200);
-        expect(await prisma.role.findUnique({ where: { name }, select: { permissions: true, allFolders: true } }))
-            .toEqual({ permissions: ["videos:review", "admin:access"], allFolders: true });
+        expect(created.status).toBe(400);
+        expect(await prisma.role.findUnique({ where: { name } })).toBeNull();
+
+        const role = await createRole("keeps-current-names");
+
+        const patched = await send("PATCH", `/${role.id}`, { permissions: ["videos:review", "admin:access"] });
+
+        expect(patched.status).toBe(400);
+        expect((await prisma.role.findUnique({ where: { id: role.id } }))?.permissions).toEqual(["videos:review", "videos:manage"]);
     });
 
     it("refuses to delete a role that a user still holds", async () => {

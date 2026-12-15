@@ -10,7 +10,7 @@ export const builtInRoles = {
     admin: {
         id: "admin",
         name: "admin",
-        permissions: ["videos:review", "team:use", "videos:manage", "admin:access", "super:admin"],
+        permissions: ["videos:review", "team:use", "videos:manage", "comments:manage", "super:admin"],
         allFolders: true,
         folders: [],
         exactFolders: [],

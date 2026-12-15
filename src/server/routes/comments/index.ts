@@ -247,9 +247,9 @@ export const commentsRouter = createRouter("videos:review")
         const editsAuthorFields = comment !== undefined || issueId !== undefined || deleted !== undefined;
         const isAuthor = target.userId !== null && target.userId === userIdOrNull(auth);
         if (editsAuthorFields && !isAuthor) {
-            // admin:access on the video's folder lets the caller edit another person's comment.
+            // comments:manage on the video's folder lets the caller edit another person's comment.
             const video = await db.video.findUnique({ where: { id: target.videoId }, select: { folderKey: true } });
-            if (!video || !rolesGrantInFolder(auth.roles, "admin:access", video.folderKey)) {
+            if (!video || !rolesGrantInFolder(auth.roles, "comments:manage", video.folderKey)) {
                 throw new ServerError("forbidden", 403);
             }
         }

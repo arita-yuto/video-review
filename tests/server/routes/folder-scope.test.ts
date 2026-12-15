@@ -36,7 +36,7 @@ async function createTarget(folderKey: string, guestVisible = false): Promise<Ta
 }
 
 // super:admin is left out: only the built-in admin role may hold it.
-const everyPermission: Permission[] = ["videos:review", "team:use", "videos:manage", "admin:access"];
+const everyPermission: Permission[] = ["videos:review", "team:use", "videos:manage", "comments:manage"];
 
 async function createFolderRole(label: string, folders: string[], permissions = everyPermission) {
     // createRole refuses a folder that holds no video yet.
@@ -292,7 +292,7 @@ describe("a caller whose roles grant different permissions on different folders"
     });
 });
 
-describe("a caller who holds the viewer role and a role that holds admin:access in one folder", () => {
+describe("a caller who holds the viewer role and a role that holds comments:manage in one folder", () => {
     let authorization: string;
     let inside: Target;
     let outside: Target;
@@ -302,7 +302,7 @@ describe("a caller who holds the viewer role and a role that holds admin:access 
         outside = await createTarget(`edit_${unique}/b`);
         authorization = await createCaller([
             await builtInRoleId("viewer"),
-            await createFolderRole("folder-admin", [`edit_${unique}/a`], ["videos:review", "admin:access"]),
+            await createFolderRole("folder-comments", [`edit_${unique}/a`], ["videos:review", "comments:manage"]),
         ]);
     });
 
@@ -336,7 +336,7 @@ describe("a caller who holds the viewer role and a role that holds admin:access 
         expect((await storedComment(outside)).deleted).toBe(false);
     });
 
-    it("lists admin:access in the caller's permissions although its role is limited to a folder", async () => {
+    it("lists comments:manage in the caller's permissions although its role is limited to a folder", async () => {
         const res = await api("/auth/verify", {
             method: "POST",
             headers: { "content-type": "application/json" },
@@ -345,17 +345,17 @@ describe("a caller who holds the viewer role and a role that holds admin:access 
         const { decoded } = await res.json() as { decoded: { permissions: Permission[] } };
 
         expect(res.status).toBe(200);
-        expect(decoded.permissions).toEqual(["videos:review", "team:use", "admin:access"]);
+        expect(decoded.permissions).toEqual(["videos:review", "team:use", "comments:manage"]);
     });
 });
 
-describe("a caller whose custom role holds admin:access on every folder", () => {
+describe("a caller whose custom role holds comments:manage on every folder", () => {
     let authorization: string;
 
     beforeAll(async () => {
         const role = await createRole({
-            name: `folder-scope-admin-all-${unique}`,
-            permissions: ["videos:review", "admin:access"],
+            name: `folder-scope-comments-all-${unique}`,
+            permissions: ["videos:review", "comments:manage"],
             allFolders: true,
             folders: [],
             exactFolders: [],
