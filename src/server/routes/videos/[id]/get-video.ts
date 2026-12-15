@@ -3,6 +3,7 @@ import { createRouter } from "@/server/lib/openapi/router";
 import { VideoRevisionSchema } from "@/schema/zod";
 import { VideoSchema } from "@/server/lib/openapi/models";
 import { errorResponse } from "@/server/lib/openapi/error-response";
+import { permissionsInFolder } from "@/server/lib/videos/role-scope";
 
 export const getVideoRouter = createRouter()
     .openapi(createRoute({
@@ -35,6 +36,7 @@ export const getVideoRouter = createRouter()
         },
     }), async (c) => {
         const db = c.get("db");
+        const { roles } = c.get("auth");
         const id = c.req.param("id") as string;
         try {
             const video = await db.video.findUnique({
@@ -50,7 +52,7 @@ export const getVideoRouter = createRouter()
                 return c.json({ error: "Video not found" }, { status: 404 });
             }
 
-            return c.json(video);
+            return c.json({ ...video, permissions: permissionsInFolder(roles, video.folderKey) });
         } catch (err) {
             return c.json({ error: "Failed to fetch video" }, { status: 500 });
         }

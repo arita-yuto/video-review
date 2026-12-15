@@ -62,12 +62,12 @@ test.describe("admin settings dialog", () => {
         // The control updates optimistically, so the server response is what proves the promotion.
         const patched = page.waitForResponse(r => r.url().endsWith("/admin/role-update"));
         await roles.click();
-        await page.getByRole("menuitemcheckbox", { name: "Admin" }).click();
+        await page.getByRole("menuitemcheckbox", { name: "Super Admin" }).click();
         expect((await patched).status()).toBe(200);
 
         // The menu stays open after a tick and hides the row from role queries.
         await page.keyboard.press("Escape");
-        await expect(roles).toHaveText("Admin");
+        await expect(roles).toHaveText("Super Admin");
     });
 
     test("deleting a video needs the exact word, and the video stays gone after a reload", async ({ page }) => {

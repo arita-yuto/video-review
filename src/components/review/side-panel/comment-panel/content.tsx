@@ -30,9 +30,9 @@ export default function VideoCommentContent() {
     const t = useTranslations("video-comment-panel");
     const containerRef = useRef<HTMLDivElement>(null);
     const commentCardRefs = useRef<Record<string, HTMLDivElement | null>>({});
-    const { displayName, email, userId, permissions } = useAuthStore();
-    const canUseTeam = useCan("team:use");
+    const { displayName, email, userId } = useAuthStore();
     const { selectedVideo, selectedRevision } = useVideoStore();
+    const canUseTeam = useCan("team:use", selectedVideo);
     const { setDisplayComments, comments, liveComments, addComment, updateComment, fetchComments, markRead } = useCommentStore();
     const { filterText, revisionFilter } = useCommentSearchStore();
     const { canvasSave } = useDrawingStore();
@@ -63,7 +63,7 @@ export default function VideoCommentContent() {
         markRead(selectedVideo.id);
     }, [comments]);
 
-    const canEditText = !editingComment || canEditComment(editingComment, permissions, userId);
+    const canEditText = !editingComment || canEditComment(editingComment, selectedVideo?.permissions ?? [], userId);
 
     const handleCommentConfirmed = async (comment: string, issueId: string | null) => {
         if (!editingComment) {
@@ -84,7 +84,7 @@ export default function VideoCommentContent() {
                     return;
                 }
                 // A sync session already shows comments live, so it posts nothing to the chat.
-                if (!syncing) {
+                if (!syncing && canUseTeam) {
                     await handlePostCommentToChat(id);
                 }
             }

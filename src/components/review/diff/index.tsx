@@ -168,6 +168,7 @@ function DiffWorkspace({ video, revisions }: { video: Video, revisions: VideoRev
                     />
                     {showDiffImage && (
                         <DiffImage
+                            video={video}
                             primaryRef={primaryRef}
                             compareRef={sides[COMPARE].videoRef}
                             controlsSlot={diffControls}

@@ -388,7 +388,7 @@
                 "actions": "操作"
             },
             "builtIn": {
-                "admin": "Admin",
+                "admin": "Super Admin",
                 "viewer": "Viewer",
                 "guest": "Guest"
             },
@@ -396,7 +396,7 @@
                 "review": { "label": "Review", "covers": "視聴、コメント、お絵かき" },
                 "team": { "label": "Team", "covers": "チケット、ダウンロード、AI チャット、MCP" },
                 "manage": { "label": "Manage", "covers": "タイトル、タグ、移動、アップロード" },
-                "admin": { "label": "Admin", "covers": "設定とユーザー" }
+                "admin": { "label": "Admin", "covers": "他の人のコメントの編集、削除" }
             },
             "allFolders": "All folders",
             "guestFolders": "Guestに公開の動画",

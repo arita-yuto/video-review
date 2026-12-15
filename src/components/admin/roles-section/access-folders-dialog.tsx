@@ -10,9 +10,8 @@ import { Switch } from "@/ui/switch";
 
 export type FolderAccess = Pick<ListedRole, "allFolders" | "folders" | "exactFolders">;
 
-export function AccessFoldersDialog({ access, adminAccess, folderTree, onSubmit, onClose }: {
+export function AccessFoldersDialog({ access, folderTree, onSubmit, onClose }: {
     access: FolderAccess;
-    adminAccess: boolean;
     folderTree: FolderNode[];
     onSubmit: (access: FolderAccess) => void;
     onClose: () => void;
@@ -40,8 +39,7 @@ export function AccessFoldersDialog({ access, adminAccess, folderTree, onSubmit,
             size="md"
         >
             <div className="flex items-center gap-2">
-                {/* A role stored with admin:access and allFolders can still turn it off. */}
-                <Switch id={`${id}-all-folders`} checked={allFolders} disabled={adminAccess && !access.allFolders} onCheckedChange={setAllFolders} />
+                <Switch id={`${id}-all-folders`} checked={allFolders} onCheckedChange={setAllFolders} />
                 <Label htmlFor={`${id}-all-folders`} className="font-normal">{t("roles.allFolders")}</Label>
             </div>
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rolesGrantInFolder, rolesGrantSubtree, type ScopedRole } from "@/server/lib/videos/role-scope";
+import { permissionsInFolder, rolesGrantInFolder, rolesGrantSubtree, type ScopedRole } from "@/server/lib/videos/role-scope";
 import { builtInRoles } from "@tests/mocks/authorize";
 
 function limited(permissions: string[], scope: { folders?: string[]; exactFolders?: string[] }): ScopedRole {
@@ -37,5 +37,32 @@ describe("role scope", () => {
         expect(rolesGrantInFolder(exact, "videos:manage", "x/sub")).toBe(false);
         expect(rolesGrantSubtree(exact, "videos:manage", "x")).toBe(false);
         expect(rolesGrantSubtree(whole, "videos:manage", "x")).toBe(true);
+    });
+
+    it("lists for a folder only what the roles reaching that folder allow", () => {
+        const reviewerAndTeam = [limited(["videos:review"], { folders: ["a"] }), limited(["videos:review", "team:use"], { folders: ["b"] })];
+
+        expect(permissionsInFolder(reviewerAndTeam, "a")).toEqual(["videos:review"]);
+        expect(permissionsInFolder(reviewerAndTeam, "b")).toEqual(["videos:review", "team:use"]);
+        expect(permissionsInFolder(reviewerAndTeam, "c")).toEqual([]);
+    });
+
+    it("lists admin:access only for the folder the role that holds it is limited to", () => {
+        const viewerAndFolderManager = [builtInRoles.viewer, limited(["videos:review", "admin:access"], { folders: ["a"] })];
+
+        expect(permissionsInFolder(viewerAndFolderManager, "a")).toEqual(["videos:review", "team:use", "admin:access"]);
+        expect(permissionsInFolder(viewerAndFolderManager, "b")).toEqual(["videos:review", "team:use"]);
+    });
+
+    it("lists an exactFolders role's permissions for the folder itself and not for a folder under it", () => {
+        const exact = [limited(["videos:review", "videos:manage"], { exactFolders: ["x"] })];
+
+        expect(permissionsInFolder(exact, "x")).toEqual(["videos:review", "videos:manage"]);
+        expect(permissionsInFolder(exact, "x/sub")).toEqual([]);
+    });
+
+    it("lists everything an all-folders role has for any folder", () => {
+        expect(permissionsInFolder([builtInRoles.admin], "anywhere/at/all")).toEqual(["videos:review", "team:use", "videos:manage", "admin:access", "super:admin"]);
+        expect(permissionsInFolder([builtInRoles.viewer], "anywhere/at/all")).toEqual(["videos:review", "team:use"]);
     });
 });

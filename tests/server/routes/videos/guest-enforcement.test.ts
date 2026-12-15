@@ -5,7 +5,7 @@ const prismaMock = vi.hoisted(() => ({
     $extends() {
         return this;
     },
-    video: { findUnique: vi.fn() },
+    video: { findUnique: vi.fn(), findMany: vi.fn() },
     videoRevision: { findFirst: vi.fn() },
 }));
 
@@ -55,27 +55,27 @@ describe("guest metadata enforcement", () => {
 
 describe("guest media enforcement", () => {
     beforeEach(() => {
-        prismaMock.video.findUnique.mockReset();
+        prismaMock.video.findMany.mockReset();
     });
 
     it("returns 403 for a guest on a non-visible video's media", async () => {
-        prismaMock.video.findUnique.mockResolvedValue(null);
+        prismaMock.video.findMany.mockResolvedValue([]);
         const res = await api("/media/local/thumbnails/vid-1/thumb.png");
         expect(res.status).toBe(403);
     });
 
     it("passes the guest gate for a guest-visible video's media", async () => {
-        prismaMock.video.findUnique.mockResolvedValue({ guestVisible: true });
+        prismaMock.video.findMany.mockResolvedValue([{ id: "vid-1" }]);
         const res = await api("/media/local/thumbnails/vid-1/thumb.png");
-        // The file does not exist on disk, so a 404 (not 403) proves the guest gate let it through.
-        expect(res.status).not.toBe(403);
+        // The file does not exist on disk, so a 404 proves the guest gate let it through.
+        expect(res.status).toBe(404);
     });
 
     it("returns 403 for a guest on a non-visible video's resolved URL", async () => {
-        prismaMock.video.findUnique.mockResolvedValue(null);
+        prismaMock.video.findMany.mockResolvedValue([]);
         const res = await api("/media/resolver/thumbnails/vid-1/thumb.png");
 
         expect(res.status).toBe(403);
-        expect(prismaMock.video.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "vid-1", AND: [{ OR: [{ folderKey: { in: [] } }, { guestVisible: true }] }] } }));
+        expect(prismaMock.video.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: { in: ["vid-1"] }, AND: [{ OR: [{ folderKey: { in: [] } }, { guestVisible: true }] }] } }));
     });
 });

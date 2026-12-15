@@ -3,35 +3,41 @@ import { prisma } from "@/server/lib/db";
 import { ServerError } from "@/server/lib/server-error";
 import type { Context } from "hono";
 import { authorize, authorizeMedia, type AuthIdentity } from "@/server/lib/token";
-import { visibleVideos } from "@/server/lib/videos/visible-videos";
+import { visibleVideoIds, visibleVideos } from "@/server/lib/videos/visible-videos";
 import type { VideoComment } from "@prisma/client";
 import type { Permission } from "@/lib/role";
 
-// Media is served by opaque storage key, so the visibility check first maps a key back to its video.
-export async function videoIdForStorageKey(key: string): Promise<string | null> {
+// Media is served by opaque storage key, so the visibility check first maps a key back to the videos that own it.
+export async function videoIdsForStorageKey(key: string): Promise<string[]> {
     const segments = key.split("/");
 
     // Thumbnails are stored under "thumbnails/<videoId>/...".
     if (segments[0] === "thumbnails") {
-        return segments[1] ?? null;
+        return segments[1] ? [segments[1]] : [];
     }
 
     // Revision variants append "_<width>p" before the extension; match against the stored base path.
     const base = key.replace(/_\d+p(\.[^./]+)$/, "$1");
     // Filmstrip sheets append "_strip_<n>.jpg" to the base path, whatever the source's extension was.
     const stripBase = key.match(/^(.*)_strip_\d+\.jpg$/)?.[1];
-    const revision = await prisma.videoRevision.findFirst({
+    const revisions = await prisma.videoRevision.findMany({
         where: stripBase ? { filePath: { startsWith: `${stripBase}.` } } : { filePath: { in: [base, key] } },
         select: { videoId: true },
+        distinct: ["videoId"],
     });
-    if (revision) return revision.videoId;
+
+    if (revisions.length > 0) {
+        return revisions.map((revision) => revision.videoId);
+    }
 
     // A drawing is stored per comment, so reach its video through the comment.
-    const comment = await prisma.videoComment.findFirst({
+    const comments = await prisma.videoComment.findMany({
         where: { drawingPath: key },
         select: { videoId: true },
+        distinct: ["videoId"],
     });
-    return comment?.videoId ?? null;
+
+    return comments.map((comment) => comment.videoId);
 }
 
 export async function assertRoleCanSeeVideo(videoId: string, auth: AuthIdentity, permission: Permission = "videos:review"): Promise<void> {
@@ -64,17 +70,21 @@ export async function assertRoleCanSeeComment(commentId: string, auth: AuthIdent
 }
 
 export async function assertRoleCanSeeStorageKey(key: string, auth: AuthIdentity): Promise<void> {
+    // An avatar belongs to a person, not to a video, so a role's folders do not narrow it.
+    if (key.startsWith("avatars/") && !auth.roles.some((role) => role.name === "guest")) {
+        return;
+    }
+
     if (!visibleVideos(auth, "videos:review")) {
         return;
     }
 
-    const videoId = await videoIdForStorageKey(key);
+    const videoIds = await videoIdsForStorageKey(key);
+    const visibleIds = await visibleVideoIds(auth, videoIds, "videos:review");
 
-    if (!videoId) {
+    if (visibleIds.size === 0) {
         throw new ServerError("forbidden", 403);
     }
-
-    await assertRoleCanSeeVideo(videoId, auth);
 }
 
 // The permission gate and the videos the permission reaches in one call.

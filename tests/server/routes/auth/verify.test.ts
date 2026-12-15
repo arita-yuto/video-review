@@ -30,7 +30,7 @@ describe("verifyRouter", () => {
             valid: true,
             decoded: {
                 userId: "test-user-id",
-                permissions: ["videos:review", "team:use", "videos:manage", "admin:access"],
+                permissions: ["videos:review", "team:use", "videos:manage", "admin:access", "super:admin"],
                 roles: [{ id: adminRoleId, name: "admin" }],
             },
         });

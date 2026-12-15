@@ -32,6 +32,7 @@ export default function VideoListPanel() {
     const loadSeen = useVideoListStore((s) => s.loadSeen);
     const markSeen = useVideoListStore((s) => s.markSeen);
     const { videos, reloadOnViewChange, reloadOnDataChange, selectedVideo, selectedRevision } = useVideoStore();
+    const canUseTeamSelectedVideo = useCan("team:use", selectedVideo);
     const [searchDialogOpen, setSearchDialogOpen] = useState(false);
     const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
     const [thumbnailsOpen, setThumbnailsOpen] = useState(false);
@@ -71,10 +72,10 @@ export default function VideoListPanel() {
     const selectedRevisionNumber = selectedRevision?.revision;
 
     useEffect(() => {
-        if (userId && canUseTeam && selectedVideoId && selectedRevisionNumber) {
+        if (userId && canUseTeamSelectedVideo && selectedVideoId && selectedRevisionNumber) {
             markSeen(selectedVideoId, selectedRevisionNumber).catch((reason) => console.error(reason));
         }
-    }, [userId, canUseTeam, selectedVideoId, selectedRevisionNumber, markSeen]);
+    }, [userId, canUseTeamSelectedVideo, selectedVideoId, selectedRevisionNumber, markSeen]);
 
     return (
         <>

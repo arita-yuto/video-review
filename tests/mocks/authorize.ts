@@ -4,13 +4,13 @@ import type { Role } from "@/lib/role";
 import { allRoles } from "@/server/lib/roles/find-roles";
 import { ServerError } from "@/server/lib/server-error";
 import { authorize, type AuthIdentity } from "@/server/lib/token";
-import { passesGate, type ScopedRole } from "@/server/lib/videos/role-scope";
+import { rolesGrant, type ScopedRole } from "@/server/lib/videos/role-scope";
 
 export const builtInRoles = {
     admin: {
         id: "admin",
         name: "admin",
-        permissions: ["videos:review", "team:use", "videos:manage", "admin:access"],
+        permissions: ["videos:review", "team:use", "videos:manage", "admin:access", "super:admin"],
         allFolders: true,
         folders: [],
         exactFolders: [],
@@ -64,7 +64,7 @@ export function authorizeAs(caller: AuthIdentity | null) {
         if (!caller) {
             throw new ServerError("unauthorized", 401);
         }
-        if (!passesGate(caller.roles, permission)) {
+        if (!rolesGrant(caller.roles, permission)) {
             throw new ServerError("forbidden", 403);
         }
         return caller;

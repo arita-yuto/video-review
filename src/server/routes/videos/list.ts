@@ -7,6 +7,7 @@ import { z } from "zod";
 import { toDateRange } from "@/lib/utils/date-helper";
 import { errorResponse } from "@/server/lib/openapi/error-response";
 import { visibleVideos } from "@/server/lib/videos/visible-videos";
+import { permissionsInFolder } from "@/server/lib/videos/role-scope";
 
 const QuerySchema = z.object({
     videoFrom: z.string().optional(),
@@ -76,6 +77,7 @@ export const listRouter = createRouter()
         },
     }), async (c) => {
         const db = c.get("db");
+        const { roles } = c.get("auth");
         const query = c.req.valid("query");
         const {
             videoFrom,
@@ -183,7 +185,8 @@ export const listRouter = createRouter()
                 total: videos.length,
                 preview,
             });
-            return c.json(videos);
+
+            return c.json(videos.map((video) => ({ ...video, permissions: permissionsInFolder(roles, video.folderKey) })));
         } catch (err) {
             return c.json({ error: "Failed to fetch videos" }, { status: 500 });
         }

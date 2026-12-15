@@ -14,6 +14,7 @@ const CreateRoleBody = z.object({
         .refine((name) => !name.includes(","), "must not contain a comma"),
     permissions: z.array(z.enum(PERMISSIONS))
         .refine((permissions) => permissions.includes("videos:review"), "must include videos:review")
+        .refine((permissions) => !permissions.includes("super:admin"), "super:admin belongs to the built-in admin role only")
         .transform((permissions) => PERMISSIONS.filter((permission) => permissions.includes(permission))),
     allFolders: z.boolean(),
     folders: z.array(FolderPath),

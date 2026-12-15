@@ -11,7 +11,7 @@ import { findPresentedSession, revokeSession } from "@/server/lib/login/auth-ses
 import { isGuestAllowed } from "@/server/lib/integrations/general";
 import { findRoles } from "@/server/lib/roles/find-roles";
 import { roleIdsOf } from "@/server/lib/roles/user-roles";
-import { FULL_ACCESS_ROLES, passesGate } from "@/server/lib/videos/role-scope";
+import { FULL_ACCESS_ROLES, rolesGrant } from "@/server/lib/videos/role-scope";
 
 export const AUTH_COOKIE = "video_review_token";
 
@@ -193,7 +193,7 @@ async function authorizeJwt(req: Request, token: string, permission: Permission)
     const decoded = await verifyOrRenewToken(req, token);
     const roles = await findRoles(decoded.roles);
 
-    if (!passesGate(roles, permission)) {
+    if (!rolesGrant(roles, permission)) {
         throw new ServerError("forbidden", 403);
     }
 
