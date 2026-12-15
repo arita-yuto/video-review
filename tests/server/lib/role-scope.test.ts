@@ -47,11 +47,11 @@ describe("role scope", () => {
         expect(permissionsInFolder(reviewerAndTeam, "c")).toEqual([]);
     });
 
-    it("lists admin:access only for the folder the role that holds it is limited to", () => {
-        const viewerAndFolderManager = [builtInRoles.viewer, limited(["videos:review", "admin:access"], { folders: ["a"] })];
+    it("lists comments:manage only for the folder the role that holds it is limited to", () => {
+        const viewerAndFolderCommentManager = [builtInRoles.viewer, limited(["videos:review", "comments:manage"], { folders: ["a"] })];
 
-        expect(permissionsInFolder(viewerAndFolderManager, "a")).toEqual(["videos:review", "team:use", "admin:access"]);
-        expect(permissionsInFolder(viewerAndFolderManager, "b")).toEqual(["videos:review", "team:use"]);
+        expect(permissionsInFolder(viewerAndFolderCommentManager, "a")).toEqual(["videos:review", "team:use", "comments:manage"]);
+        expect(permissionsInFolder(viewerAndFolderCommentManager, "b")).toEqual(["videos:review", "team:use"]);
     });
 
     it("lists an exactFolders role's permissions for the folder itself and not for a folder under it", () => {
@@ -62,7 +62,7 @@ describe("role scope", () => {
     });
 
     it("lists everything an all-folders role has for any folder", () => {
-        expect(permissionsInFolder([builtInRoles.admin], "anywhere/at/all")).toEqual(["videos:review", "team:use", "videos:manage", "admin:access", "super:admin"]);
+        expect(permissionsInFolder([builtInRoles.admin], "anywhere/at/all")).toEqual(["videos:review", "team:use", "videos:manage", "comments:manage", "super:admin"]);
         expect(permissionsInFolder([builtInRoles.viewer], "anywhere/at/all")).toEqual(["videos:review", "team:use"]);
     });
 });

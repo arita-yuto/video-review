@@ -11,11 +11,11 @@ export function PermissionCheckboxes({ permissions, onChange }: {
     permissions: Permission[];
     onChange?: (permissions: Permission[]) => void;
 }) {
-    const PERMISSION_MESSAGES: { key: Permission; message: "review" | "team" | "manage" | "admin" }[] = [
+    const PERMISSION_MESSAGES: { key: Permission; message: "review" | "team" | "manage" | "comments" }[] = [
         { key: "videos:review", message: "review" },
         { key: "team:use", message: "team" },
         { key: "videos:manage", message: "manage" },
-        { key: "admin:access", message: "admin" },
+        { key: "comments:manage", message: "comments" },
     ];
 
     const t = useTranslations("admin-settings");

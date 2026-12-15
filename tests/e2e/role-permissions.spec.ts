@@ -106,13 +106,13 @@ async function openCommentMenu(page: Page) {
 }
 
 test.describe("what a person may do on the open video", () => {
-    test("a role that holds admin:access in a folder offers Remove on another person's comment there and not on a video of another folder", async ({ page, request }) => {
+    test("a role that holds comments:manage in a folder offers Remove on another person's comment there and not on a video of another folder", async ({ page, request }) => {
         const headers = await adminHeaders(request);
         const inFolder = await findVideo(request, headers, VIDEO_X);
         const elsewhere = await findVideo(request, headers, VIDEO_Y);
         const person = await createPerson(request, headers, "folder-comments", [
             { permissions: ["videos:review"], folders: "all" },
-            { permissions: ["videos:review", "admin:access"], folders: [inFolder.folderKey] },
+            { permissions: ["videos:review", "comments:manage"], folders: [inFolder.folderKey] },
         ]);
 
         await login(page, person);
