@@ -396,7 +396,8 @@
                 "review": { "label": "리뷰", "covers": "시청, 댓글, 그리기" },
                 "team": { "label": "팀", "covers": "티켓, 다운로드, AI 채팅, MCP" },
                 "manage": { "label": "관리", "covers": "제목, 태그, 이동, 업로드" },
-                "admin": { "label": "관리자", "covers": "다른 사람의 댓글 수정, 삭제" }
+                "admin": { "label": "관리자", "covers": "다른 사람의 댓글 수정, 삭제" },
+                "superAdmin": { "label": "관리 화면", "covers": "모든 작업과 관리 화면" }
             },
             "allFolders": "모든 폴더",
             "guestFolders": "게스트에게 공개된 동영상",
