@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
+import { Readable } from "node:stream";
 import { prisma } from "@/server/lib/db";
 import { createRole, deleteRole } from "@/server/lib/roles/role-definitions";
 import { setUserRoles } from "@/server/lib/roles/user-roles";
@@ -13,6 +14,7 @@ const unique = randomUUID().slice(0, 8);
 const createdVideoIds: string[] = [];
 const createdUserIds: string[] = [];
 const createdRoleIds: string[] = [];
+const createdStorageKeys: string[] = [];
 
 type Target = { video: string; revision: string; comment: string };
 
@@ -33,6 +35,7 @@ async function createTarget(folderKey: string, guestVisible = false): Promise<Ta
     return { video, revision, comment: comment.id };
 }
 
+// super:admin is left out: only the built-in admin role may hold it.
 const everyPermission: Permission[] = ["videos:review", "team:use", "videos:manage", "admin:access"];
 
 async function createFolderRole(label: string, folders: string[], permissions = everyPermission) {
@@ -65,6 +68,10 @@ afterAll(async () => {
 
     for (const roleId of createdRoleIds) {
         await deleteRole(roleId);
+    }
+
+    for (const key of createdStorageKeys) {
+        await VideoReviewStorage.deleteObject(key);
     }
 });
 
@@ -181,7 +188,7 @@ describe("a caller whose role is limited to a folder", () => {
         expect(await statusOf("GET /videos/:id", lookalike, authorization)).toBe(403);
     });
 
-    it("does not open the admin routes to an admin role limited to folders", async () => {
+    it("does not open the admin routes to a role that holds every permission a custom role may hold", async () => {
         const res = await api("/admin/users", { headers: { authorization } });
 
         expect(res.status).toBe(403);
@@ -285,7 +292,7 @@ describe("a caller whose roles grant different permissions on different folders"
     });
 });
 
-describe("a caller who holds the viewer role and an admin role limited to a folder", () => {
+describe("a caller who holds the viewer role and a role that holds admin:access in one folder", () => {
     let authorization: string;
     let inside: Target;
     let outside: Target;
@@ -293,28 +300,167 @@ describe("a caller who holds the viewer role and an admin role limited to a fold
     beforeAll(async () => {
         inside = await createTarget(`edit_${unique}/a`);
         outside = await createTarget(`edit_${unique}/b`);
-        authorization = await createCaller([await builtInRoleId("viewer"), await createFolderRole("folder-admin", [`edit_${unique}/a`])]);
+        authorization = await createCaller([
+            await builtInRoleId("viewer"),
+            await createFolderRole("folder-admin", [`edit_${unique}/a`], ["videos:review", "admin:access"]),
+        ]);
     });
 
-    function deleteComment(target: Target) {
+    function patchComment(target: Target, change: object) {
         return api("/comments", {
             method: "PATCH",
             headers: { "content-type": "application/json", authorization },
-            body: JSON.stringify({ id: target.comment, deleted: true }),
+            body: JSON.stringify({ id: target.comment, ...change }),
         });
     }
 
-    async function isDeleted(target: Target) {
-        return (await prisma.videoComment.findUniqueOrThrow({ where: { id: target.comment } })).deleted;
+    function storedComment(target: Target) {
+        return prisma.videoComment.findUniqueOrThrow({ where: { id: target.comment }, select: { comment: true, deleted: true } });
     }
 
-    it("lets a folder-limited admin edit another person's comment inside the folder and refuses it outside", async () => {
-        const allowed = await deleteComment(inside);
-        const refused = await deleteComment(outside);
+    it("lets the caller edit and delete another person's comment inside the folder and refuses both outside", async () => {
+        const edited = await patchComment(inside, { comment: "rewritten" });
+        const editRefused = await patchComment(outside, { comment: "rewritten" });
 
-        expect(allowed.status).toBe(200);
-        expect(await isDeleted(inside)).toBe(true);
+        expect(edited.status).toBe(200);
+        expect(editRefused.status).toBe(403);
+        expect((await storedComment(inside)).comment).toBe("rewritten");
+        expect((await storedComment(outside)).comment).toBe("note");
+
+        const deleted = await patchComment(inside, { deleted: true });
+        const deleteRefused = await patchComment(outside, { deleted: true });
+
+        expect(deleted.status).toBe(200);
+        expect(deleteRefused.status).toBe(403);
+        expect((await storedComment(inside)).deleted).toBe(true);
+        expect((await storedComment(outside)).deleted).toBe(false);
+    });
+
+    it("lists admin:access in the caller's permissions although its role is limited to a folder", async () => {
+        const res = await api("/auth/verify", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ token: authorization.replace("Bearer ", "") }),
+        });
+        const { decoded } = await res.json() as { decoded: { permissions: Permission[] } };
+
+        expect(res.status).toBe(200);
+        expect(decoded.permissions).toEqual(["videos:review", "team:use", "admin:access"]);
+    });
+});
+
+describe("a caller whose custom role holds admin:access on every folder", () => {
+    let authorization: string;
+
+    beforeAll(async () => {
+        const role = await createRole({
+            name: `folder-scope-admin-all-${unique}`,
+            permissions: ["videos:review", "admin:access"],
+            allFolders: true,
+            folders: [],
+            exactFolders: [],
+        });
+        createdRoleIds.push(role.id);
+
+        authorization = await createCaller([role.id]);
+    });
+
+    it("keeps the admin routes closed to the caller", async () => {
+        const res = await api("/admin/users", { headers: { authorization } });
+
+        expect(res.status).toBe(403);
+    });
+});
+
+describe("media read by storage key", () => {
+    const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const sharedKey = `videos/folder-scope/shared-${unique}.mp4`;
+    const avatarKey = `avatars/folder-scope-${unique}.png`;
+    let limited: string;
+    let elsewhere: string;
+    let guest: string;
+
+    function readMedia(key: string, authorization: string) {
+        return api(`/media/local/${key}`, { headers: { authorization } });
+    }
+
+    beforeAll(async () => {
+        const inside = await createTarget(`media_${unique}/a`);
+        const outside = await createTarget(`media_${unique}/b`);
+        await createTarget(`media_${unique}/c`);
+
+        // One stored file is the revision of both videos.
+        await prisma.videoRevision.update({ where: { id: outside.revision }, data: { filePath: sharedKey } });
+        await prisma.videoRevision.update({ where: { id: inside.revision }, data: { filePath: sharedKey } });
+
+        await VideoReviewStorage.directUploadFromBuffer(avatarKey, Readable.from(pngBytes), "image/png");
+        createdStorageKeys.push(avatarKey);
+
+        limited = await createCaller([await createFolderRole("media-inside", [`media_${unique}/a`], ["videos:review"])]);
+        elsewhere = await createCaller([await createFolderRole("media-elsewhere", [`media_${unique}/c`], ["videos:review"])]);
+
+        const guestClaims = await tokenClaims({ id: randomUUID(), displayName: "Folder Scope Guest", provider: "guest" });
+        guest = `Bearer ${await signToken(guestClaims)}`;
+    });
+
+    it("serves an avatar to a signed-in caller whose role is limited to a folder", async () => {
+        const res = await readMedia(avatarKey, limited);
+
+        expect(res.status).toBe(200);
+        expect(Buffer.from(await res.arrayBuffer()).equals(pngBytes)).toBe(true);
+    });
+
+    it("refuses an avatar to a guest", async () => {
+        const res = await readMedia(avatarKey, guest);
+
+        expect(res.status).toBe(403);
+    });
+
+    it("lets a caller read a file shared by a video inside and a video outside its folders, and refuses a caller who sees neither", async () => {
+        const reached = await readMedia(sharedKey, limited);
+        const refused = await readMedia(sharedKey, elsewhere);
+
+        // No file is stored under the key, so passing the check ends in 404.
+        expect(reached.status).toBe(404);
         expect(refused.status).toBe(403);
-        expect(await isDeleted(outside)).toBe(false);
+    });
+});
+
+describe("a caller who may review every folder and use the team features in one", () => {
+    let authorization: string;
+    let team: Target;
+    let reviewOnly: Target;
+
+    beforeAll(async () => {
+        team = await createTarget(`perm_${unique}/a`);
+        reviewOnly = await createTarget(`perm_${unique}/b`);
+
+        const reviewing = await createRole({
+            name: `folder-scope-review-all-${unique}`,
+            permissions: ["videos:review"],
+            allFolders: true,
+            folders: [],
+            exactFolders: [],
+        });
+        createdRoleIds.push(reviewing.id);
+
+        const teaming = await createFolderRole("team", [`perm_${unique}/a`], ["videos:review", "team:use"]);
+        authorization = await createCaller([reviewing.id, teaming]);
+    });
+
+    it("tells the caller team:use only on the videos of the folder whose role has it, in the list and on one video", async () => {
+        const list = await api(`/videos?filterTree=perm_${unique}`, { headers: { authorization } });
+        const listed = await list.json() as { id: string; permissions: Permission[] }[];
+        const permissionsOfVideo = async (target: Target) => {
+            const res = await api(`/videos/${target.video}`, { headers: { authorization } });
+
+            return (await res.json() as { permissions: Permission[] }).permissions;
+        };
+
+        expect(list.status).toBe(200);
+        expect(listed.find((video) => video.id === team.video)?.permissions).toEqual(["videos:review", "team:use"]);
+        expect(listed.find((video) => video.id === reviewOnly.video)?.permissions).toEqual(["videos:review"]);
+        expect(await permissionsOfVideo(team)).toEqual(["videos:review", "team:use"]);
+        expect(await permissionsOfVideo(reviewOnly)).toEqual(["videos:review"]);
     });
 });

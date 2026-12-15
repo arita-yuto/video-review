@@ -39,7 +39,7 @@ export function AccountMenu({ compact = false }: { compact?: boolean }) {
     const { locale } = useLocale();
     const { verifyAuth, displayName, email } = useAuthStore();
     const canUseTeam = useCan("team:use");
-    const canAccessAdmin = useCan("admin:access");
+    const canAccessAdmin = useCan("super:admin");
     const isMobile = useIsMobile();
 
     const [isLogged, setLogged] = useState(false);

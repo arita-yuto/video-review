@@ -12,10 +12,10 @@ import { ButtonGroup } from "@/ui/button-group";
 import { ScreenshotButton, ShareLinkButton, DownloadButton, OpenSceneButton, FullscreenButton } from "./actions";
 
 export default function VideoControlPanel() {
-    const canUseTeam = useCan("team:use");
     const isMobile = useIsMobile();
     const currentTime = usePlayback((s) => s.currentTime);
     const { selectedVideo, selectedRevision } = useVideoStore();
+    const canUseTeam = useCan("team:use", selectedVideo);
     const settings = usePlaybackSettings(selectedVideo?.id ?? null);
     const barSettings = useVideoPlayerStore((s) => s.barSettings);
 

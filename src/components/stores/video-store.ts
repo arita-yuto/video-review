@@ -71,7 +71,7 @@ export const useVideoStore = create<VideoState>((set, get) => ({
             const watchingKept = revisions.some(r => r.id === get().selectedRevision?.id);
             set({
                 revisions,
-                ...(renamed ? { selectedVideo: { ...open, title: video.title, folderKey: video.folderKey } } : {}),
+                ...(renamed ? { selectedVideo: { ...open, title: video.title, folderKey: video.folderKey, permissions: video.permissions } } : {}),
                 ...(watchingKept ? {} : { selectedRevision: revisions[0] ?? null }),
             });
         } catch (e) {

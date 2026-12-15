@@ -209,7 +209,6 @@ export function RolesSection() {
             {folderEditedRole && (
                 <AccessFoldersDialog
                     access={folderEditedRole}
-                    adminAccess={folderEditedRole.permissions.includes("admin:access")}
                     folderTree={folderTree}
                     onSubmit={(access) => submitFolders(folderEditedRole, access)}
                     onClose={() => setFolderEditedRoleKey(null)}

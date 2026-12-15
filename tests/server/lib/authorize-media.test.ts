@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
         {
             id: "admin-id",
             name: "admin",
-            permissions: ["videos:review", "team:use", "videos:manage", "admin:access"],
+            permissions: ["videos:review", "team:use", "videos:manage", "admin:access", "super:admin"],
             allFolders: true,
             folders: [],
             exactFolders: [],
@@ -80,7 +80,7 @@ describe("authorizeMedia", () => {
 
     it("rejects a cookie whose role is not allowed with a 403", async () => {
         mocks.verify.mockReturnValue({ id: "u1", roles: ["guest-id"] });
-        const res = await buildApp("admin:access").request("http://localhost/api/v1/media", {
+        const res = await buildApp("super:admin").request("http://localhost/api/v1/media", {
             headers: { Cookie: `${AUTH_COOKIE}=good-token` },
         });
         expect(res.status).toBe(403);

@@ -32,8 +32,9 @@ export default function CommentConfirmed(props: {
     const [issueId, setIssueId] = useState(props.issueId);
     const [lookup, setLookup] = useState<IssueLookup>(null);
     const setIsPlaying = usePlayback((s) => s.setIsPlaying);
-    const canUseTeam = useCan("team:use");
-    const syncing = useSyncing(useVideoStore((s) => s.selectedVideo?.id ?? null));
+    const selectedVideo = useVideoStore((s) => s.selectedVideo);
+    const canUseTeam = useCan("team:use", selectedVideo);
+    const syncing = useSyncing(selectedVideo?.id ?? null);
 
     const pauseToWrite = () => {
         // Pause so the comment lands on the frame in view. A sync session shares playback and keeps running.

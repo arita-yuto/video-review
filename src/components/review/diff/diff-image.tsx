@@ -10,6 +10,7 @@ import { Slider } from "@/ui/slider";
 import { Switch } from "@/ui/switch";
 import { Spinner } from "@/ui/spinner";
 import { cn, formatTime } from "@/lib/utils";
+import type { Video } from "@/lib/db-types";
 import { useCan } from "@/components/hooks/use-can";
 import { usePlayback, usePlaybackStoreApi } from "@/components/review/stores/playback-store";
 import { useDiffViewStore } from "@/components/review/diff/stores/diff-view-store";
@@ -29,7 +30,8 @@ export function DiffImageSwitch() {
 }
 
 // The controls are portalled into the player's control row so the canvas and state stay local.
-export function DiffImage({ primaryRef, compareRef, controlsSlot, fileName }: {
+export function DiffImage({ video, primaryRef, compareRef, controlsSlot, fileName }: {
+    video: Video,
     primaryRef: RefObject<HTMLVideoElement | null>,
     compareRef: RefObject<HTMLVideoElement | null>,
     controlsSlot: HTMLElement | null,
@@ -69,21 +71,22 @@ export function DiffImage({ primaryRef, compareRef, controlsSlot, fileName }: {
                 </>
             )}
             {controlsSlot && createPortal(
-                <DiffImageControls canvasRef={canvasRef} saveable={state.status === "ready" && !isPlaying} fileName={fileName} />,
+                <DiffImageControls video={video} canvasRef={canvasRef} saveable={state.status === "ready" && !isPlaying} fileName={fileName} />,
                 controlsSlot,
             )}
         </div>
     );
 }
 
-function DiffImageControls({ canvasRef, saveable, fileName }: {
+function DiffImageControls({ video, canvasRef, saveable, fileName }: {
+    video: Video,
     canvasRef: RefObject<HTMLCanvasElement | null>,
     // Only a diff of the position on screen is worth saving.
     saveable: boolean,
     fileName: string,
 }) {
     const t = useTranslations("revision-diff-view");
-    const canUseTeam = useCan("team:use");
+    const canUseTeam = useCan("team:use", video);
     const playback = usePlaybackStoreApi();
     const diffThreshold = useDiffViewStore((s) => s.diffThreshold);
     const diffBaseOpacity = useDiffViewStore((s) => s.diffBaseOpacity);

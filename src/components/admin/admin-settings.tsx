@@ -43,7 +43,7 @@ export default function AdminSettingsDialog({
     onClose: () => void;
 }) {
     const t = useTranslations("admin-settings");
-    const canAccessAdmin = useCan("admin:access");
+    const canAccessAdmin = useCan("super:admin");
     const [section, setSection] = useState<string>(SECTIONS[0].key);
 
     // A third check: the menu already hides the entry and the server gates the routes.

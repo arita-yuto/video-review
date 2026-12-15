@@ -45,7 +45,7 @@ export async function listRoles(): Promise<RoleSummary[]> {
 export async function createRole(fields: RoleFields): Promise<RoleSummary> {
     const { name, permissions, allFolders, folders, exactFolders } = fields;
 
-    assertIncludesReview(permissions);
+    assertStorablePermissions(permissions);
 
     if (await isNameTaken(name)) {
         throw new ServerError("a role with this name already exists", 409);
@@ -77,7 +77,7 @@ export async function updateRole(id: string, changes: Partial<RoleFields>): Prom
     }
 
     if (changes.permissions) {
-        assertIncludesReview(changes.permissions);
+        assertStorablePermissions(changes.permissions);
     }
 
     const name = changes.name ?? stored.name;
@@ -154,9 +154,13 @@ export async function renameRoleFolders(moves: { from: string; to: string }[]): 
     dropRoleCopy();
 }
 
-function assertIncludesReview(permissions: Permission[]): void {
+function assertStorablePermissions(permissions: Permission[]): void {
     if (!permissions.includes("videos:review")) {
         throw new ServerError("must include videos:review", 400);
+    }
+
+    if (permissions.includes("super:admin")) {
+        throw new ServerError("super:admin belongs to the built-in admin role only", 400);
     }
 }
 

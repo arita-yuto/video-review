@@ -71,9 +71,11 @@ export default function VideoListPanelHeader(
                             <X className="size-5" />
                         </Button>
                     )}
-                    <Button variant="toolbar" size="icon-sm" title={tChat("title")} onClick={() => openChat()}>
-                        <MessageSquare />
-                    </Button>
+                    {canUseTeam && (
+                        <Button variant="toolbar" size="icon-sm" title={tChat("title")} onClick={() => openChat()}>
+                            <MessageSquare />
+                        </Button>
+                    )}
                     {canUseTeam && <Activity />}
                 </div>
 

@@ -1,7 +1,17 @@
 import type { Permission } from "@/lib/role";
 import { useAuthStore } from "@/components/stores/auth-store";
 
-// The permissions are the union over every role, so a video outside a role's folders can still be refused by the server.
-export function useCan(permission: Permission): boolean {
-    return useAuthStore((s) => s.permissions.includes(permission));
+type VideoPermissions = { permissions: readonly Permission[] };
+
+export function useCan(permission: Permission): boolean;
+export function useCan(permission: Permission, video: VideoPermissions | null): boolean;
+export function useCan(permission: Permission, video?: VideoPermissions | null): boolean {
+    const grantedByAnyRole = useAuthStore((s) => s.permissions.includes(permission));
+
+    // With a video the answer is about that video; without one it is whether any video or screen allows it.
+    if (video === undefined) {
+        return grantedByAnyRole;
+    }
+
+    return video !== null && video.permissions.includes(permission);
 }

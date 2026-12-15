@@ -33,7 +33,7 @@ export default function VideoTitle() {
         setGuestVisible,
     } = useVideoStore();
 
-    const canManageVideos = useCan("videos:manage");
+    const canManageVideos = useCan("videos:manage", selectedVideo);
     const guestLoginEnabled = useConfigStore((s) => s.guestLoginEnabled);
     const locked = usePresenterLock();
 

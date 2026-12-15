@@ -55,18 +55,6 @@ export function RoleRow({ role, otherNames, onChange, onEditFolders, onDelete }:
         onChange({ name: trimmedName });
     }
 
-    function changePermissions(permissions: Permission[]) {
-        const adminTicked = permissions.includes("admin:access") && !role.permissions.includes("admin:access");
-
-        // Only the built-in admin role pairs admin:access with allFolders.
-        if (adminTicked && role.allFolders) {
-            onChange({ permissions, allFolders: false });
-            return;
-        }
-
-        onChange({ permissions });
-    }
-
     function onNameKeyDown(e: React.KeyboardEvent) {
         // Enter also confirms an IME conversion (Safari reports keyCode 229 instead of isComposing).
         if (e.nativeEvent.isComposing || e.keyCode === 229) {
@@ -114,7 +102,7 @@ export function RoleRow({ role, otherNames, onChange, onEditFolders, onDelete }:
                 <div className="flex h-9 items-center">
                     <PermissionCheckboxes
                         permissions={role.permissions}
-                        onChange={role.creating ? undefined : changePermissions}
+                        onChange={role.creating ? undefined : (permissions) => onChange({ permissions })}
                     />
                 </div>
             </TableCell>

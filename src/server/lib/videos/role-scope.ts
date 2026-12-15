@@ -59,6 +59,10 @@ export function rolesGrantInFolder(roles: ScopedRole[], permission: Permission, 
     return granted.folders.some((folder) => isInFolder(folderKey, folder)) || granted.exactFolders.includes(folderKey);
 }
 
+export function permissionsInFolder(roles: ScopedRole[], folderKey: string): Permission[] {
+    return PERMISSIONS.filter((permission) => rolesGrantInFolder(roles, permission, folderKey));
+}
+
 export function rolesGrantSubtree(roles: ScopedRole[], permission: Permission, folder: string): boolean {
     const granted = grantedFolders(roles, permission);
 
@@ -66,17 +70,8 @@ export function rolesGrantSubtree(roles: ScopedRole[], permission: Permission, f
     return granted === null || granted.folders.some((other) => isInFolder(folder, other));
 }
 
-export function passesGate(roles: ScopedRole[], permission: Permission): boolean {
-    // The admin screens are in no folder, so a role limited to folders does not open them.
-    if (permission === "admin:access") {
-        return grantedFolders(roles, permission) === null;
-    }
-
-    return rolesGrant(roles, permission);
-}
-
 export function gatePermissions(roles: ScopedRole[]): Permission[] {
-    return PERMISSIONS.filter((permission) => passesGate(roles, permission));
+    return PERMISSIONS.filter((permission) => rolesGrant(roles, permission));
 }
 
 // The part of a login or session response that says what the holder of these roles may open.

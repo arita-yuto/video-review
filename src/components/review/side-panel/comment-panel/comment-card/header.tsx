@@ -78,13 +78,19 @@ let issueTypesRequest: Promise<IssueTypes> | null = null;
 
 function useJiraIssueTypes() {
     const [types, setTypes] = useState<IssueTypes | null>(null);
+    const selectedVideo = useVideoStore((s) => s.selectedVideo);
+    const canUseTeam = useCan("team:use", selectedVideo);
 
     useEffect(() => {
+        if (!canUseTeam) {
+            return;
+        }
+
         issueTypesRequest ??= api.comments["issue-types"].$get()
             .then(res => (res.status === 200 ? res.json() : { task: null, bug: null }))
             .catch(() => ({ task: null, bug: null }));
         void issueTypesRequest.then(setTypes);
-    }, []);
+    }, [canUseTeam]);
 
     return types;
 }
@@ -200,8 +206,9 @@ export function CommentAuthor(props: { comment: VideoComment }) {
 }
 
 export default function CommentCardHeader(props: { comment: VideoComment }) {
-    const { permissions, userId } = useAuthStore();
-    const canUseTeam = useCan("team:use");
+    const userId = useAuthStore((s) => s.userId);
+    const selectedVideo = useVideoStore((s) => s.selectedVideo);
+    const canUseTeam = useCan("team:use", selectedVideo);
     const hasIssue = useCommentStore((s) => !!props.comment.issueId && props.comment.issueId in s.issues);
 
     return (
@@ -220,7 +227,7 @@ export default function CommentCardHeader(props: { comment: VideoComment }) {
                     <DropdownMenu_CreateIssue disabled={(props.comment.issueId !== "" && props.comment.issueId !== null) || !canUseTeam} comment={props.comment} translateID="commentItemBug" />
                     {hasIssue && canUseTeam && <DropdownMenu_TransitionIssue comment={props.comment} />}
                     <DropdownMenu_Edit comment={props.comment} />
-                    {canEditComment(props.comment, permissions, userId) && <DropdownMenu_Delete comment={props.comment} />}
+                    {canEditComment(props.comment, selectedVideo?.permissions ?? [], userId) && <DropdownMenu_Delete comment={props.comment} />}
                 </DropdownMenuContent>
             </DropdownMenu>
         </TimelineCardHeader>

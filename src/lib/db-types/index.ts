@@ -1,9 +1,13 @@
 import type { JSONParsed } from "hono/utils/types";
 import type * as Row from "@prisma/client";
+import type { Permission } from "@/lib/role";
 
 // Entities as the browser receives them: Prisma rows after JSON serialisation, so
 // Date columns are ISO strings. This is also what the RPC client's res.json() yields.
-export type Video = JSONParsed<Row.Video>;
+export type Video = JSONParsed<Row.Video> & {
+    // What the signed-in person may do on this video.
+    permissions: Permission[];
+};
 export type VideoRevision = JSONParsed<Row.VideoRevision>;
 export type UploadSession = JSONParsed<Row.UploadSession>;
 export type User = JSONParsed<Row.User>;
