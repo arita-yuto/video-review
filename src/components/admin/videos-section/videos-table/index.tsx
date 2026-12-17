@@ -11,6 +11,7 @@ import { RevisionRow } from "@/components/admin/videos-section/videos-table/revi
 import type { VideoWithRevisionList } from "@/lib/db-types";
 import { Spinner } from "@/ui/spinner";
 import { useVideoStore } from "@/components/stores/video-store";
+import { useVideoDeleteStore } from "@/components/admin/videos-section/stores/video-delete-store";
 
 // The filter runs on the server, so wait for a pause in typing before asking again.
 const FILTER_DEBOUNCE_MS = 300;
@@ -73,6 +74,21 @@ export function VideosTable({ actions }: { actions: ReactNode }) {
         });
     }
 
+    async function deleteEmptyFolder(path: string): Promise<string | null> {
+        try {
+            const res = await api.videos.folders.$delete({ json: { path } });
+
+            // A folder that still holds a video (HTTP 409) stays, and one already gone (HTTP 404) needs nothing.
+            if (![200, 404, 409].includes(res.status)) {
+                return `${t("videos.delete.folderFailed")}: ${await readError(res)}`;
+            }
+        } catch (e) {
+            return `${t("videos.delete.folderFailed")}: ${e instanceof Error ? e.message : String(e)}`;
+        }
+
+        return null;
+    }
+
     async function onDelete(target: DeleteTarget) {
         setDeleting(true);
         setActionError(null);
@@ -103,6 +119,12 @@ export function VideosTable({ actions }: { actions: ReactNode }) {
             }
         } catch (e) {
             failure = `${t("videos.delete.failed")}: ${e instanceof Error ? e.message : String(e)}`;
+        }
+
+        const folderMayEmpty = target.whole && target.folderKey !== "";
+
+        if (failure === null && folderMayEmpty && useVideoDeleteStore.getState().emptyFolderDeletion) {
+            failure = await deleteEmptyFolder(target.folderKey);
         }
 
         // Close first: the error is unreadable behind the modal.
@@ -166,6 +188,7 @@ export function VideosTable({ actions }: { actions: ReactNode }) {
                                         onDelete={() => askDelete({
                                             videoId: video.id,
                                             title: video.title,
+                                            folderKey: video.folderKey,
                                             revisions: video.revisions.map(r => r.revision),
                                             whole: true,
                                         })}
@@ -181,6 +204,7 @@ export function VideosTable({ actions }: { actions: ReactNode }) {
                                             onDelete={() => askDelete({
                                                 videoId: video.id,
                                                 title: video.title,
+                                                folderKey: video.folderKey,
                                                 revisions: [revision],
                                                 whole: false,
                                             })}

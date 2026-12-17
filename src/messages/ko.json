@@ -474,7 +474,10 @@
                 "submit": "삭제",
                 "cancel": "취소",
                 "failed": "파일 삭제에 실패했습니다",
-                "filesLeft": "동영상 삭제에 실패했습니다"
+                "filesLeft": "동영상 삭제에 실패했습니다",
+                "emptyFolder": "비게 된 폴더도 삭제",
+                "emptyFolderCaution": "역할의 접근 폴더에서도 제외",
+                "folderFailed": "폴더 삭제에 실패했습니다"
             }
         },
         "integrations": {

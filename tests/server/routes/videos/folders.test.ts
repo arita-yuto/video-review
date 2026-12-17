@@ -294,6 +294,18 @@ describe("videos foldersRouter empty folders (DB)", () => {
         expect(await listed()).toContain(`${held}/empty`);
     });
 
+    it("deletes a folder whose only video is deleted", async () => {
+        const purged = `${root}/purged`;
+        await createVideo(purged, `Purged ${unique}`);
+
+        await prisma.video.updateMany({ where: { title: `Purged ${unique}` }, data: { deleted: true } });
+
+        const res = await send("DELETE", { path: purged });
+
+        expect(res.status).toBe(200);
+        expect(await listed()).not.toContain(purged);
+    });
+
     it("deletes an empty folder with the folders under it, leaves the one above, and takes it off the roles", async () => {
         const gone = `${root}/client-z`;
         const fields = { permissions: ["videos:review" as const], allFolders: false, folders: [], exactFolders: [] };

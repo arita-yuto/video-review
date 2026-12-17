@@ -474,7 +474,10 @@
                 "submit": "Delete",
                 "cancel": "Cancel",
                 "failed": "Failed to delete the files",
-                "filesLeft": "Failed to delete the video"
+                "filesLeft": "Failed to delete the video",
+                "emptyFolder": "Delete the folder if it becomes empty",
+                "emptyFolderCaution": "Roles lose access to the folder",
+                "folderFailed": "Failed to delete the folder"
             }
         },
         "integrations": {
