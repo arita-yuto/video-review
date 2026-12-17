@@ -22,7 +22,7 @@ function withAncestors(path: string): string[] {
     return parts.flatMap((part, partIndex) => part ? [parts.slice(0, partIndex + 1).join("/")] : []);
 }
 
-// Makes the folders, and the folders above them, that are not there yet, so a folder outlives its videos.
+// Makes the folders, and the folders above them, that are not there yet.
 export function keepFolders(db: FolderDb, paths: string[]) {
     const pathsWithAncestors = [...new Set(paths.flatMap(withAncestors))];
 
@@ -49,7 +49,6 @@ export function folderMoveWrites(db: FolderDb, moves: { from: string; to: string
 
     return [
         db.folder.deleteMany({ where: { path: { in: paths } } }),
-        // The destination is a folder afterwards even when only videos, and no folder of its own, marked the source.
-        keepFolders(db, [...moved, ...moves.map(move => move.to)]),
+        keepFolders(db, moved),
     ];
 }

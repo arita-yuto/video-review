@@ -4,7 +4,6 @@ import { authorize, type AuthIdentity } from "@/server/lib/token";
 import { assertGrantedInFolders } from "@/server/lib/videos/role-scope";
 import { ServerError } from "@/server/lib/server-error";
 import { ContentfulStatusCode } from "hono/utils/http-status";
-import { keepFolders } from "@/server/lib/videos/folders";
 
 const BodySchema = z.object({
     vcsWatchPaths: z.array(z.string()).optional(),
@@ -75,10 +74,6 @@ export const patchVideoRouter = createRouter()
             if (taken) {
                 return c.json({ error: "another video already has this title in this folder" }, { status: 409 });
             }
-        }
-
-        if (folderKey !== video.folderKey) {
-            await keepFolders(db, [folderKey]);
         }
 
         const updated = await db.video.update({

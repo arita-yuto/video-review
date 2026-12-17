@@ -193,7 +193,6 @@ describe("videos upload finishRouter (DB)", () => {
         expect(body.revision).toBe(1);
         expect(body.filePath).toBe(storageKey);
 
-        // The folder is one of its own from here on, so it stays when this video is deleted.
         expect(await prisma.folder.findUnique({ where: { path: folderKey } })).not.toBeNull();
 
         const revision = await prisma.videoRevision.findUnique({

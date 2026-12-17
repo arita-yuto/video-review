@@ -7,7 +7,6 @@ import { deleteSession, getSession } from "@/server/lib/upload-session";
 import { errorResponse } from "@/server/lib/openapi/error-response";
 import { VideoRevisionSchema } from "@/schema/zod";
 import { VideoReviewStorage } from "@/server/lib/storage";
-import { keepFolders } from "@/server/lib/videos/folders";
 
 export const finishRouter = createRouter()
     .openapi(createRoute({
@@ -87,7 +86,6 @@ export const finishRouter = createRouter()
                         deleted: false,
                     },
                 });
-                await keepFolders(tx, [folderKey]);
                 return newRevision;
             }
         });

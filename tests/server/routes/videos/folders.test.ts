@@ -246,18 +246,13 @@ describe("videos foldersRouter empty folders (DB)", () => {
         expect(await listed()).not.toContain(`${root}/elsewhere`);
     });
 
-    it("keeps the folder of a deleted video in the list only while it is a folder of its own", async () => {
+    it("keeps the folder of a deleted video in the list", async () => {
         const kept = `${root}/kept`;
-        const implied = `${root}/implied`;
-        await send("POST", { path: kept });
         await createVideo(kept, `Kept ${unique}`);
-        await createVideo(implied, `Implied ${unique}`);
 
-        await prisma.video.updateMany({ where: { title: { in: [`Kept ${unique}`, `Implied ${unique}`] } }, data: { deleted: true } });
+        await prisma.video.updateMany({ where: { title: `Kept ${unique}` }, data: { deleted: true } });
 
-        const keys = await listed();
-        expect(keys).toContain(kept);
-        expect(keys).not.toContain(implied);
+        expect(await listed()).toContain(kept);
     });
 
     it("shows a caller only the empty folders their roles reach", async () => {

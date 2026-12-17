@@ -5,7 +5,7 @@ import { authorize } from "@/server/lib/token";
 import { renameRoleFolders } from "@/server/lib/roles/role-definitions";
 import { ServerError } from "@/server/lib/server-error";
 import { assertGrantedInFolders, assertGrantedSubtrees, grantedFolders } from "@/server/lib/videos/role-scope";
-import { folderKeySchema as folderKey, folderMoveWrites, keepFolders, subtreeFolders } from "@/server/lib/videos/folders";
+import { folderKeySchema as folderKey, folderMoveWrites, subtreeFolders } from "@/server/lib/videos/folders";
 
 const BodySchema = z.object({
     videos: z.array(z.object({ id: z.string().min(1), folderKey })).default([]),
@@ -137,7 +137,6 @@ export const moveRouter = createRouter()
                 data: { folderKey: to },
             })),
             ...folderMoveWrites(db, folders, folderPaths),
-            keepFolders(db, videos.map(v => v.folderKey)),
         ]);
 
         await renameRoleFolders(folders);

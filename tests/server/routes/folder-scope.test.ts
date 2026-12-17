@@ -39,7 +39,7 @@ async function createTarget(folderKey: string, guestVisible = false): Promise<Ta
 const everyPermission: Permission[] = ["videos:review", "team:use", "videos:manage", "comments:manage"];
 
 async function createFolderRole(label: string, folders: string[], permissions = everyPermission) {
-    // createRole refuses a folder that holds no video yet.
+    // createRole refuses a folder that is not in the DB.
     const role = await createRole({ name: `folder-scope-${label}-${unique}`, permissions, allFolders: false, folders, exactFolders: [] });
 
     createdRoleIds.push(role.id);

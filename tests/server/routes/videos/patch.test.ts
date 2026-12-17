@@ -58,21 +58,19 @@ describe("videos patchVideoRouter title and folderKey", () => {
         vi.spyOn(prisma.video, "findUnique").mockResolvedValue({ id: "video-1", title: "Opening", folderKey: "projectA" } as never);
         vi.spyOn(prisma.video, "findFirst").mockResolvedValue((taken ? { id: "video-2" } : null) as never);
         const update = vi.spyOn(prisma.video, "update").mockResolvedValue({ id: "video-1" } as never);
-        const keepFolders = vi.spyOn(prisma.folder, "createMany").mockResolvedValue({ count: 0 } as never);
 
         const res = await api("/videos/video-1", {
             method: "PATCH",
             headers: { "content-type": "application/json" },
             body: JSON.stringify(body),
         });
-        return { res, update, keepFolders };
+        return { res, update };
     }
 
-    it("renames the video and moves it to another folder, which becomes a folder of its own", async () => {
-        const { res, update, keepFolders } = await patch({ title: "Ending", folderKey: "projectB" }, false);
+    it("renames the video and moves it to another folder", async () => {
+        const { res, update } = await patch({ title: "Ending", folderKey: "projectB" }, false);
 
         expect(res.status).toBe(200);
-        expect(keepFolders).toHaveBeenCalledWith({ data: [{ path: "projectB" }], skipDuplicates: true });
         expect(update).toHaveBeenCalledWith(expect.objectContaining({
             where: { id: "video-1" },
             data: expect.objectContaining({ title: "Ending", folderKey: "projectB" }),

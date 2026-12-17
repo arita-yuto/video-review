@@ -185,7 +185,6 @@ describe("videos moveRouter (DB)", () => {
     it("leaves the folder a video moved out of, now empty, in the list", async () => {
         const source = `left-src-${unique}`;
         const target = `left-dst-${unique}`;
-        await prisma.folder.create({ data: { path: source } });
         const only = await createVideo(source, `Only ${unique}`);
 
         const res = await move({ videos: [{ id: only, folderKey: target }] });

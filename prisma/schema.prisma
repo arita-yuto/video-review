@@ -103,7 +103,7 @@ model Video {
   @@unique([id, latestRevisionNum])
 }
 
-/// A folder of the video list, kept when it holds no video.
+/// A folder of the video list, kept when it holds no video. A trigger on Video adds the folders of videos.
 model Folder {
   path      String   @id
   createdAt DateTime @default(now())

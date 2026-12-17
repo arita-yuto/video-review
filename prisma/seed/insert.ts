@@ -146,19 +146,6 @@ export async function insertVideos(prisma: PrismaClient, videos: VideoData[]): P
         }),
     });
 
-    const folderPaths = videos.flatMap((video) => {
-        const parts = video.folderKey.split("/");
-
-        return parts.flatMap((part, partIndex) => part ? [parts.slice(0, partIndex + 1).join("/")] : []);
-    });
-
-    await prisma.folder.createMany({
-        data: [...new Set(folderPaths)].map((path) => {
-            return { path };
-        }),
-        skipDuplicates: true,
-    });
-
     await prisma.videoRevision.createMany({
         data: videos.flatMap((video, videoIndex) => {
             return video.revisions.map((revision, revisionIndex) => {

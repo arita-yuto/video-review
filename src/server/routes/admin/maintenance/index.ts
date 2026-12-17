@@ -10,7 +10,6 @@ import { downscaledVideoKey, filmstripKey } from "@/lib/storage-key";
 import { FILMSTRIP_TILES_PER_SHEET, parseFilmstrip } from "@/lib/filmstrip";
 import { errorResponse } from "@/server/lib/openapi/error-response";
 import { JobStatus, ProcessingStepKind } from "@prisma/client";
-import { keepFolders } from "@/server/lib/videos/folders";
 
 const DeleteQuerySchema = z.object({
     videoId: z.string().optional(),
@@ -70,11 +69,6 @@ export const maintenanceRouter = createRouter()
             where: { id: videoId },
             data: { deleted },
         });
-
-        // A restored video is back in the list, and its folder with it even if that was deleted meanwhile.
-        if (!deleted) {
-            await keepFolders(db, [video.folderKey]);
-        }
 
         return c.json({ success: true, videoId: videoId }, { status: 200 });
     })
