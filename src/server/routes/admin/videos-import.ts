@@ -2,6 +2,7 @@ import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
 import { CSV_ERROR_CODES, defineCsv, readCsv, validateCsv, type CsvError } from "@/server/lib/csv-import";
+import { keepFolders } from "@/server/lib/videos/folders";
 
 const videoCsv = defineCsv({
     id: { schema: z.string(), required: true, unique: true },
@@ -110,10 +111,13 @@ export const videosImportRouter = createRouter()
             .map(({ cells }) => ({ id: cells.id, folderKey: cells.folder, title: cells.title, before: videoById.get(cells.id)! }))
             .filter(r => r.folderKey !== r.before.folderKey || r.title !== r.before.title);
 
-        await db.$transaction(changes.map(r => db.video.update({
-            where: { id: r.id },
-            data: { folderKey: r.folderKey, title: r.title },
-        })));
+        await db.$transaction([
+            ...changes.map(r => db.video.update({
+                where: { id: r.id },
+                data: { folderKey: r.folderKey, title: r.title },
+            })),
+            keepFolders(db, changes.map(r => r.folderKey)),
+        ]);
 
         return c.json({ updated: changes.length }, 200);
     });

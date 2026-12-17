@@ -72,6 +72,7 @@ afterAll(async () => {
     await prisma.video.updateMany({ where: { id: { in: createdVideoIds } }, data: { latestRevisionNum: null } });
     await prisma.videoRevision.deleteMany({ where: { videoId: { in: createdVideoIds } } });
     await prisma.video.deleteMany({ where: { id: { in: createdVideoIds } } });
+    await prisma.folder.deleteMany({ where: { path: { contains: unique } } });
     await prisma.user.deleteMany({ where: { id: { in: createdUserIds } } });
 });
 

@@ -83,6 +83,7 @@ describe("videos foldersRouter rename (DB)", () => {
 
     afterAll(async () => {
         await prisma.video.deleteMany({ where: { id: { in: createdVideoIds } } });
+        await prisma.folder.deleteMany({ where: { path: { contains: unique } } });
 
         for (const roleId of createdRoleIds) {
             await deleteRole(roleId);
@@ -193,3 +194,132 @@ describe("videos foldersRouter rename (DB)", () => {
     });
 });
 
+
+describe("videos foldersRouter empty folders (DB)", () => {
+    const unique = randomUUID().slice(0, 8);
+    const root = `empty-${unique}`;
+    const roleIds: string[] = [];
+
+    afterAll(async () => {
+        await prisma.video.deleteMany({ where: { id: { in: createdVideoIds } } });
+        await prisma.folder.deleteMany({ where: { path: { startsWith: root } } });
+
+        for (const roleId of roleIds) {
+            await deleteRole(roleId);
+        }
+        vi.mocked(authorize).mockResolvedValue(apiTokenCaller);
+    });
+
+    const send = (method: string, body: object) => api("/videos/folders", {
+        method,
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+    });
+
+    async function listed() {
+        const res = await api("/videos/folders", { method: "GET" });
+        return ((await res.json()) as string[]).filter((key) => key.startsWith(root));
+    }
+
+    it("lists a folder that was made, and the folders above it, before any video is in it", async () => {
+        const res = await send("POST", { path: ` ${root}/made / child/ ` });
+
+        expect(res.status).toBe(201);
+        expect(await res.json()).toEqual({ path: `${root}/made/child` });
+        expect(await listed()).toEqual([root, `${root}/made`, `${root}/made/child`]);
+    });
+
+    it("refuses to make a folder that is already there", async () => {
+        const res = await send("POST", { path: `${root}/made` });
+
+        expect(res.status).toBe(409);
+    });
+
+    it("refuses to make a folder outside the caller's roles", async () => {
+        const manager = { id: "m", name: "m", permissions: ["videos:manage"], allFolders: false, folders: [`${root}/made`], exactFolders: [] };
+        vi.mocked(authorize).mockResolvedValue({ ...jwtCaller("viewer"), roles: [builtInRoles.viewer, manager] });
+
+        const res = await send("POST", { path: `${root}/elsewhere` });
+
+        vi.mocked(authorize).mockResolvedValue(apiTokenCaller);
+        expect(res.status).toBe(403);
+        expect(await listed()).not.toContain(`${root}/elsewhere`);
+    });
+
+    it("keeps the folder of a deleted video in the list only while it is a folder of its own", async () => {
+        const kept = `${root}/kept`;
+        const implied = `${root}/implied`;
+        await send("POST", { path: kept });
+        await createVideo(kept, `Kept ${unique}`);
+        await createVideo(implied, `Implied ${unique}`);
+
+        await prisma.video.updateMany({ where: { title: { in: [`Kept ${unique}`, `Implied ${unique}`] } }, data: { deleted: true } });
+
+        const keys = await listed();
+        expect(keys).toContain(kept);
+        expect(keys).not.toContain(implied);
+    });
+
+    it("shows a caller only the empty folders their roles reach", async () => {
+        await send("POST", { path: `${root}/client-a/shots` });
+        await send("POST", { path: `${root}/client-b` });
+        const client = { id: "c", name: "c", permissions: ["videos:review"], allFolders: false, folders: [`${root}/client-a`], exactFolders: [] };
+        vi.mocked(authorize).mockResolvedValue({ ...jwtCaller("viewer"), roles: [client] });
+
+        const keys = await listed();
+
+        vi.mocked(authorize).mockResolvedValue(apiTokenCaller);
+        expect(keys).toEqual([`${root}/client-a`, `${root}/client-a/shots`]);
+    });
+
+    it("renames an empty folder with the folders under it", async () => {
+        const res = await send("PATCH", { from: `${root}/client-a`, to: `${root}/client-z` });
+
+        expect(res.status).toBe(200);
+        expect(await res.json()).toEqual({ moved: 0 });
+        const keys = await listed();
+        expect(keys).toContain(`${root}/client-z/shots`);
+        expect(keys).not.toContain(`${root}/client-a`);
+    });
+
+    it("answers 404 when renaming a folder that is not there", async () => {
+        const res = await send("PATCH", { from: `${root}/nowhere`, to: `${root}/somewhere` });
+
+        expect(res.status).toBe(404);
+    });
+
+    it("refuses to delete a folder while a video is in a folder under it", async () => {
+        const held = `${root}/held`;
+        await createVideo(`${held}/inner`, `Held ${unique}`);
+        await send("POST", { path: `${held}/empty` });
+
+        const res = await send("DELETE", { path: held });
+
+        expect(res.status).toBe(409);
+        expect(await listed()).toContain(`${held}/empty`);
+    });
+
+    it("deletes an empty folder with the folders under it, leaves the one above, and takes it off the roles", async () => {
+        const gone = `${root}/client-z`;
+        const fields = { permissions: ["videos:review" as const], allFolders: false, folders: [], exactFolders: [] };
+        const role = await createRole({ ...fields, name: `delete-${unique}`, folders: [gone, `${root}/client-b`], exactFolders: [`${gone}/shots`] });
+        roleIds.push(role.id);
+
+        const res = await send("DELETE", { path: gone });
+
+        expect(res.status).toBe(200);
+        expect(await res.json()).toEqual({ deleted: 2 });
+        const keys = await listed();
+        expect(keys).not.toContain(gone);
+        expect(keys).not.toContain(`${gone}/shots`);
+        expect(keys).toContain(root);
+        expect(await prisma.role.findUnique({ where: { id: role.id }, select: { folders: true, exactFolders: true } }))
+            .toEqual({ folders: [`${root}/client-b`], exactFolders: [] });
+    });
+
+    it("answers 404 when deleting a folder that is not there", async () => {
+        const res = await send("DELETE", { path: `${root}/client-z` });
+
+        expect(res.status).toBe(404);
+    });
+});

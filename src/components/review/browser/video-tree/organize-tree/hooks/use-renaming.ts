@@ -8,9 +8,9 @@ import type { NewFolders } from "@/components/review/browser/video-tree/organize
 import { folderNodeKey, itemNodeKey, type NodeKey } from "@/components/review/browser/video-tree/organize-tree/node-keys";
 
 // Which node is being renamed. The field stays until `afterRename` settles, so the old name doesn't flash back.
-export function useRenaming(videos: VideoWithRevision[], afterRename: () => Promise<unknown>) {
+export function useRenaming(videos: VideoWithRevision[], folders: string[], afterRename: () => Promise<unknown>) {
     const { videoRenamer, folderRenamer } = useRenamers(videos);
-    const { newFolderRenamer } = useCreators(videos);
+    const { newFolderRenamer } = useCreators(videos, folders);
     const [renaming, setRenaming] = useState<NodeKey | null>(null);
 
     // Closes only the rename it was given: another node's pencil commits the first rename, whose save may end after the second one opened.
@@ -49,12 +49,12 @@ export function useRenaming(videos: VideoWithRevision[], afterRename: () => Prom
     });
 
     // A folder that was just made starts with an empty name, and goes again if it is left empty.
-    const renameNewFolder = (folder: FolderNode, siblings: FolderNode[], { unnamed, rename, remove }: NewFolders) => {
+    const renameNewFolder = (folder: FolderNode, siblings: FolderNode[], { unnamed, made, remove }: NewFolders) => {
         const key = folderNodeKey(folder.path);
         const fresh = unnamed === folder.path;
 
         return {
-            renamer: newFolderRenamer(folder, siblings, fresh ? "" : folderName(folder.path), (to) => rename(folder.path, to)),
+            renamer: newFolderRenamer(folder, siblings, fresh ? "" : folderName(folder.path), (to) => made(folder.path, to)),
             ...ends(key),
             onCancelled: () => {
                 if (fresh) {

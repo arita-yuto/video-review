@@ -5,12 +5,7 @@ import { authorize } from "@/server/lib/token";
 import { renameRoleFolders } from "@/server/lib/roles/role-definitions";
 import { ServerError } from "@/server/lib/server-error";
 import { assertGrantedInFolders, assertGrantedSubtrees, grantedFolders } from "@/server/lib/videos/role-scope";
-import { MAX_FOLDER_KEY_LENGTH } from "@/lib/folder-path";
-
-// Drops empty segments and the spaces around them, so "/a//b/" and "a / b" both mean "a/b".
-const folderKey = z.string().max(MAX_FOLDER_KEY_LENGTH)
-    .transform(s => s.split("/").map(part => part.trim()).filter(Boolean).join("/"))
-    .pipe(z.string().min(1));
+import { folderKeySchema as folderKey, folderMoveWrites, keepFolders, subtreeFolders } from "@/server/lib/videos/folders";
 
 const BodySchema = z.object({
     videos: z.array(z.object({ id: z.string().min(1), folderKey })).default([]),
@@ -26,6 +21,7 @@ export const moveRouter = createRouter()
         summary: "Move videos and folders",
         description: [
             "Moves videos to other folders and folders under other folders in one go: either everything moves or nothing does.",
+            "A folder a video leaves stays, empty; an empty folder moves like any other.",
             "A video inside a folder that is also being moved goes with its folder.",
             "Uploads that still send the old folder key create new videos.",
         ].join(" "),
@@ -93,7 +89,11 @@ export const moveRouter = createRouter()
 
         assertGrantedInFolders(auth.roles, "videos:manage", knownSources);
 
-        if (hasUnknownVideo || folders.some(f => !all.some(v => isIn(v.folderKey, f.from)))) {
+        // A folder is there by its own row or by a video in it.
+        const folderPaths = await subtreeFolders(db, folders.map(f => f.from));
+        const exists = (folder: string) => [...folderPaths, ...all.map(v => v.folderKey)].some(key => isIn(key, folder));
+
+        if (hasUnknownVideo || folders.some(f => !exists(f.from))) {
             return c.json({ error: "a video or folder to move does not exist" }, 404);
         }
 
@@ -131,10 +131,14 @@ export const moveRouter = createRouter()
         }
 
         const moves = [...destination].filter(([id, to]) => byId.get(id)!.folderKey !== to);
-        await db.$transaction(moves.map(([id, to]) => db.video.update({
-            where: { id },
-            data: { folderKey: to },
-        })));
+        await db.$transaction([
+            ...moves.map(([id, to]) => db.video.update({
+                where: { id },
+                data: { folderKey: to },
+            })),
+            ...folderMoveWrites(db, folders, folderPaths),
+            keepFolders(db, videos.map(v => v.folderKey)),
+        ]);
 
         await renameRoleFolders(folders);
 

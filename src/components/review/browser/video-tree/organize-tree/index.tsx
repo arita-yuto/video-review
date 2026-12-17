@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { FolderRoot } from "lucide-react";
 import type { VideoWithRevision } from "@/lib/db-types";
@@ -9,12 +10,13 @@ import { VideoItemField } from "@/components/review/browser/video-tree/nodes/ite
 import { FolderHeaderButton, FolderHeaderField } from "@/components/review/browser/video-tree/nodes/folder/folder-header";
 import type { FolderNode } from "@/components/review/browser/video-tree/folder-tree";
 import { useFolderList } from "@/components/review/browser/video-tree/use-folder-list";
-import { MoveDialog } from "@/components/review/browser/video-tree/organize-tree/move-dialog";
-import { NewFolderAction, OrganizeItemButton, RenameAction } from "@/components/review/browser/video-tree/organize-tree/item";
+import { OrganizeDialog } from "@/components/review/browser/video-tree/organize-tree/organize-dialog";
+import { DeleteFolderAction, NewFolderAction, OrganizeItemButton, RenameAction } from "@/components/review/browser/video-tree/organize-tree/item";
 import { RenameInput } from "@/components/controls/rename-input";
 import { folderNodeKey, itemNodeKey, type NodeKey } from "@/components/review/browser/video-tree/organize-tree/node-keys";
 import { useAllVideos } from "@/components/review/browser/video-tree/organize-tree/hooks/use-all-videos";
 import { useFolderDrop } from "@/components/review/browser/video-tree/organize-tree/hooks/use-folder-drop";
+import { useFolderDelete } from "@/components/review/browser/video-tree/organize-tree/hooks/use-folder-delete";
 import { useNewFolders } from "@/components/review/browser/video-tree/organize-tree/hooks/use-new-folders";
 import { useRenaming } from "@/components/review/browser/video-tree/organize-tree/hooks/use-renaming";
 import { TOP, type MoveSource } from "@/components/review/browser/video-tree/organize-tree/hooks/operations/movers";
@@ -24,10 +26,12 @@ import { useVideoStore } from "@/components/stores/video-store";
 
 export function OrganizeTree() {
     const t = useTranslations("video-list-panel.organize");
-    const { videos, reload } = useAllVideos();
-    const newFolders = useNewFolders(videos);
+    const { videos, folders, addFolder, reload } = useAllVideos();
+    const newFolders = useNewFolders(videos, folders, addFolder);
+    // The server's folders, which may hold no video, and the ones still waiting for a name.
+    const emptyFolders = useMemo(() => [...folders, ...newFolders.paths], [folders, newFolders.paths]);
     // Every folder gets its own node, so each one can be dropped on and renamed.
-    const folderList = useFolderList(videos, { compact: false, emptyFolders: newFolders.paths });
+    const folderList = useFolderList(videos, { compact: false, emptyFolders });
     const { reveal } = folderList;
 
     // The browsing list catches up when the mode ends, or here if it ended while saving.
@@ -42,14 +46,13 @@ export function OrganizeTree() {
     const { pickItem, pickFolder, dragged, clear } = useSelection(folderList, videos);
 
     // A renamed folder's key is stale, and so would be those of everything picked inside it.
-    const { editing, start, renameOn, renameVideo, renameFolder, renameNewFolder } = useRenaming(videos, () => {
+    const { editing, start, renameOn, renameVideo, renameFolder, renameNewFolder } = useRenaming(videos, folders, () => {
         clear();
         return readBack();
     });
 
     // Opens where it went, so the moved video or folder is in view.
     const { dragFrom, dropOn, dropOnTop, target: dropTarget, moveDialog } = useFolderDrop({
-        videos,
         reveal,
         onMoved: (path) => {
             clear();
@@ -58,12 +61,17 @@ export function OrganizeTree() {
         },
     });
 
+    const { askDelete, deleteDialog } = useFolderDelete(() => {
+        clear();
+        void readBack();
+    });
+
     const makeFolder = (parent: string) => {
         reveal(parent);
         start(folderNodeKey(newFolders.add(parent)));
     };
 
-    // A new folder holds nothing to move, and the server would refuse it as missing.
+    // A folder without a name yet is not on the server, which would refuse it as missing.
     const moved = (key: NodeKey, alone: MoveSource) =>
         dragged(key, alone).filter((s) => !("folderPath" in s && newFolders.isNew(s.folderPath)));
 
@@ -119,6 +127,8 @@ export function OrganizeTree() {
                 />
                 <NewFolderAction onClick={() => makeFolder(folder.path)} />
                 <RenameAction onClick={() => start(key)} />
+                {/* Only a folder without videos can go, so nothing is lost with it. */}
+                {!isNew && folder.allVideos.length === 0 && <DeleteFolderAction onClick={() => askDelete(folder.path)} />}
             </>
         );
     };
@@ -133,7 +143,8 @@ export function OrganizeTree() {
                 <NewFolderAction onClick={() => makeFolder(TOP)} />
             </SidebarMenuItem>
 
-            {moveDialog && <MoveDialog {...moveDialog} />}
+            {moveDialog && <OrganizeDialog {...moveDialog} />}
+            {deleteDialog && <OrganizeDialog {...deleteDialog} />}
         </VideoTree>
     );
 }

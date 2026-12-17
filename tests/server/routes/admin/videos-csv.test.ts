@@ -33,6 +33,7 @@ function importCsv(csv: string) {
 describe("video CSV export and import (DB)", () => {
     afterAll(async () => {
         await prisma.video.deleteMany({ where: { id: { in: createdVideoIds } } });
+        await prisma.folder.deleteMany({ where: { path: { contains: unique } } });
     });
 
     it("changes nothing when the exported file is imported as it is", async () => {

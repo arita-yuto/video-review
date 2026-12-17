@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
 import { useTranslations } from "next-intl";
-import { FolderPlus, Pencil } from "lucide-react";
+import { FolderPlus, Pencil, Trash2 } from "lucide-react";
 import type { VideoWithRevision } from "@/lib/db-types";
 import { SidebarMenuAction } from "@/components/ui/sidebar";
 import { VideoItemButton } from "@/components/review/browser/video-tree/nodes/item/video-item";
@@ -32,6 +32,16 @@ export function NewFolderAction({ onClick }: { onClick: () => void }) {
     return (
         <SidebarMenuAction showOnHover place="second" title={t("newFolder")} onClick={onClick}>
             <FolderPlus />
+        </SidebarMenuAction>
+    );
+}
+
+export function DeleteFolderAction({ onClick }: { onClick: () => void }) {
+    const t = useTranslations("video-list-panel.organize.delete");
+
+    return (
+        <SidebarMenuAction showOnHover place="third" title={t("action")} onClick={onClick}>
+            <Trash2 />
         </SidebarMenuAction>
     );
 }

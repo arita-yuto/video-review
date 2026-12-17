@@ -2,7 +2,7 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/server/lib/db";
 import type { AuthIdentity } from "@/server/lib/token";
-import { grantedFolders } from "@/server/lib/videos/role-scope";
+import { grantedFolders, type GrantedFolders } from "@/server/lib/videos/role-scope";
 import type { Permission } from "@/lib/role";
 
 export type Db = typeof prisma;
@@ -47,14 +47,26 @@ export async function visibleVideoIds(auth: AuthIdentity, videoIds: string[], pe
     return new Set(videos.map((video) => video.id));
 }
 
-export async function listFolderKeys(db: Db): Promise<string[]> {
-    const keys = await db.video.findMany({
+// A folder is a Folder row or the folder of a video that is not deleted.
+// `db` scopes the videos to the caller; `granted` does the same for the Folder rows, which hold no video to scope by.
+export async function listFolderKeys(db: Db, granted: GrantedFolders | null): Promise<string[]> {
+    const videos = await db.video.findMany({
+        where: { deleted: false },
         select: { folderKey: true },
         distinct: ["folderKey"],
-        orderBy: { folderKey: "asc" },
     });
 
-    return keys.map((video) => video.folderKey);
+    const folders = await db.folder.findMany({
+        where: granted === null ? {} : {
+            OR: [
+                { path: { in: [...granted.folders, ...granted.exactFolders] } },
+                ...granted.folders.map((folder) => ({ path: { startsWith: folderKeyPrefix(folder) } })),
+            ],
+        },
+        select: { path: true },
+    });
+
+    return [...new Set([...videos.map((video) => video.folderKey), ...folders.map((folder) => folder.path)])].sort();
 }
 
 // A client that adds the caller's visible videos to the where of a top-level read on a model in conditions.
