@@ -28,6 +28,7 @@ import { useSyncedPlayback } from "@/components/review/player/hooks/use-synced-p
 import { useVideoPlayback } from "@/components/review/player/hooks/use-video-playback";
 import { useOpenVideo } from "@/components/review/hooks/use-open-video";
 import { useResolutionSuggestion } from "@/components/review/player/hooks/use-resolution-suggestion";
+import { usePlaybackKeys } from "@/components/review/player/hooks/use-playback-keys";
 import { usePresenterLock, useSyncing } from "@/components/review/sync-session";
 import { cn } from "@/lib/utils";
 import { PortalContainerContext } from "@/lib/portal-container";
@@ -61,6 +62,7 @@ export default function VideoReview() {
     useSyncedPlayback(selectedVideo?.id ?? null);
     useVideoPlayback();
     useResolutionSuggestion();
+    usePlaybackKeys();
     const syncing = useSyncing(selectedVideo?.id ?? null);
     const openVideo = useOpenVideo();
 

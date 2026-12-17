@@ -8,6 +8,7 @@ import { JobStatus, Prisma, PrismaClient, ProcessingStepKind, type VideoProcessi
 import { DriversFactory } from "@/server/lib/storage/drivers";
 import { thumbnailKey, downscaledVideoKey, filmstripKey } from "@/lib/storage-key";
 import { FILMSTRIP_COLS, FILMSTRIP_TILE_WIDTH, filmstripInterval, type Filmstrip } from "@/lib/filmstrip";
+import { parseFrameRate } from "@/lib/frames";
 
 const FileDriver = DriversFactory();
 
@@ -96,6 +97,11 @@ async function probeDimensions(filePath: string): Promise<{ width: number; heigh
         throw new Error(`Invalid dimensions from ffprobe: ${out}`);
     }
     return { width, height };
+}
+
+async function probeFps(filePath: string): Promise<number | null> {
+    const out = await execFFprobe(["-select_streams", "v:0", "-show_entries", "stream=avg_frame_rate,r_frame_rate", "-of", "json", filePath]);
+    return parseFrameRate(JSON.parse(out).streams?.[0]);
 }
 
 // Some containers (fragmented MP4) report no format duration; the video stream usually still does.
@@ -234,6 +240,12 @@ const runners: Record<ProcessingStepKind, (source: StepSource) => Promise<void>>
         await moveToStorage(await generateThumbnail(source.videoId, source.path));
     },
     downscaled: async (source) => {
+        // Here rather than in a step of its own, so re-queuing downscaled videos also fills in older revisions.
+        await prisma().videoRevision.update({
+            where: { id: source.videoRevId },
+            data: { fps: await probeFps(source.path) },
+        });
+
         const { width: sourceWidth } = await probeDimensions(source.path);
         const widths: number[] = [];
 
