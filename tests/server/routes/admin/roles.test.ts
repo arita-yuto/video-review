@@ -196,8 +196,9 @@ describe("admin rolesRouter (DB)", () => {
         expect(await prisma.role.findUnique({ where: { id: role.id } })).toBeNull();
     });
 
-    it("refuses to move holders to the guest role or to the role being deleted, and leaves the role and its holders as they were", async () => {
+    it("refuses to move holders to the guest role, the admin role or the role being deleted, and leaves the role and its holders as they were", async () => {
         const guest = await prisma.role.findUniqueOrThrow({ where: { name: "guest" } });
+        const admin = await prisma.role.findUniqueOrThrow({ where: { name: "admin" } });
         const role = await createRole("stays-held");
         const user = await prisma.user.create({
             data: { displayName: `Stays in the role ${unique}`, roles: { connect: { id: role.id } } },
@@ -205,9 +206,11 @@ describe("admin rolesRouter (DB)", () => {
         createdUserIds.push(user.id);
 
         const toGuest = await send("DELETE", `/${role.id}?destinationRoleId=${guest.id}`);
+        const toAdmin = await send("DELETE", `/${role.id}?destinationRoleId=${admin.id}`);
         const toItself = await send("DELETE", `/${role.id}?destinationRoleId=${role.id}`);
 
         expect(toGuest.status).toBe(400);
+        expect(toAdmin.status).toBe(400);
         expect(toItself.status).toBe(400);
         expect(await prisma.role.findUnique({ where: { id: role.id }, select: { id: true } })).toEqual({ id: role.id });
         expect(await prisma.user.findUnique({ where: { id: user.id }, select: { roles: { select: { id: true } } } }))

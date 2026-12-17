@@ -133,7 +133,7 @@ export function RolesSection() {
     }
 
     function destinationRoles(role: ListedRole) {
-        const builtIn = builtInRoles.filter(other => other.name !== "guest");
+        const builtIn = builtInRoles.filter(other => other.name === "viewer");
         const custom = roles.filter(other => other.key !== role.key && !other.creating);
 
         return [...builtIn, ...custom].flatMap(other => other.id === null ? [] : [{ id: other.id, label: builtInName(other) }]);

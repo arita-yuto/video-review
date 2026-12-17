@@ -133,6 +133,10 @@ export async function deleteRole(id: string, destinationRoleId?: string): Promis
                 throw new ServerError("the guest role belongs to guest logins", 400);
             }
 
+            if (destination.name === "admin") {
+                throw new ServerError("users cannot move to the admin role", 400);
+            }
+
             await tx.role.update({ where: { id: destinationRoleId }, data: { users: { connect: stored.users } } });
         }
 

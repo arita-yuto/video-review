@@ -141,7 +141,7 @@ export const rolesRouter = createRouter()
         summary: "Delete a role",
         description: [
             "A role that users hold is deleted only with `destinationRoleId`, the id of the role its users get instead.",
-            "`destinationRoleId` cannot be the deleted role or the guest role.",
+            "`destinationRoleId` cannot be the deleted role, the guest role or the admin role.",
         ].join(" "),
         path: "/{id}",
         request: {
