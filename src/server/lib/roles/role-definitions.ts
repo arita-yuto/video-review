@@ -104,21 +104,40 @@ export async function updateRole(id: string, changes: Partial<RoleFields>): Prom
     return roleSummary(role);
 }
 
-export async function deleteRole(id: string): Promise<void> {
-    const stored = await prisma.role.findUnique({ where: { id }, include: withUserCount });
-    if (!stored) {
-        throw new ServerError("role not found", 404);
-    }
+export async function deleteRole(id: string, destinationRoleId?: string): Promise<void> {
+    await prisma.$transaction(async (tx) => {
+        const stored = await tx.role.findUnique({ where: { id }, include: { users: { select: { id: true } } } });
+        if (!stored) {
+            throw new ServerError("role not found", 404);
+        }
 
-    if (BUILT_IN_ROLES.includes(stored.name)) {
-        throw new ServerError("a built-in role cannot be deleted", 403);
-    }
+        if (BUILT_IN_ROLES.includes(stored.name)) {
+            throw new ServerError("a built-in role cannot be deleted", 403);
+        }
 
-    if (stored._count.users > 0) {
-        throw new ServerError("a user holds this role; give them another role first", 409);
-    }
+        if (destinationRoleId === undefined && stored.users.length > 0) {
+            throw new ServerError("a user holds this role; give them another role first", 409);
+        }
 
-    await prisma.role.delete({ where: { id } });
+        if (destinationRoleId !== undefined) {
+            if (destinationRoleId === id) {
+                throw new ServerError("users cannot move to the role being deleted", 400);
+            }
+
+            const destination = await tx.role.findUnique({ where: { id: destinationRoleId }, select: { name: true } });
+            if (!destination) {
+                throw new ServerError("role not found", 400);
+            }
+
+            if (destination.name === "guest") {
+                throw new ServerError("the guest role belongs to guest logins", 400);
+            }
+
+            await tx.role.update({ where: { id: destinationRoleId }, data: { users: { connect: stored.users } } });
+        }
+
+        await tx.role.delete({ where: { id } });
+    });
 
     dropRoleCopy();
 }

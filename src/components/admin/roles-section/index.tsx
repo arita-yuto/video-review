@@ -8,6 +8,7 @@ import { api, readError } from "@/api";
 import { AdminSection } from "@/components/admin/admin-section";
 import { AccessFoldersDialog, type FolderAccess } from "@/components/admin/roles-section/access-folders-dialog";
 import { buildFolderTree } from "@/components/admin/roles-section/folder-tree";
+import { RoleDeleteDialog } from "@/components/admin/roles-section/role-delete-dialog";
 import { PermissionCheckboxes } from "@/components/admin/roles-section/permission-checkboxes";
 import { RoleRow, type ListedRole, type RoleChanges } from "@/components/admin/roles-section/role-row";
 import { Button } from "@/ui/button";
@@ -24,12 +25,14 @@ export function RolesSection() {
     const [builtInRoles, setBuiltInRoles] = useState<ListedRole[]>([]);
     const [roles, setRoles] = useState<ListedRole[]>([]);
     const [folderEditedRoleKey, setFolderEditedRoleKey] = useState<string | null>(null);
+    const [deletedRoleKey, setDeletedRoleKey] = useState<string | null>(null);
     const [folderKeys, setFolderKeys] = useState<string[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const addedRowCount = useRef(0);
     const folderTree = useMemo(() => buildFolderTree(folderKeys), [folderKeys]);
     const folderEditedRole = roles.find(role => role.key === folderEditedRoleKey);
+    const deletedRole = roles.find(role => role.key === deletedRoleKey);
 
     useEffect(() => {
         let cancelled = false;
@@ -80,7 +83,7 @@ export function RolesSection() {
 
     function addRole() {
         addedRowCount.current += 1;
-        setRoles(roles => [...roles, { key: `new-${addedRowCount.current}`, id: null, name: "", permissions: ["videos:review"], allFolders: true, folders: [], exactFolders: [] }]);
+        setRoles(roles => [...roles, { key: `new-${addedRowCount.current}`, id: null, name: "", permissions: ["videos:review"], allFolders: true, folders: [], exactFolders: [], userCount: 0 }]);
     }
 
     async function createRole(role: ListedRole) {
@@ -129,22 +132,55 @@ export function RolesSection() {
         }
     }
 
-    async function deleteRole(role: ListedRole) {
+    function destinationRoles(role: ListedRole) {
+        const builtIn = builtInRoles.filter(other => other.name !== "guest");
+        const custom = roles.filter(other => other.key !== role.key && !other.creating);
+
+        return [...builtIn, ...custom].flatMap(other => other.id === null ? [] : [{ id: other.id, label: builtInName(other) }]);
+    }
+
+    async function reloadUserCounts() {
+        const res = await api.admin.roles.$get();
+        if (res.status !== 200) {
+            return;
+        }
+
+        const loadedRoles = (await res.json()).roles;
+        const loadedUserCount = (role: ListedRole) => loadedRoles.find(other => other.id === role.id)?.userCount ?? role.userCount;
+
+        setRoles(roles => roles.map(role => ({ ...role, userCount: loadedUserCount(role) })));
+    }
+
+    async function deleteRole(role: ListedRole, destinationRoleId?: string) {
         if (role.id === null) {
             setRoles(roles => roles.filter(other => other.key !== role.key));
             return;
         }
 
+        if (role.userCount > 0 && destinationRoleId === undefined) {
+            setDeletedRoleKey(role.key);
+            return;
+        }
+
         try {
-            const res = await api.admin.roles[":id"].$delete({ param: { id: role.id } });
+            const res = await api.admin.roles[":id"].$delete({ param: { id: role.id }, query: { destinationRoleId } });
             if (res.status !== 200) {
                 throw new Error(await readError(res));
             }
 
             setRoles(roles => roles.filter(other => other.key !== role.key));
+
+            if (destinationRoleId !== undefined) {
+                await reloadUserCounts();
+            }
         } catch (e) {
             toast.error(e instanceof Error ? e.message : String(e));
         }
+    }
+
+    function submitDelete(role: ListedRole, destinationRoleId: string) {
+        setDeletedRoleKey(null);
+        void deleteRole(role, destinationRoleId);
     }
 
     function submitFolders(role: ListedRole, access: FolderAccess) {
@@ -233,6 +269,15 @@ export function RolesSection() {
                     onClose={() => setFolderEditedRoleKey(null)}
                 />
             )}
+
+            {deletedRole && (
+                <RoleDeleteDialog
+                    role={deletedRole}
+                    destinationRoles={destinationRoles(deletedRole)}
+                    onSubmit={(destinationRoleId) => submitDelete(deletedRole, destinationRoleId)}
+                    onClose={() => setDeletedRoleKey(null)}
+                />
+            )}
         </AdminSection>
     );
 }
@@ -246,5 +291,6 @@ function listedRole(key: string, role: ServerRole): ListedRole {
         allFolders: role.allFolders,
         folders: role.folders,
         exactFolders: role.exactFolders,
+        userCount: role.userCount,
     };
 }

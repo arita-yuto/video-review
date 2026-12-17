@@ -409,6 +409,8 @@
             "editFoldersLabel": "{name}의 폴더 편집",
             "delete": "삭제",
             "deleteLabel": "{name} 삭제",
+            "holders": "이 역할의 사용자: {count}명",
+            "destination": "이동할 역할",
             "submit": "확인",
             "cancel": "취소"
         },
