@@ -11,7 +11,7 @@ import { findPresentedSession, revokeSession } from "@/server/lib/login/auth-ses
 import { isGuestAllowed } from "@/server/lib/integrations/general";
 import { findRoles } from "@/server/lib/roles/find-roles";
 import { roleIdsOf } from "@/server/lib/roles/user-roles";
-import { FULL_ACCESS_ROLES, rolesGrant } from "@/server/lib/videos/role-scope";
+import { FULL_ACCESS_ROLES, rolesGrant, type ScopedRole } from "@/server/lib/videos/role-scope";
 
 export const AUTH_COOKIE = "video_review_token";
 
@@ -183,6 +183,17 @@ async function currentClaims(session: { subjectId: string; provider: string; dis
     return tokenClaims({ id: user.id, displayName: user.displayName, provider: session.provider });
 }
 
+export async function tokenRoles(decoded: JwtPayload): Promise<ScopedRole[]> {
+    const roles = await findRoles(decoded.roles);
+
+    // A token whose roles are all gone is rejected, not answered with 403 on every route.
+    if (decoded.roles.length > 0 && roles.length === 0) {
+        throw new ServerError("invalid token", 401);
+    }
+
+    return roles;
+}
+
 export function matchesHash(token: string, storedHash: string) {
     const sent = Buffer.from(hash("sha256", token));
     const stored = Buffer.from(storedHash);
@@ -191,7 +202,7 @@ export function matchesHash(token: string, storedHash: string) {
 
 async function authorizeJwt(req: Request, token: string, permission: Permission) {
     const decoded = await verifyOrRenewToken(req, token);
-    const roles = await findRoles(decoded.roles);
+    const roles = await tokenRoles(decoded);
 
     if (!rolesGrant(roles, permission)) {
         throw new ServerError("forbidden", 403);

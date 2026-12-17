@@ -1,5 +1,4 @@
-import { verifyOrRenewToken } from "@/server/lib/token";
-import { findRoles } from "@/server/lib/roles/find-roles";
+import { tokenRoles, verifyOrRenewToken } from "@/server/lib/token";
 import { roleAccess } from "@/server/lib/videos/role-scope";
 import { PERMISSIONS } from "@/lib/role";
 import { createRoute, z } from "@hono/zod-openapi";
@@ -47,5 +46,5 @@ export const verifyRouter = createRouter()
         const { token } = c.req.valid("json");
 
         const decoded = await verifyOrRenewToken(c.req.raw, token);
-        return c.json({ valid: true, decoded: { ...decoded as TokenClaims, ...roleAccess(await findRoles(decoded.roles)) } }, 200);
+        return c.json({ valid: true, decoded: { ...decoded as TokenClaims, ...roleAccess(await tokenRoles(decoded)) } }, 200);
     });
