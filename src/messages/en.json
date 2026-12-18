@@ -92,12 +92,21 @@
             },
             "move": {
                 "title": "Move",
-                "emptied": "{folders} will be empty and disappear from the list",
-                "cancel": "Cancel",
-                "confirm": "Move",
-                "close": "OK",
                 "clash": "A video with the same name is already there",
                 "failed": "Could not move"
+            },
+            "dialog": {
+                "cancel": "Cancel",
+                "close": "OK"
+            },
+            "create": {
+                "failed": "Could not make the folder"
+            },
+            "delete": {
+                "action": "Delete folder",
+                "title": "Delete folder",
+                "confirm": "Delete {folder} and the empty folders inside it",
+                "failed": "Could not delete the folder"
             }
         }
     },
@@ -467,7 +476,10 @@
                 "submit": "Delete",
                 "cancel": "Cancel",
                 "failed": "Failed to delete the files",
-                "filesLeft": "Failed to delete the video"
+                "filesLeft": "Failed to delete the video",
+                "emptyFolder": "Delete the folder if it becomes empty",
+                "emptyFolderCaution": "Roles lose access to the folder",
+                "folderFailed": "Failed to delete the folder"
             }
         },
         "integrations": {

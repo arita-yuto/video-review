@@ -28,6 +28,12 @@ function move(body: { videos?: { id: string; folderKey: string }[]; folders?: { 
     });
 }
 
+// The Folder rows these tests made, by the start of their names.
+async function folderPaths(prefix: string) {
+    const rows = await prisma.folder.findMany({ where: { path: { startsWith: prefix } }, orderBy: { path: "asc" } });
+    return rows.map((row) => row.path);
+}
+
 async function folderOf(id: string) {
     return (await prisma.video.findUnique({ where: { id } }))?.folderKey;
 }
@@ -41,6 +47,7 @@ describe("videos moveRouter (DB)", () => {
 
     afterAll(async () => {
         await prisma.video.deleteMany({ where: { id: { in: createdVideoIds } } });
+        await prisma.folder.deleteMany({ where: { path: { contains: unique } } });
 
         for (const roleId of createdRoleIds) {
             await deleteRole(roleId);
@@ -173,5 +180,29 @@ describe("videos moveRouter (DB)", () => {
         authorizeAs(apiTokenCaller);
 
         expect((await move({ videos: [{ id: randomUUID(), folderKey: managed }] })).status).toBe(404);
+    });
+
+    it("leaves the folder a video moved out of, now empty, in the list", async () => {
+        const source = `left-src-${unique}`;
+        const target = `left-dst-${unique}`;
+        const only = await createVideo(source, `Only ${unique}`);
+
+        const res = await move({ videos: [{ id: only, folderKey: target }] });
+
+        expect(res.status).toBe(200);
+        expect(await folderOf(only)).toBe(target);
+        expect(await folderPaths(`left-`)).toEqual([target, source]);
+    });
+
+    it("moves an empty folder, and the empty folders under it, like any other", async () => {
+        const from = `hollow-src-${unique}`;
+        const into = `hollow-dst-${unique}`;
+        await prisma.folder.createMany({ data: [{ path: from }, { path: `${from}/inner` }, { path: into }] });
+
+        const res = await move({ folders: [{ from, to: `${into}/${from}` }] });
+
+        expect(res.status).toBe(200);
+        expect(await res.json()).toEqual({ moved: 0 });
+        expect(await folderPaths(`hollow-`)).toEqual([into, `${into}/${from}`, `${into}/${from}/inner`]);
     });
 });

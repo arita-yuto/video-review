@@ -177,6 +177,32 @@ export async function renameRoleFolders(moves: { from: string; to: string }[]): 
     dropRoleCopy();
 }
 
+// A role keeps no grant on a deleted folder, or a folder made later under the same name would open to it.
+export async function removeRoleFolders(removed: string[]): Promise<void> {
+    if (removed.length === 0) {
+        return;
+    }
+
+    const isRemoved = (folder: string) => removed.some((gone) => isInFolder(folder, gone));
+
+    await prisma.$transaction(async (tx) => {
+        const roles = await tx.role.findMany({ select: { id: true, folders: true, exactFolders: true } });
+        const affected = roles.filter((role) => [...role.folders, ...role.exactFolders].some(isRemoved));
+
+        for (const role of affected) {
+            await tx.role.update({
+                where: { id: role.id },
+                data: {
+                    folders: role.folders.filter((folder) => !isRemoved(folder)),
+                    exactFolders: role.exactFolders.filter((folder) => !isRemoved(folder)),
+                },
+            });
+        }
+    });
+
+    dropRoleCopy();
+}
+
 function assertStorablePermissions(permissions: Permission[]): void {
     if (!permissions.includes("videos:review")) {
         throw new ServerError("must include videos:review", 400);
@@ -223,7 +249,7 @@ async function storableFolderLists(allFolders: boolean, requested: FolderLists, 
         return { folders: [], exactFolders: [] };
     }
 
-    const folderKeys = await listFolderKeys(prisma);
+    const folderKeys = await listFolderKeys(prisma, null);
     const existing = existingFolders(folderKeys, requested.folders, stored.folders);
     const folders = existing.filter((folder) => !existing.some((other) => other !== folder && isInFolder(folder, other)));
 

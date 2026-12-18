@@ -50,6 +50,7 @@ describe("admin rolesRouter (DB)", () => {
         await prisma.user.deleteMany({ where: { id: { in: createdUserIds } } });
         await prisma.role.deleteMany({ where: { name: { in: createdRoleNames } } });
         await prisma.video.deleteMany({ where: { id: { in: createdVideoIds } } });
+        await prisma.folder.deleteMany({ where: { path: { contains: unique } } });
     });
 
     it("refuses to change or delete a built-in role", async () => {
@@ -291,7 +292,8 @@ describe("admin rolesRouter (DB)", () => {
 
         const role = await created.json() as { id: string };
 
-        await prisma.video.deleteMany({ where: { folderKey: { in: [`${parent}/gone`, single] } } });
+        await prisma.video.deleteMany({ where: { folderKey: { in: [parent, `${parent}/a`, `${parent}/gone`, single] } } });
+        await prisma.folder.deleteMany({ where: { path: { in: [`${parent}/gone`, single] } } });
 
         const saved = await send("PATCH", `/${role.id}`, { name });
 
