@@ -86,6 +86,8 @@ describe("videos upload finishRouter (DB)", () => {
                 where: { id: { in: createdVideoIds } },
             });
         }
+
+        await prisma.folder.deleteMany({ where: { path: { startsWith: "upload-tests-" } } });
     });
 
     it("returns 401 when authorization fails", async () => {
@@ -190,6 +192,8 @@ describe("videos upload finishRouter (DB)", () => {
         expect(body.videoId).toBe(video.id);
         expect(body.revision).toBe(1);
         expect(body.filePath).toBe(storageKey);
+
+        expect(await prisma.folder.findUnique({ where: { path: folderKey } })).not.toBeNull();
 
         const revision = await prisma.videoRevision.findUnique({
             where: { id: sessionId },

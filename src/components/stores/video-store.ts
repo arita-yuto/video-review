@@ -6,6 +6,8 @@ import { api } from "@/api";
 
 interface VideoState {
     videos: VideoWithRevision[];
+    // Every folder the user can see, the ones that hold no video included.
+    folders: string[];
     allVideoTags: string[],
     selectedVideo: Video | null;
     revisions: VideoRevision[],
@@ -28,6 +30,7 @@ export const latestRevisionNumber = (s: VideoState) => Math.max(0, ...s.revision
 
 export const useVideoStore = create<VideoState>((set, get) => ({
     videos: [],
+    folders: [],
     allVideoTags: [],
     selectedVideo: null,
     revisions: [],
@@ -38,16 +41,16 @@ export const useVideoStore = create<VideoState>((set, get) => ({
     // When what the list shows changes (first load, search, filters): reload the list, with the loading state on screen.
     async reloadOnViewChange() {
         set({ loading: true });
-        const { videos, tags } = await queryVideos();
-        set({ videos, loading: false, allVideoTags: tags });
+        const { videos, folders, tags } = await queryVideos();
+        set({ videos, folders, loading: false, allVideoTags: tags });
     },
 
     // When videos change on the server (upload, delete, move, rename): bring the list and the open video up to date in the background.
     // The loading flag and the open video's objects stay as they are where nothing changed, so the player keeps playing.
     async reloadOnDataChange() {
         try {
-            const { videos, tags } = await queryVideos();
-            set({ videos, allVideoTags: tags });
+            const { videos, folders, tags } = await queryVideos();
+            set({ videos, folders, allVideoTags: tags });
 
             const open = get().selectedVideo;
             if (!open) {
@@ -162,8 +165,10 @@ async function queryVideos() {
     }
     const videos = await res.json();
 
-    const tagsRes = await api.videos.tags.$get();
+    const [tagsRes, foldersRes] = await Promise.all([api.videos.tags.$get(), api.videos.folders.$get()]);
     const tags = tagsRes.status === 200 ? await tagsRes.json() : [];
+    // Without them the list still shows every folder that holds a video.
+    const folders = foldersRes.status === 200 ? await foldersRes.json() : [];
 
-    return { videos, tags };
+    return { videos, folders, tags };
 }
