@@ -94,8 +94,37 @@ describe("the in-memory copy of the Role table", () => {
 
         const unknown = await signToken({ id: person.id, displayName: person.displayName, provider: "password", roles: [randomUUID()] });
 
+        expect(await statusOf(videoA, person.authorization)).toBe(401);
+        expect(await statusOf(videoA, `Bearer ${unknown}`)).toBe(401);
+    });
+
+    it("a token that still names a role that exists keeps that role when another of its roles is deleted", async () => {
+        const deletedRoleId = await createFolderRole("one-of-two", [folderA]);
+        const keptRoleId = await createFolderRole("other-of-two", [folderB]);
+        const person = await createPerson([deletedRoleId, keptRoleId]);
+
+        await deleteRole(deletedRoleId, keptRoleId);
+
+        expect(await statusOf(videoB, person.authorization)).toBe(200);
         expect(await statusOf(videoA, person.authorization)).toBe(403);
-        expect(await statusOf(videoA, `Bearer ${unknown}`)).toBe(403);
+    });
+
+    it("a token naming only a deleted role is rejected, and a new token sees what the destination role grants", async () => {
+        const roleId = await createFolderRole("moved-from", [folderA]);
+        const destinationRoleId = await createFolderRole("moved-to", [folderB]);
+        const person = await createPerson([roleId]);
+        expect(await statusOf(videoA, person.authorization)).toBe(200);
+
+        await deleteRole(roleId, destinationRoleId);
+
+        expect(await statusOf(videoA, person.authorization)).toBe(401);
+        expect(await statusOf(videoB, person.authorization)).toBe(401);
+
+        const claims = await tokenClaims({ id: person.id, displayName: person.displayName, provider: "password" });
+        const signedAgain = `Bearer ${await signToken(claims)}`;
+
+        expect(await statusOf(videoB, signedAgain)).toBe(200);
+        expect(await statusOf(videoA, signedAgain)).toBe(403);
     });
 
     it("two callers in a row each get their own folders", async () => {

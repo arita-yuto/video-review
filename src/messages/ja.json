@@ -418,6 +418,8 @@
             "editFoldersLabel": "{name} のフォルダを編集",
             "delete": "Delete",
             "deleteLabel": "{name} を削除",
+            "holders": "この Role のユーザー: {count} 人",
+            "destination": "引っ越し先",
             "submit": "OK",
             "cancel": "キャンセル"
         },

@@ -10,6 +10,7 @@ export default function RevisionDiffPage() {
     const router = useRouter();
     const { videoId } = useParams();
     const verifyAuth = useAuthStore((s) => s.verifyAuth);
+    const token = useAuthStore((s) => s.token);
 
     useEffect(() => {
         void (async () => {
@@ -20,6 +21,12 @@ export default function RevisionDiffPage() {
             void useConfigStore.getState().loadConfig();
         })();
     }, []);
+
+    useEffect(() => {
+        if (!token) {
+            router.replace(createLoginLink(window.location.pathname + window.location.search));
+        }
+    }, [token]);
 
     return (
         <div className="flex w-screen h-full">

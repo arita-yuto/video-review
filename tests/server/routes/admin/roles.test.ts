@@ -166,6 +166,58 @@ describe("admin rolesRouter (DB)", () => {
         expect(await prisma.role.findUnique({ where: { id: role.id } })).toBeNull();
     });
 
+    it("deleting a held role with a destination role gives every holder the destination role, and takes no other role from anyone", async () => {
+        const viewer = await prisma.role.findUniqueOrThrow({ where: { name: "viewer" } });
+        const role = await createRole("moved-away");
+        const destination = await createRole("move-destination");
+
+        const onlyHolder = await prisma.user.create({
+            data: { displayName: `Only the deleted role ${unique}`, roles: { connect: { id: role.id } } },
+        });
+        const viewerHolder = await prisma.user.create({
+            data: { displayName: `Deleted role and viewer ${unique}`, roles: { connect: [{ id: role.id }, { id: viewer.id }] } },
+        });
+        const destinationHolder = await prisma.user.create({
+            data: { displayName: `Already in the destination ${unique}`, roles: { connect: { id: destination.id } } },
+        });
+        createdUserIds.push(onlyHolder.id, viewerHolder.id, destinationHolder.id);
+
+        const roleIdsOf = async (userId: string) => {
+            const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { roles: { select: { id: true } } } });
+
+            return user.roles.map((held) => held.id).sort();
+        };
+
+        const deleted = await send("DELETE", `/${role.id}?destinationRoleId=${destination.id}`);
+
+        expect(deleted.status).toBe(200);
+        expect(await roleIdsOf(onlyHolder.id)).toEqual([destination.id]);
+        expect(await roleIdsOf(viewerHolder.id)).toEqual([destination.id, viewer.id].sort());
+        expect(await roleIdsOf(destinationHolder.id)).toEqual([destination.id]);
+        expect(await prisma.role.findUnique({ where: { id: role.id } })).toBeNull();
+    });
+
+    it("refuses to move holders to the guest role, the admin role or the role being deleted, and leaves the role and its holders as they were", async () => {
+        const guest = await prisma.role.findUniqueOrThrow({ where: { name: "guest" } });
+        const admin = await prisma.role.findUniqueOrThrow({ where: { name: "admin" } });
+        const role = await createRole("stays-held");
+        const user = await prisma.user.create({
+            data: { displayName: `Stays in the role ${unique}`, roles: { connect: { id: role.id } } },
+        });
+        createdUserIds.push(user.id);
+
+        const toGuest = await send("DELETE", `/${role.id}?destinationRoleId=${guest.id}`);
+        const toAdmin = await send("DELETE", `/${role.id}?destinationRoleId=${admin.id}`);
+        const toItself = await send("DELETE", `/${role.id}?destinationRoleId=${role.id}`);
+
+        expect(toGuest.status).toBe(400);
+        expect(toAdmin.status).toBe(400);
+        expect(toItself.status).toBe(400);
+        expect(await prisma.role.findUnique({ where: { id: role.id }, select: { id: true } })).toEqual({ id: role.id });
+        expect(await prisma.user.findUnique({ where: { id: user.id }, select: { roles: { select: { id: true } } } }))
+            .toEqual({ roles: [{ id: role.id }] });
+    });
+
     it("keeps a folder's own videos apart from the folders that include what is under them", async () => {
         const parent = `own-videos-${unique}`;
         await createVideo(parent);

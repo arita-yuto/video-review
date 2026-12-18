@@ -27,6 +27,10 @@ const RoleParams = z.object({
     id: z.string(),
 });
 
+const DeleteRoleQuery = z.object({
+    destinationRoleId: z.string().min(1).optional(),
+});
+
 const RoleResponse = z.object({
     id: z.string(),
     name: z.string(),
@@ -135,9 +139,14 @@ export const rolesRouter = createRouter()
     .openapi(createRoute({
         method: "delete",
         summary: "Delete a role",
+        description: [
+            "A role that users hold is deleted only with `destinationRoleId`, the id of the role its users get instead.",
+            "`destinationRoleId` cannot be the deleted role, the guest role or the admin role.",
+        ].join(" "),
         path: "/{id}",
         request: {
             params: RoleParams,
+            query: DeleteRoleQuery,
         },
         responses: {
             200: {
@@ -148,15 +157,17 @@ export const rolesRouter = createRouter()
                     },
                 },
             },
+            400: errorResponse("`destinationRoleId` is not a role users can move to"),
             401: errorResponse("Unauthorized"),
             403: errorResponse("A built-in role cannot be deleted"),
             404: errorResponse("Role not found"),
-            409: errorResponse("A user holds the role"),
+            409: errorResponse("A user holds the role and `destinationRoleId` is missing"),
         },
     }), async (c) => {
         const { id } = c.req.valid("param");
+        const { destinationRoleId } = c.req.valid("query");
 
-        await deleteRole(id);
+        await deleteRole(id, destinationRoleId);
 
         return c.json({ success: true }, 200);
     });
