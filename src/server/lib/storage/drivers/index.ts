@@ -16,6 +16,7 @@ export interface FileDriver {
     fallbackURL(storageKey: string): Promise<string>;
     download(storageKey: string): Promise<Readable | string>;
     directReadStream(storageKey: string): Promise<Readable>
+    withProbeInput<T>(storageKey: string, work: (input: string) => Promise<T>): Promise<T>;
     hasObject(storageKey: string): Promise<boolean>;
     objectSize(storageKey: string): Promise<number | null>;
     deleteObject(storageKey: string): Promise<boolean>;

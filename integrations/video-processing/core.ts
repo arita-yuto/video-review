@@ -233,19 +233,19 @@ async function moveToStorage(file: StorageKeyPath): Promise<void> {
 }
 
 // The steps a new revision gets, in the order they run.
-export const NEW_REVISION_STEP_KINDS: ProcessingStepKind[] = [ProcessingStepKind.thumbnail, ProcessingStepKind.downscaled, ProcessingStepKind.filmstrip];
+export const NEW_REVISION_STEP_KINDS: ProcessingStepKind[] = [ProcessingStepKind.probe, ProcessingStepKind.thumbnail, ProcessingStepKind.downscaled, ProcessingStepKind.filmstrip];
 
 const runners: Record<ProcessingStepKind, (source: StepSource) => Promise<void>> = {
-    thumbnail: async (source) => {
-        await moveToStorage(await generateThumbnail(source.videoId, source.path));
-    },
-    downscaled: async (source) => {
-        // Here rather than in a step of its own, so re-queuing downscaled videos also fills in older revisions.
+    probe: async (source) => {
         await prisma().videoRevision.update({
             where: { id: source.videoRevId },
             data: { fps: await probeFps(source.path) },
         });
-
+    },
+    thumbnail: async (source) => {
+        await moveToStorage(await generateThumbnail(source.videoId, source.path));
+    },
+    downscaled: async (source) => {
         const { width: sourceWidth } = await probeDimensions(source.path);
         const widths: number[] = [];
 
@@ -534,7 +534,9 @@ export async function processStep(step: TakenStep): Promise<JobStatus> {
     try {
         // The download counts as processing: the step is already running here.
         status = await keepStepAlive(step.id, () => {
-            return withSource(storageKey, (sourcePath) => runStep(step, { storageKey, videoId, videoRevId, path: sourcePath }));
+            // probe reads only the header, so a backfill of a large library does not download every video.
+            const open = step.kind === ProcessingStepKind.probe ? FileDriver!.withProbeInput.bind(FileDriver) : withSource;
+            return open(storageKey, (path) => runStep(step, { storageKey, videoId, videoRevId, path }));
         });
     } catch (e) {
         console.error(`Failed to process step ${step.kind} for videoRevId ${videoRevId}:`, e);

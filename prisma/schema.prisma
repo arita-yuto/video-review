@@ -284,6 +284,7 @@ enum ProcessingStepKind {
   thumbnail
   downscaled
   filmstrip
+  probe
 }
 
 model VCSConfig {

@@ -143,6 +143,15 @@ export class LocalDriver implements FileDriver {
         return fs.createReadStream(abs);
     }
 
+    async withProbeInput<T>(storageKey: string, work: (input: string) => Promise<T>): Promise<T> {
+        const abs = this.resolveStoragePath(storageKey);
+        if (!abs || !fs.existsSync(abs)) {
+            throw new Error("file is missing on server : " + abs);
+        }
+
+        return work(abs);
+    }
+
     async deleteObject(storageKey: string): Promise<boolean> {
         console.log("[deleteObject] called");
         console.log("[deleteObject] storageKey =", storageKey);
