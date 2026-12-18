@@ -198,6 +198,18 @@ test.describe("player", () => {
         await expect.poll(time).toBeCloseTo(0.15, 3);
     });
 
+    test("the arrow keys step frames after a side panel tab is clicked", async ({ page, request }) => {
+        const videoId = await uploadVideo(request, `e2e-frame-step-tab-${Date.now()}`);
+        await setFps(videoId, FIXTURE_FPS);
+        const video = await openUploaded(page, videoId);
+
+        await page.getByRole("tab", { name: "Events" }).click();
+        await page.keyboard.press("ArrowRight");
+
+        await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeCloseTo(0.15, 3);
+        await expect(page.getByRole("tab", { name: "Events" })).toHaveAttribute("aria-selected", "true");
+    });
+
     test("the arrow keys step one frame and pause with the seek bar focused", async ({ page, request }) => {
         const videoId = await uploadVideo(request, `e2e-frame-step-seek-bar-${Date.now()}`);
         await setFps(videoId, FIXTURE_FPS);

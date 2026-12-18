@@ -83,5 +83,16 @@ test.describe("revision diff-view", () => {
         await expect.poll(times).toEqual(bothAt(12));
         await page.keyboard.press("ArrowUp");
         await expect.poll(times).toEqual(bothAt(4));
+
+        const wipe = page.getByRole("tab", { name: "Wipe" });
+        await wipe.click();
+        await page.keyboard.press("ArrowRight");
+        await expect.poll(times).toEqual(bothAt(4.15));
+        await expect(wipe).toHaveAttribute("aria-selected", "true");
+
+        await wipe.focus();
+        await page.keyboard.press("ArrowRight");
+        await expect(page.getByRole("tab", { name: "Overlay" })).toHaveAttribute("aria-selected", "true");
+        expect(await times()).toEqual(bothAt(4.15));
     });
 });

@@ -17,7 +17,7 @@ export default function VideoSidePanelHeader(props: {
             <div className="flex justify-between text-primary font-semibold text-sm">
                 <TabsList className="h-8">
                     {props.panels.map((panel) => (
-                        <TabsTrigger key={panel.key} value={panel.key} variant="accent">
+                        <TabsTrigger key={panel.key} value={panel.key} variant="accent" releaseFocusOnClick>
                             {panel.label}
                         </TabsTrigger>
                     ))}
