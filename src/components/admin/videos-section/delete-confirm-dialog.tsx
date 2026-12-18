@@ -5,7 +5,10 @@ import { useTranslations } from "next-intl";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/ui/dialog";
 import { Button } from "@/ui/button";
 import { Input } from "@/ui/input";
+import { Label } from "@/ui/label";
 import { Spinner } from "@/ui/spinner";
+import { Switch } from "@/ui/switch";
+import { useVideoDeleteStore } from "@/components/admin/videos-section/stores/video-delete-store";
 
 // Typed verbatim in every locale, so a translation can never soften the guard.
 const CONFIRM_WORD = "Delete";
@@ -13,6 +16,7 @@ const CONFIRM_WORD = "Delete";
 export type DeleteTarget = {
     videoId: string;
     title: string;
+    folderKey: string;
     revisions: number[];
     // Every revision goes, so the video is hidden afterwards.
     whole: boolean;
@@ -26,6 +30,8 @@ export function DeleteConfirmDialog({ target, busy, onConfirm, onCancel }: {
 }) {
     const t = useTranslations("admin-settings");
     const [typed, setTyped] = useState("");
+    const emptyFolderDeletion = useVideoDeleteStore(state => state.emptyFolderDeletion);
+    const setEmptyFolderDeletion = useVideoDeleteStore(state => state.setEmptyFolderDeletion);
 
     return (
         <Dialog open onOpenChange={(open) => { if (!open && !busy) onCancel(); }}>
@@ -43,6 +49,25 @@ export function DeleteConfirmDialog({ target, busy, onConfirm, onCancel }: {
                         <span className="block">{t("videos.delete.irreversible")}</span>
                     </DialogDescription>
                 </DialogHeader>
+
+                {target.whole && target.folderKey !== "" && (
+                    <div className="grid gap-2">
+                        <div className="flex items-center gap-2">
+                            <Switch
+                                id="admin-delete-empty-folder"
+                                checked={emptyFolderDeletion}
+                                disabled={busy}
+                                onCheckedChange={setEmptyFolderDeletion}
+                            />
+                            <Label htmlFor="admin-delete-empty-folder" className="font-normal">
+                                {t("videos.delete.emptyFolder")}
+                            </Label>
+                        </div>
+                        {emptyFolderDeletion && (
+                            <p className="text-sm text-muted-foreground">{t("videos.delete.emptyFolderCaution")}</p>
+                        )}
+                    </div>
+                )}
 
                 <div className="grid gap-2">
                     {/* Not a Label: it is select-none, and clicking one moves focus to the input,
