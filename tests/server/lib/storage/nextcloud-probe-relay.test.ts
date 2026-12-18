@@ -6,13 +6,13 @@ import { NextCloudDriver } from "@/server/lib/storage/drivers/nextcloud";
 
 const payload = Buffer.from(Array.from({ length: 10_000 }, (_, i) => i % 251));
 const AUTH = `Basic ${Buffer.from("probe-user:probe-secret").toString("base64")}`;
-const RELAY_FROM_BYTES = 30 * 1024 * 1024;
+const DOWNLOAD_BELOW_BYTES = 30 * 1024 * 1024;
 
 // Stands in for Nextcloud's WebDAV: refuses requests without the credentials and serves byte ranges.
 // HEAD reports reportedSize rather than the payload's, so a test picks which side of the threshold it is on.
 let nextcloud: http.Server;
 let baseURL: string;
-let reportedSize = RELAY_FROM_BYTES;
+let reportedSize = DOWNLOAD_BELOW_BYTES;
 const requestedPaths: string[] = [];
 
 beforeAll(async () => {
@@ -57,11 +57,11 @@ function driver() {
 
 describe("NextCloudDriver probe relay", () => {
     beforeEach(() => {
-        reportedSize = RELAY_FROM_BYTES;
+        reportedSize = DOWNLOAD_BELOW_BYTES;
     });
 
     it("serves byte ranges of the stored object, with the credentials added by the relay", async () => {
-        const res = await driver().withProbeInput("videos/a b/clip.mp4", (input) => fetch(input, { headers: { Range: "bytes=100-199" } }));
+        const res = await driver().withInPlaceSource("videos/a b/clip.mp4", DOWNLOAD_BELOW_BYTES, (input) => fetch(input, { headers: { Range: "bytes=100-199" } }));
 
         expect(res.status).toBe(206);
         expect(res.headers.get("content-range")).toBe(`bytes 100-199/${payload.length}`);
@@ -70,7 +70,7 @@ describe("NextCloudDriver probe relay", () => {
     });
 
     it("hands ffprobe a loopback URL without the credentials", async () => {
-        const input = await driver().withProbeInput("videos/clip.mp4", async (input) => input);
+        const input = await driver().withInPlaceSource("videos/clip.mp4", DOWNLOAD_BELOW_BYTES, async (input) => input);
 
         expect(input).toMatch(/^http:\/\/127\.0\.0\.1:\d+\//);
         expect(input).not.toContain("probe-secret");
@@ -78,18 +78,18 @@ describe("NextCloudDriver probe relay", () => {
     });
 
     it("serves the same object whatever path the caller asks for", async () => {
-        const res = await driver().withProbeInput("videos/clip.mp4", (input) => fetch(new URL("/other/file.mp4", input)));
+        const res = await driver().withInPlaceSource("videos/clip.mp4", DOWNLOAD_BELOW_BYTES, (input) => fetch(new URL("/other/file.mp4", input)));
 
         expect(Buffer.from(await res.arrayBuffer()).equals(payload)).toBe(true);
         expect(requestedPaths.at(-1)).toBe("/remote.php/dav/files/probe-user/root/videos/clip.mp4");
     });
 
     it("stops listening once the work settles, also when it fails", async () => {
-        const input = await driver().withProbeInput("videos/clip.mp4", async (input) => input);
+        const input = await driver().withInPlaceSource("videos/clip.mp4", DOWNLOAD_BELOW_BYTES, async (input) => input);
         await expect(fetch(input)).rejects.toThrow();
 
         let failedInput = "";
-        await expect(driver().withProbeInput("videos/clip.mp4", async (input) => {
+        await expect(driver().withInPlaceSource("videos/clip.mp4", DOWNLOAD_BELOW_BYTES, async (input) => {
             failedInput = input;
             throw new Error("ffprobe failed");
         })).rejects.toThrow("ffprobe failed");
@@ -99,11 +99,11 @@ describe("NextCloudDriver probe relay", () => {
 
 describe("NextCloudDriver probe of a small file", () => {
     beforeEach(() => {
-        reportedSize = RELAY_FROM_BYTES - 1;
+        reportedSize = DOWNLOAD_BELOW_BYTES - 1;
     });
 
     it("downloads a file below the threshold rather than relaying it", async () => {
-        const { input, stored } = await driver().withProbeInput("videos/small.mp4", async (input) => ({ input, stored: fs.readFileSync(input) }));
+        const { input, stored } = await driver().withInPlaceSource("videos/small.mp4", DOWNLOAD_BELOW_BYTES, async (input) => ({ input, stored: fs.readFileSync(input) }));
 
         expect(input).not.toMatch(/^http/);
         expect(input.endsWith("small.mp4")).toBe(true);
@@ -111,11 +111,11 @@ describe("NextCloudDriver probe of a small file", () => {
     });
 
     it("removes the downloaded copy once the work settles, also when it fails", async () => {
-        const input = await driver().withProbeInput("videos/small.mp4", async (input) => input);
+        const input = await driver().withInPlaceSource("videos/small.mp4", DOWNLOAD_BELOW_BYTES, async (input) => input);
         expect(fs.existsSync(input)).toBe(false);
 
         let failedInput = "";
-        await expect(driver().withProbeInput("videos/small.mp4", async (input) => {
+        await expect(driver().withInPlaceSource("videos/small.mp4", DOWNLOAD_BELOW_BYTES, async (input) => {
             failedInput = input;
             throw new Error("ffprobe failed");
         })).rejects.toThrow("ffprobe failed");

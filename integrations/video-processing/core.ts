@@ -534,9 +534,20 @@ export async function processStep(step: TakenStep): Promise<JobStatus> {
     try {
         // The download counts as processing: the step is already running here.
         status = await keepStepAlive(step.id, () => {
-            // probe reads only the header, so a backfill of a large library does not download every video.
-            const open = step.kind === ProcessingStepKind.probe ? FileDriver!.withProbeInput.bind(FileDriver) : withSource;
-            return open(storageKey, (path) => runStep(step, { storageKey, videoId, videoRevId, path }));
+            // probe and thumbnail read only the header and the first second, so a re-run over a large library
+            // does not download every video. Below these sizes a download is cheaper on Nextcloud, which keeps
+            // streaming each range for roughly 10-20 MB after the reader hangs up: ffprobe makes three requests
+            // (about 28 MB in all), the thumbnail's ffmpeg four (about 51 MB). Benchmarked from 1 MB to 460 MB.
+            const DOWNLOAD_BELOW_BYTES: Partial<Record<ProcessingStepKind, number>> = {
+                probe: 30 * 1024 * 1024,
+                thumbnail: 50 * 1024 * 1024,
+            };
+            const downloadBelow = DOWNLOAD_BELOW_BYTES[step.kind];
+            const run = (path: string) => runStep(step, { storageKey, videoId, videoRevId, path });
+            if (downloadBelow === undefined) {
+                return withSource(storageKey, run);
+            }
+            return FileDriver!.withInPlaceSource(storageKey, downloadBelow, run);
         });
     } catch (e) {
         console.error(`Failed to process step ${step.kind} for videoRevId ${videoRevId}:`, e);

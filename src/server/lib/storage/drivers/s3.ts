@@ -156,7 +156,7 @@ export class S3Driver implements FileDriver {
     }
 
     // Not browserURL: the worker reaches the endpoint on its in-network host.
-    async withProbeInput<T>(storageKey: string, work: (input: string) => Promise<T>): Promise<T> {
+    async withInPlaceSource<T>(storageKey: string, downloadBelowBytes: number, work: (input: string) => Promise<T>): Promise<T> {
         if (!this.s3 || !this.bucket) return Promise.reject(undefined);
 
         const url = await getSignedUrl(

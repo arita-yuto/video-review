@@ -116,14 +116,9 @@ export class NextCloudDriver implements FileDriver {
         return Readable.fromWeb(res.body as any);
     }
 
-    async withProbeInput<T>(storageKey: string, work: (input: string) => Promise<T>): Promise<T> {
-        // Measured against Nextcloud 35: it keeps streaming a range for roughly 10-20 MB after ffprobe hangs up,
-        // so a relayed probe costs about 28 MB whatever the file's size (measured from 1 MB to 460 MB). A smaller
-        // file is sent close to twice over the relay (2.1 MB for a 1 MB file), so below this a download is cheaper.
-        const RELAY_FROM_BYTES = 30 * 1024 * 1024;
-
+    async withInPlaceSource<T>(storageKey: string, downloadBelowBytes: number, work: (input: string) => Promise<T>): Promise<T> {
         const size = await this.objectSize(storageKey);
-        if (size !== null && size < RELAY_FROM_BYTES) {
+        if (size !== null && size < downloadBelowBytes) {
             return this.withDownloadedCopy(storageKey, work);
         }
         return this.withRelay(storageKey, work);

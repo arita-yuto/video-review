@@ -143,7 +143,7 @@ export class LocalDriver implements FileDriver {
         return fs.createReadStream(abs);
     }
 
-    async withProbeInput<T>(storageKey: string, work: (input: string) => Promise<T>): Promise<T> {
+    async withInPlaceSource<T>(storageKey: string, downloadBelowBytes: number, work: (input: string) => Promise<T>): Promise<T> {
         const abs = this.resolveStoragePath(storageKey);
         if (!abs || !fs.existsSync(abs)) {
             throw new Error("file is missing on server : " + abs);

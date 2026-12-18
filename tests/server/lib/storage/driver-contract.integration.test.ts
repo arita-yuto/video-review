@@ -79,7 +79,7 @@ function keepsStoredBytesIntact(openTarget: () => Promise<StorageTarget>) {
         const storageKey = "videos/projectA/scene01/probed.mp4";
         await target.driver.directUploadFromBuffer(storageKey, Readable.from(payload), "video/mp4");
 
-        const stored = await target.driver.withProbeInput(storageKey, async (input) => {
+        const stored = await target.driver.withInPlaceSource(storageKey, 30 * 1024 * 1024, async (input) => {
             return /^https?:/.test(input) ? Buffer.from(await (await fetch(input)).arrayBuffer()) : fs.readFileSync(input);
         });
         expect(stored.equals(payload)).toBe(true);
@@ -90,7 +90,7 @@ describe("LocalDriver in a temporary directory", () => {
     it("fails to probe a file that is not there", async () => {
         const directory = fs.mkdtempSync(path.join(os.tmpdir(), "video-review-driver-local-"));
         try {
-            await expect(new LocalDriver(directory).withProbeInput("videos/missing.mp4", async () => {})).rejects.toThrow("file is missing");
+            await expect(new LocalDriver(directory).withInPlaceSource("videos/missing.mp4", 30 * 1024 * 1024, async () => {})).rejects.toThrow("file is missing");
         } finally {
             fs.rmSync(directory, { recursive: true, force: true });
         }
@@ -158,7 +158,7 @@ describe.skipIf(!s3IsUp)("S3Driver against MiniStack", () => {
         const storageKey = "videos/projectA/scene01/ranged.mp4";
         await driver.directUploadFromBuffer(storageKey, Readable.from(payload), "video/mp4");
 
-        const res = await driver.withProbeInput(storageKey, (input) => fetch(input, { headers: { Range: "bytes=100-199" } }));
+        const res = await driver.withInPlaceSource(storageKey, 30 * 1024 * 1024, (input) => fetch(input, { headers: { Range: "bytes=100-199" } }));
 
         expect(res.status).toBe(206);
         expect(Buffer.from(await res.arrayBuffer()).equals(payload.subarray(100, 200))).toBe(true);
@@ -191,7 +191,7 @@ describe.skipIf(!nextcloudIsUp)("NextCloudDriver against a real Nextcloud", () =
         large.write("tail", large.length - 4);
         await driver.directUploadFromBuffer(storageKey, Readable.from(large), "video/mp4");
 
-        const { input, tail } = await driver.withProbeInput(storageKey, async (input) => {
+        const { input, tail } = await driver.withInPlaceSource(storageKey, 30 * 1024 * 1024, async (input) => {
             const res = await fetch(input, { headers: { Range: `bytes=${large.length - 4}-` } });
             return { input, tail: await res.text() };
         });
