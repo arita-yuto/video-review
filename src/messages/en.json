@@ -418,6 +418,8 @@
             "editFoldersLabel": "Edit folders of {name}",
             "delete": "Delete",
             "deleteLabel": "Delete {name}",
+            "holders": "{count, plural, one {# user holds} other {# users hold}} this role",
+            "destination": "Move to",
             "submit": "OK",
             "cancel": "Cancel"
         },

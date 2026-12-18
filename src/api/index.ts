@@ -36,6 +36,13 @@ export function setTokenSink(sink: (token: string) => void) {
     tokenSink = sink;
 }
 
+// The auth store hands a writer in to drop a token the server answered with 401.
+let rejectedTokenSink: (token: string) => void = () => {};
+
+export function setRejectedTokenSink(sink: (token: string) => void) {
+    rejectedTokenSink = sink;
+}
+
 const fetchKeepingToken: typeof fetch = async (input, init) => {
     // Typed by the server's constant, so the compiler rejects a name that differs from it.
     const renewedTokenHeader: typeof RENEWED_TOKEN_HEADER = "x-auth-token";
@@ -44,6 +51,11 @@ const fetchKeepingToken: typeof fetch = async (input, init) => {
     const renewedToken = res.headers.get(renewedTokenHeader);
     if (renewedToken) {
         tokenSink(renewedToken);
+    }
+
+    const sentToken = new Headers(init?.headers).get("Authorization")?.replace(/^Bearer /, "");
+    if (res.status === 401 && sentToken) {
+        rejectedTokenSink(sentToken);
     }
 
     return res;

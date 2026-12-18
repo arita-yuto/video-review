@@ -2,9 +2,8 @@ import { createRoute, z } from "@hono/zod-openapi";
 import { getCookie } from "hono/cookie";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { AUTH_COOKIE, renewedTokenOf, verifyOrRenewToken } from "@/server/lib/token";
+import { AUTH_COOKIE, renewedTokenOf, tokenRoles, verifyOrRenewToken } from "@/server/lib/token";
 import { prisma } from "@/server/lib/db";
-import { findRoles } from "@/server/lib/roles/find-roles";
 import { roleAccess } from "@/server/lib/videos/role-scope";
 import { ServerError } from "@/server/lib/server-error";
 import { PERMISSIONS } from "@/lib/role";
@@ -55,7 +54,7 @@ export const sessionRouter = createRouter()
         const user = await prisma.user.findUnique({ where: { id: claims.id }, select: { email: true } });
         return c.json({
             ...claims,
-            ...roleAccess(await findRoles(decoded.roles)),
+            ...roleAccess(await tokenRoles(decoded)),
             token: renewedTokenOf(c.req.raw) ?? token,
             email: user?.email ?? null,
         }, 200);

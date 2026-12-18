@@ -22,6 +22,7 @@ export type ListedRole = {
     allFolders: boolean;
     folders: string[];
     exactFolders: string[];
+    userCount: number;
 };
 
 export type RoleChanges = Partial<Pick<ListedRole, "name" | "permissions" | "allFolders" | "folders" | "exactFolders">>;
