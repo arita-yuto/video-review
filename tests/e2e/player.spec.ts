@@ -1,6 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { PrismaClient } from "@prisma/client";
-import { uploadVideo } from "./upload-video";
+import { addComment, FIXTURE_FPS, setFps, uploadVideo } from "./upload-video";
 
 // Seeded admin user (see prisma/seed/user.ts).
 const USER = { email: "Bocchi@example.com", password: "pass123" };
@@ -27,14 +26,6 @@ async function openFirstVideo(page: import("@playwright/test").Page) {
     await page.locator('[data-slot="thumbnails-toggle"]').click();
     await page.locator('[data-slot="thumbnails-panel"]').getByRole("button", { name: /Archived Playtest/ }).first().click();
     await expect(page.getByRole("button", { name: "Fullscreen" })).toBeVisible();
-}
-
-// Stands in for the worker, which doesn't run in e2e.
-const FIXTURE_FPS = 10;
-const prisma = new PrismaClient();
-
-async function setFps(videoId: string, fps: number | null) {
-    await prisma.videoRevision.updateMany({ where: { videoId }, data: { fps } });
 }
 
 async function openUploaded(page: import("@playwright/test").Page, videoId: string) {
@@ -184,6 +175,29 @@ test.describe("player", () => {
         expect(await video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBe(0);
     });
 
+    test("the keys do nothing while a dialog is open", async ({ page, request }) => {
+        const videoId = await uploadVideo(request, `e2e-frame-step-dialog-${Date.now()}`);
+        await setFps(videoId, FIXTURE_FPS);
+        const video = await openUploaded(page, videoId);
+        const time = () => video.evaluate((v: HTMLVideoElement) => v.currentTime);
+
+        await page.getByRole("button", { name: "Upload video" }).click();
+        await expect(page.getByRole("dialog")).toBeVisible();
+        // Off the dialog's own fields, which keep their keys anyway.
+        await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+        await page.keyboard.press("ArrowRight");
+        await page.keyboard.press("ArrowDown");
+        await page.keyboard.press(" ");
+
+        expect(await time()).toBe(0);
+        expect(await video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
+
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("dialog")).toBeHidden();
+        await page.keyboard.press("ArrowRight");
+        await expect.poll(time).toBeCloseTo(0.15, 3);
+    });
+
     test("the arrow keys step one frame and pause with the seek bar focused", async ({ page, request }) => {
         const videoId = await uploadVideo(request, `e2e-frame-step-seek-bar-${Date.now()}`);
         await setFps(videoId, FIXTURE_FPS);
@@ -211,16 +225,8 @@ test.describe("player", () => {
 
     test("the up and down keys go to the previous and next comment, on the seek bar too", async ({ page, request }) => {
         const videoId = await uploadVideo(request, `e2e-comment-keys-${Date.now()}`);
-        const signedIn = await request.post("/api/v1/auth/login/password", { data: USER });
-        const auth = { Authorization: `Bearer ${(await signedIn.json()).token}` };
-        const uploaded = await request.get(`/api/v1/videos/${videoId}`, { headers: auth });
-        const { revisions } = await uploaded.json() as { revisions: { revision: number }[] };
         for (const time of [4, 12]) {
-            const created = await request.post("/api/v1/comments", {
-                headers: auth,
-                data: { videoId, videoRevNum: revisions[0].revision, userName: "Bocchi", userEmail: USER.email, comment: `at ${time}`, time },
-            });
-            expect(created.status()).toBe(201);
+            await addComment(request, videoId, 1, time);
         }
 
         const video = await openUploaded(page, videoId);
@@ -284,8 +290,4 @@ test.describe("player", () => {
         await expect(page.locator("[data-sonner-toast]")).toBeVisible();
         await expect(page.getByText("Videos Syncing...")).not.toBeVisible();
     });
-});
-
-test.afterAll(async () => {
-    await prisma.$disconnect();
 });

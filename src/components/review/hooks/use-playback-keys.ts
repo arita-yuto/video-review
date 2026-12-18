@@ -1,10 +1,8 @@
-import { useEffect } from "react";
+import { RefObject, useEffect, useEffectEvent } from "react";
 import { api } from "@/api";
 import { usePlaybackStoreApi } from "@/components/review/stores/playback-store";
-import { useVideoReviewStore } from "@/components/review/stores/video-review-store";
-import { useVideoStore } from "@/components/stores/video-store";
 import { usePresenterLock } from "@/components/review/sync-session";
-import { useCommentStore } from "@/components/review/stores/comment-store";
+import { VideoComment, VideoRevision } from "@/lib/db-types";
 import { adjacentByTime } from "@/lib/comment-nav";
 import { stepFrameTime } from "@/lib/frames";
 
@@ -14,16 +12,25 @@ const ownsKeys = (target: EventTarget | null) =>
 const arrowStep = (key: string) => (key === "ArrowRight" ? 1 : key === "ArrowLeft" ? -1 : 0);
 const commentStep = (key: string) => (key === "ArrowDown" ? 1 : key === "ArrowUp" ? -1 : 0);
 
-export const usePlaybackKeys = () => {
-    const video = useVideoReviewStore((s) => s.videoRefElement);
-    const videoId = useVideoStore((s) => s.selectedRevision?.videoId);
-    const revisionId = useVideoStore((s) => s.selectedRevision?.id);
-    const storedFps = useVideoStore((s) => s.selectedRevision?.fps ?? null);
+const ignored = (e: KeyboardEvent) => e.ctrlKey || e.metaKey || e.altKey || document.querySelector('[role="dialog"]') !== null;
+
+export const usePlaybackKeys = ({ videoRef, revision, comments, selectComment }: {
+    videoRef: RefObject<HTMLVideoElement | null>,
+    revision: VideoRevision | null,
+    comments: readonly VideoComment[],
+    selectComment: (comment: VideoComment) => void,
+}) => {
+    const videoId = revision?.videoId;
+    const revisionId = revision?.id;
+    const storedFps = revision?.fps ?? null;
     const playback = usePlaybackStoreApi();
     const locked = usePresenterLock();
+    // Effect events, so a new comments array or callback does not reset the listeners' state.
+    const commentFrom = useEffectEvent((time: number, step: 1 | -1) => adjacentByTime(comments, time, step));
+    const select = useEffectEvent(selectComment);
 
     useEffect(() => {
-        if (!video || locked || !videoId || !revisionId) {
+        if (locked || !videoId || !revisionId) {
             return;
         }
 
@@ -49,7 +56,8 @@ export const usePlaybackKeys = () => {
         };
 
         const stepBy = (step: number) => {
-            if (!fps || !video.duration) {
+            const video = videoRef.current;
+            if (!video || !fps || !video.duration) {
                 return;
             }
             const { setIsPlaying, setTimelineTime } = playback.getState();
@@ -61,17 +69,21 @@ export const usePlaybackKeys = () => {
 
         const jumpToComment = (step: 1 | -1) => {
             const JUST_JUMPED_S = 1;
+            const video = videoRef.current;
+            if (!video) {
+                return;
+            }
             const now = video.currentTime;
             // Just after a jump, up goes to the previous comment rather than back to the same one.
             const sinceJump = jumpedTo === null || video.paused ? Infinity : now - jumpedTo;
             const from = step === -1 && sinceJump >= 0 && sinceJump < JUST_JUMPED_S ? jumpedTo! : now;
-            const comment = adjacentByTime(useCommentStore.getState().displayComments, from, step);
+            const comment = commentFrom(from, step);
             if (!comment) {
                 return;
             }
             jumpedTo = comment.time;
             playback.getState().setTimelineTime(comment.time);
-            useVideoReviewStore.getState().setSelectComment(comment);
+            select(comment);
         };
 
         const stepOrLookUp = (step: number) => {
@@ -89,7 +101,7 @@ export const usePlaybackKeys = () => {
         };
 
         const onKeyDown = (e: KeyboardEvent) => {
-            if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || ownsKeys(e.target)) {
+            if (e.defaultPrevented || ignored(e) || ownsKeys(e.target)) {
                 return;
             }
 
@@ -120,7 +132,7 @@ export const usePlaybackKeys = () => {
 
         // Capture phase, ahead of the slider's own arrow handling.
         const onSeekBarKeyDown = (e: KeyboardEvent) => {
-            if (e.ctrlKey || e.metaKey || e.altKey) {
+            if (ignored(e)) {
                 return;
             }
             if (!(e.target instanceof HTMLElement && e.target.closest('[data-slot="seek-bar"]'))) {
@@ -162,5 +174,5 @@ export const usePlaybackKeys = () => {
             document.removeEventListener("keydown", onKeyDown);
             document.removeEventListener("keydown", onSeekBarKeyDown, { capture: true });
         };
-    }, [video, videoId, revisionId, storedFps, locked, playback]);
+    }, [videoRef, videoId, revisionId, storedFps, locked, playback]);
 };
