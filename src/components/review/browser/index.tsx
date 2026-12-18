@@ -31,7 +31,7 @@ export default function VideoListPanel() {
     const recordVisit = useVideoListStore((s) => s.recordVisit);
     const loadSeen = useVideoListStore((s) => s.loadSeen);
     const markSeen = useVideoListStore((s) => s.markSeen);
-    const { videos, reloadOnViewChange, reloadOnDataChange, selectedVideo, selectedRevision } = useVideoStore();
+    const { videos, folders, reloadOnViewChange, reloadOnDataChange, selectedVideo, selectedRevision } = useVideoStore();
     const canUseTeamSelectedVideo = useCan("team:use", selectedVideo);
     const [searchDialogOpen, setSearchDialogOpen] = useState(false);
     const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
@@ -40,7 +40,8 @@ export default function VideoListPanel() {
     const canvasEditing = useDrawingStore((s) => s.canvasEditing);
     const searching = useVideoSearchStore((s) => s.isFiltering());
     const dateFiltering = useVideoDateFilterStore((s) => s.mode !== "none");
-    const folderList = useFolderList(videos, { filtering: searching || dateFiltering });
+    // Empty folders show while browsing; a filter lists only the folders of the videos it found.
+    const folderList = useFolderList(videos, { filtering: searching || dateFiltering, emptyFolders: folders });
     const organizing = useOrganizing();
 
     const { isMobile, setOpenMobile } = useSidebar();

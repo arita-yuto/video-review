@@ -1,7 +1,7 @@
 "use client";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { api, setTokenSink, setTokenSource } from "@/api";
+import { api, setRejectedTokenSink, setTokenSink, setTokenSource } from "@/api";
 import type { Permission } from "@/lib/role";
 import { LoginType } from "@/lib/auth-types";
 
@@ -26,6 +26,7 @@ interface AuthState {
     ) => void;
     setDisplayName: (name: string) => void;
     replaceToken: (token: string) => void;
+    dropToken: (token: string) => void;
     logout: () => void;
 }
 
@@ -77,6 +78,13 @@ export const useAuthStore = create<AuthState>()(
                 }
             },
 
+            dropToken: (token) => {
+                // A late answer to an earlier token must not end the session that followed it.
+                if (get().token === token) {
+                    set({ userId: null, token: null, provider: null, permissions: [], roles: [] });
+                }
+            },
+
             logout: () => {
                 void api.auth.logout.$post().catch(() => {});
                 set({ userId: null, token: null, provider: null, permissions: [], roles: [] });
@@ -98,3 +106,4 @@ export const useAuthStore = create<AuthState>()(
 
 setTokenSource(() => useAuthStore.getState().token);
 setTokenSink((token) => useAuthStore.getState().replaceToken(token));
+setRejectedTokenSink((token) => useAuthStore.getState().dropToken(token));

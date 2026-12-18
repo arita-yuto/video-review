@@ -92,12 +92,21 @@
             },
             "move": {
                 "title": "이동",
-                "emptied": "{folders} 폴더가 비어 목록에서 사라집니다",
-                "cancel": "취소",
-                "confirm": "이동",
-                "close": "확인",
                 "clash": "이동할 위치에 같은 이름의 동영상이 이미 있습니다",
                 "failed": "이동하지 못했습니다"
+            },
+            "dialog": {
+                "cancel": "취소",
+                "close": "확인"
+            },
+            "create": {
+                "failed": "폴더를 만들지 못했습니다"
+            },
+            "delete": {
+                "action": "폴더 삭제",
+                "title": "폴더 삭제",
+                "confirm": "{folder} 폴더와 그 안의 빈 폴더 삭제",
+                "failed": "폴더를 삭제하지 못했습니다"
             }
         }
     },
@@ -409,6 +418,8 @@
             "editFoldersLabel": "{name}의 폴더 편집",
             "delete": "삭제",
             "deleteLabel": "{name} 삭제",
+            "holders": "이 역할의 사용자: {count}명",
+            "destination": "이동할 역할",
             "submit": "확인",
             "cancel": "취소"
         },
@@ -465,7 +476,10 @@
                 "submit": "삭제",
                 "cancel": "취소",
                 "failed": "파일 삭제에 실패했습니다",
-                "filesLeft": "동영상 삭제에 실패했습니다"
+                "filesLeft": "동영상 삭제에 실패했습니다",
+                "emptyFolder": "비게 된 폴더도 삭제",
+                "emptyFolderCaution": "역할의 접근 폴더에서도 제외",
+                "folderFailed": "폴더 삭제에 실패했습니다"
             }
         },
         "integrations": {

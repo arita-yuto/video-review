@@ -104,21 +104,44 @@ export async function updateRole(id: string, changes: Partial<RoleFields>): Prom
     return roleSummary(role);
 }
 
-export async function deleteRole(id: string): Promise<void> {
-    const stored = await prisma.role.findUnique({ where: { id }, include: withUserCount });
-    if (!stored) {
-        throw new ServerError("role not found", 404);
-    }
+export async function deleteRole(id: string, destinationRoleId?: string): Promise<void> {
+    await prisma.$transaction(async (tx) => {
+        const stored = await tx.role.findUnique({ where: { id }, include: { users: { select: { id: true } } } });
+        if (!stored) {
+            throw new ServerError("role not found", 404);
+        }
 
-    if (BUILT_IN_ROLES.includes(stored.name)) {
-        throw new ServerError("a built-in role cannot be deleted", 403);
-    }
+        if (BUILT_IN_ROLES.includes(stored.name)) {
+            throw new ServerError("a built-in role cannot be deleted", 403);
+        }
 
-    if (stored._count.users > 0) {
-        throw new ServerError("a user holds this role; give them another role first", 409);
-    }
+        if (destinationRoleId === undefined && stored.users.length > 0) {
+            throw new ServerError("a user holds this role; give them another role first", 409);
+        }
 
-    await prisma.role.delete({ where: { id } });
+        if (destinationRoleId !== undefined) {
+            if (destinationRoleId === id) {
+                throw new ServerError("users cannot move to the role being deleted", 400);
+            }
+
+            const destination = await tx.role.findUnique({ where: { id: destinationRoleId }, select: { name: true } });
+            if (!destination) {
+                throw new ServerError("role not found", 400);
+            }
+
+            if (destination.name === "guest") {
+                throw new ServerError("the guest role belongs to guest logins", 400);
+            }
+
+            if (destination.name === "admin") {
+                throw new ServerError("users cannot move to the admin role", 400);
+            }
+
+            await tx.role.update({ where: { id: destinationRoleId }, data: { users: { connect: stored.users } } });
+        }
+
+        await tx.role.delete({ where: { id } });
+    });
 
     dropRoleCopy();
 }
@@ -147,6 +170,32 @@ export async function renameRoleFolders(moves: { from: string; to: string }[]): 
             await tx.role.update({
                 where: { id: role.id },
                 data: { folders: renamed(role.folders), exactFolders: renamed(role.exactFolders) },
+            });
+        }
+    });
+
+    dropRoleCopy();
+}
+
+// A role keeps no grant on a deleted folder, or a folder made later under the same name would open to it.
+export async function removeRoleFolders(removed: string[]): Promise<void> {
+    if (removed.length === 0) {
+        return;
+    }
+
+    const isRemoved = (folder: string) => removed.some((gone) => isInFolder(folder, gone));
+
+    await prisma.$transaction(async (tx) => {
+        const roles = await tx.role.findMany({ select: { id: true, folders: true, exactFolders: true } });
+        const affected = roles.filter((role) => [...role.folders, ...role.exactFolders].some(isRemoved));
+
+        for (const role of affected) {
+            await tx.role.update({
+                where: { id: role.id },
+                data: {
+                    folders: role.folders.filter((folder) => !isRemoved(folder)),
+                    exactFolders: role.exactFolders.filter((folder) => !isRemoved(folder)),
+                },
             });
         }
     });
@@ -200,7 +249,7 @@ async function storableFolderLists(allFolders: boolean, requested: FolderLists, 
         return { folders: [], exactFolders: [] };
     }
 
-    const folderKeys = await listFolderKeys(prisma);
+    const folderKeys = await listFolderKeys(prisma, null);
     const existing = existingFolders(folderKeys, requested.folders, stored.folders);
     const folders = existing.filter((folder) => !existing.some((other) => other !== folder && isInFolder(folder, other)));
 

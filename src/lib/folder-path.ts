@@ -1,4 +1,4 @@
-// Folders exist only as the paths in videos' folder keys, such as "a/b", with "" for the top level.
+// A folder is a path such as "a/b", with "" for the top level. Videos name theirs in their folder key.
 
 export const MAX_FOLDER_KEY_LENGTH = 1024;
 

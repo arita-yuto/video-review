@@ -3,15 +3,17 @@ import { CircleAlert, TriangleAlert } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/ui/dialog";
 import { Button } from "@/ui/button";
 
-type Props = {
+export type OrganizeDialogProps = {
+    title: string;
     message: string;
     onClose: () => void;
-    // Given when the move waits for a yes, such as before folders are emptied.
-    onConfirm?: () => void;
+    // Given with its button's label when the dialog waits for a yes, such as before a folder is deleted.
+    confirm?: { label: string; onConfirm: () => void };
 };
 
-export function MoveDialog({ message, onClose, onConfirm }: Props) {
-    const t = useTranslations("video-list-panel.organize.move");
+// What organize mode has to say in a dialog: why a move or a delete was refused, or a question before deleting.
+export function OrganizeDialog({ title, message, onClose, confirm }: OrganizeDialogProps) {
+    const t = useTranslations("video-list-panel.organize.dialog");
 
     return (
         <Dialog
@@ -25,17 +27,17 @@ export function MoveDialog({ message, onClose, onConfirm }: Props) {
             <DialogContent className="sm:max-w-md">
                 <DialogHeader>
                     <div className="flex items-center gap-2">
-                        {onConfirm ? <TriangleAlert className="size-5 text-destructive" /> : <CircleAlert className="size-5 text-info" />}
-                        <DialogTitle>{t("title")}</DialogTitle>
+                        {confirm ? <TriangleAlert className="size-5 text-destructive" /> : <CircleAlert className="size-5 text-info" />}
+                        <DialogTitle>{title}</DialogTitle>
                     </div>
                     <DialogDescription>{message}</DialogDescription>
                 </DialogHeader>
 
                 <DialogFooter>
-                    {onConfirm ? (
+                    {confirm ? (
                         <>
                             <Button variant="outline" onClick={onClose}>{t("cancel")}</Button>
-                            <Button variant="destructive" onClick={onConfirm}>{t("confirm")}</Button>
+                            <Button variant="destructive" onClick={confirm.onConfirm}>{confirm.label}</Button>
                         </>
                     ) : (
                         <Button onClick={onClose}>{t("close")}</Button>

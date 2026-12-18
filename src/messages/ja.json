@@ -92,12 +92,21 @@
             },
             "move": {
                 "title": "移動",
-                "emptied": "{folders} が空になり、一覧から消えます",
-                "cancel": "キャンセル",
-                "confirm": "移動",
-                "close": "OK",
                 "clash": "移した先に同じ名前の動画があります",
                 "failed": "移動できませんでした"
+            },
+            "dialog": {
+                "cancel": "キャンセル",
+                "close": "OK"
+            },
+            "create": {
+                "failed": "フォルダを作成できませんでした"
+            },
+            "delete": {
+                "action": "フォルダを削除",
+                "title": "フォルダを削除",
+                "confirm": "{folder} と中の空フォルダを削除",
+                "failed": "フォルダを削除できませんでした"
             }
         }
     },
@@ -409,6 +418,8 @@
             "editFoldersLabel": "{name} のフォルダを編集",
             "delete": "Delete",
             "deleteLabel": "{name} を削除",
+            "holders": "この Role のユーザー: {count} 人",
+            "destination": "引っ越し先",
             "submit": "OK",
             "cancel": "キャンセル"
         },
@@ -465,7 +476,10 @@
                 "submit": "Delete",
                 "cancel": "キャンセル",
                 "failed": "ファイルの削除に失敗しました",
-                "filesLeft": "動画の削除に失敗しました"
+                "filesLeft": "動画の削除に失敗しました",
+                "emptyFolder": "空になったフォルダも削除",
+                "emptyFolderCaution": "Role の Access folders からも除外",
+                "folderFailed": "フォルダの削除に失敗しました"
             }
         },
         "integrations": {
