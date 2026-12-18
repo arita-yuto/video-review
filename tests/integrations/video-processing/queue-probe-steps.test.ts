@@ -72,15 +72,25 @@ describe("queue_probe_steps migration", () => {
         });
     });
 
-    it("skips failed jobs and deleted revisions or videos", async () => {
+    it("queues one for failed and still running jobs too, which can still play", async () => {
         await inRolledBackTransaction(async (tx) => {
             const failed = await createJob(tx, { jobStatus: JobStatus.failed });
+            const running = await createJob(tx, { jobStatus: JobStatus.running });
+
+            await tx.$executeRawUnsafe(MIGRATION);
+
+            expect(await probeSteps(tx, failed)).toEqual([{ status: JobStatus.pending }]);
+            expect(await probeSteps(tx, running)).toEqual([{ status: JobStatus.pending }]);
+        });
+    });
+
+    it("skips deleted revisions and videos", async () => {
+        await inRolledBackTransaction(async (tx) => {
             const deletedRevision = await createJob(tx, { jobStatus: JobStatus.succeeded, revisionDeleted: true });
             const deletedVideo = await createJob(tx, { jobStatus: JobStatus.succeeded, videoDeleted: true });
 
             await tx.$executeRawUnsafe(MIGRATION);
 
-            expect(await probeSteps(tx, failed)).toEqual([]);
             expect(await probeSteps(tx, deletedRevision)).toEqual([]);
             expect(await probeSteps(tx, deletedVideo)).toEqual([]);
         });

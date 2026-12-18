@@ -47,6 +47,14 @@ async function resolutionPresets(): Promise<number[]> {
     });
 }
 
+// ffmpeg and ffprobe repeat their input in errors, and an in-place input is a presigned URL or the relay's secret.
+// The errors are kept on the step, so the signature and the secret are cut out first.
+export function redactUrls(text: string): string {
+    return text
+        .replace(/(https?:\/\/[^\s?]+)\?[^\s'":]*/g, "$1?[redacted]")
+        .replace(/(http:\/\/127\.0\.0\.1:\d+\/)[0-9a-f-]{36}\//g, "$1[redacted]/");
+}
+
 function execFFmpeg(args: string[]): Promise<void> {
     return new Promise((resolve, reject) => {
         const proc = spawn("ffmpeg", args, {
@@ -58,7 +66,7 @@ function execFFmpeg(args: string[]): Promise<void> {
 
         proc.on("close", (code) => {
             if (code === 0) resolve();
-            else reject(new Error(`ffmpeg failed: ${stderr}`));
+            else reject(new Error(`ffmpeg failed: ${redactUrls(stderr)}`));
         });
 
         proc.on("error", reject);
@@ -80,7 +88,7 @@ function execFFprobe(args: string[]): Promise<string> {
             if (code === 0) {
                 resolve(stdout);
             } else {
-                reject(new Error(`ffprobe failed: ${stderr}`));
+                reject(new Error(`ffprobe failed: ${redactUrls(stderr)}`));
             }
         });
 

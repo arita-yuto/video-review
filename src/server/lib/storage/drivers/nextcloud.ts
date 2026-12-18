@@ -1,4 +1,5 @@
 import { Buffer } from "node:buffer";
+import crypto from "node:crypto";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import os from "node:os";
@@ -117,7 +118,14 @@ export class NextCloudDriver implements FileDriver {
     }
 
     async withInPlaceSource<T>(storageKey: string, downloadBelowBytes: number, work: (input: string) => Promise<T>): Promise<T> {
-        const size = await this.objectSize(storageKey);
+        let size: number | null;
+        try {
+            size = await this.objectSize(storageKey);
+        } catch (err) {
+            // Some proxies answer HEAD without a size; a download needs none.
+            console.warn("Nextcloud size check failed, downloading instead", err);
+            return this.withDownloadedCopy(storageKey, work);
+        }
         if (size !== null && size < downloadBelowBytes) {
             return this.withDownloadedCopy(storageKey, work);
         }
@@ -137,9 +145,16 @@ export class NextCloudDriver implements FileDriver {
 
     // ffprobe could only take the credentials on its command line, which other users on the host can read with ps.
     // A loopback relay adds them instead; it serves this one object and lives only as long as work.
+    // The secret keeps out local clients that can reach the port but cannot read ffprobe's command line,
+    // such as another service tricked into fetching a localhost URL.
     private async withRelay<T>(storageKey: string, work: (input: string) => Promise<T>): Promise<T> {
         const target = this.pathUnderRoot(storageKey);
+        const secret = crypto.randomUUID();
         const relay = http.createServer(async (req, res) => {
+            if (!req.url?.startsWith(`/${secret}/`)) {
+                res.writeHead(404).end();
+                return;
+            }
             try {
                 const upstream = await fetch(target, {
                     method: req.method === "HEAD" ? "HEAD" : "GET",
@@ -175,7 +190,7 @@ export class NextCloudDriver implements FileDriver {
 
         try {
             const { port } = relay.address() as AddressInfo;
-            return await work(`http://127.0.0.1:${port}/${encodeURIComponent(storageKey.split("/").pop() ?? "")}`);
+            return await work(`http://127.0.0.1:${port}/${secret}/${encodeURIComponent(storageKey.split("/").pop() ?? "")}`);
         } finally {
             relay.closeAllConnections();
             await new Promise((resolve) => relay.close(resolve));
