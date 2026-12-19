@@ -120,6 +120,7 @@ model VideoRevision {
   tags           String[] @default([])
   summary        String?
   filmstrip      Json?
+  fps            Float?
   latestForVideo Video?   @relation("VideoLatestRevision")
 
   processingJob VideoProcessingJob?
@@ -289,6 +290,7 @@ enum ProcessingStepKind {
   thumbnail
   downscaled
   filmstrip
+  probe
 }
 
 model VCSConfig {

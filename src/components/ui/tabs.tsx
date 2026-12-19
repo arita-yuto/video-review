@@ -52,13 +52,24 @@ function TabsList({
 function TabsTrigger({
   className,
   variant,
+  releaseFocusOnClick,
+  onClick,
   ...props
-}: React.ComponentProps<typeof TabsPrimitive.Trigger> & VariantProps<typeof tabsTriggerVariants>) {
+}: React.ComponentProps<typeof TabsPrimitive.Trigger> & VariantProps<typeof tabsTriggerVariants> & {
+  // Beside the playback keys: a focused tab would take the arrow keys after a mouse click. Keyboard use keeps them.
+  releaseFocusOnClick?: boolean
+}) {
   return (
     <TabsPrimitive.Trigger
       data-slot="tabs-trigger"
       className={cn(tabsTriggerVariants({ variant }), className)}
       {...props}
+      onClick={(e) => {
+        onClick?.(e)
+        if (releaseFocusOnClick && e.detail > 0) {
+          e.currentTarget.blur()
+        }
+      }}
     />
   )
 }

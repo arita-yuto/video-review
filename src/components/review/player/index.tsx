@@ -28,6 +28,7 @@ import { useSyncedPlayback } from "@/components/review/player/hooks/use-synced-p
 import { useVideoPlayback } from "@/components/review/player/hooks/use-video-playback";
 import { useOpenVideo } from "@/components/review/hooks/use-open-video";
 import { useResolutionSuggestion } from "@/components/review/player/hooks/use-resolution-suggestion";
+import { usePlaybackKeys } from "@/components/review/hooks/use-playback-keys";
 import { usePresenterLock, useSyncing } from "@/components/review/sync-session";
 import { cn } from "@/lib/utils";
 import { PortalContainerContext } from "@/lib/portal-container";
@@ -64,7 +65,7 @@ export default function VideoReview() {
     const syncing = useSyncing(selectedVideo?.id ?? null);
     const openVideo = useOpenVideo();
 
-    const { comments, fetchComments } = useCommentStore();
+    const { comments, displayComments, fetchComments } = useCommentStore();
     const {
         setVideoRefElement,
         setPlayerElement,
@@ -73,6 +74,7 @@ export default function VideoReview() {
         selectedComment,
         setSelectComment,
         setActiveComments } = useVideoReviewStore();
+    usePlaybackKeys({ videoRef, revision: selectedRevision, comments: displayComments, selectComment: setSelectComment });
 
     useFullscreenSync();
     const isMobile = useIsMobile();
