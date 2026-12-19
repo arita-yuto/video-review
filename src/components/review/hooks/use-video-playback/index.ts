@@ -2,11 +2,11 @@
 import { useEffect } from "react";
 import { DEFAULT_VIDEO_ASPECT, usePlaybackStoreApi } from "@/components/review/stores/playback-store";
 import { useVideoReviewStore } from "@/components/review/stores/video-review-store";
-import type { PlaybackBehavior, PlaybackContext } from "@/components/review/player/hooks/use-video-playback/behaviors/behavior";
-import { ReportMetadata } from "@/components/review/player/hooks/use-video-playback/behaviors/report-metadata";
-import { ShowBuffering } from "@/components/review/player/hooks/use-video-playback/behaviors/show-buffering";
-import { TrackPlaying } from "@/components/review/player/hooks/use-video-playback/behaviors/track-playing";
-import { TrackTime } from "@/components/review/player/hooks/use-video-playback/behaviors/track-time";
+import type { PlaybackBehavior, PlaybackContext } from "@/components/review/hooks/use-video-playback/behaviors/behavior";
+import { ReportMetadata } from "@/components/review/hooks/use-video-playback/behaviors/report-metadata";
+import { ShowBuffering } from "@/components/review/hooks/use-video-playback/behaviors/show-buffering";
+import { TrackPlaying } from "@/components/review/hooks/use-video-playback/behaviors/track-playing";
+import { TrackTime } from "@/components/review/hooks/use-video-playback/behaviors/track-time";
 
 // Reports the state of the player's video to the playback store.
 export function useVideoPlayback() {
