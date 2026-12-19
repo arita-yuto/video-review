@@ -20,7 +20,7 @@ export interface Participant {
 
 export const DEFAULT_VIDEO_ASPECT = "16 / 9";
 
-interface PlaybackState {
+export interface PlaybackState {
     // The URL the video element loads; null while it holds no source.
     sourceUrl: string | null;
     isPlaying: boolean;
@@ -69,7 +69,7 @@ interface PlaybackState {
     setRequester: (requester: Participant | null, requesting: boolean) => void;
 }
 
-const createPlaybackStore = () => createStore<PlaybackState>()((set) => ({
+export const createPlaybackStore = () => createStore<PlaybackState>()((set) => ({
     sourceUrl: null,
     isPlaying: false,
     currentTime: 0,
