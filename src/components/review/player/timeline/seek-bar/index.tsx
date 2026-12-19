@@ -35,7 +35,7 @@ export function SeekBar({ markerSources, onMarkerClick }: {
     );
 
     return (
-        <div ref={bar} className="relative h-6 w-full cursor-pointer select-none">
+        <div ref={bar} data-slot="seek-bar" className="relative h-6 w-full cursor-pointer select-none">
             {/* Before the slider, so the thumb stays on top of a marker's tip. */}
             {markerSources.map((source, index) => markerLists[index].map((marker) => (
                 <Marker key={`${index}-${marker.time}`} source={source} marker={marker} onMarkerClick={onMarkerClick} />

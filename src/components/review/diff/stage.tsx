@@ -49,9 +49,9 @@ export function ModeTabs() {
     return (
         <Tabs value={mode} onValueChange={(v) => setMode(v as DiffViewMode)}>
             <TabsList>
-                <TabsTrigger value="side-by-side">{t("sideBySide")}</TabsTrigger>
-                <TabsTrigger value="wipe">{t("wipe")}</TabsTrigger>
-                <TabsTrigger value="overlay">{t("overlay")}</TabsTrigger>
+                <TabsTrigger value="side-by-side" releaseFocusOnClick>{t("sideBySide")}</TabsTrigger>
+                <TabsTrigger value="wipe" releaseFocusOnClick>{t("wipe")}</TabsTrigger>
+                <TabsTrigger value="overlay" releaseFocusOnClick>{t("overlay")}</TabsTrigger>
             </TabsList>
         </Tabs>
     );

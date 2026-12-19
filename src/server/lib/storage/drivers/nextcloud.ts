@@ -1,4 +1,10 @@
 import { Buffer } from "node:buffer";
+import crypto from "node:crypto";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import os from "node:os";
+import path from "node:path";
+import { pipeline } from "node:stream/promises";
 import { Readable } from "stream";
 import { setTimeout } from "node:timers/promises";
 import { FileDriver } from "@/server/lib/storage/drivers";
@@ -109,6 +115,86 @@ export class NextCloudDriver implements FileDriver {
 
         if (!res.body) throw new Error("empty body");
         return Readable.fromWeb(res.body as any);
+    }
+
+    async withInPlaceSource<T>(storageKey: string, downloadBelowBytes: number, work: (input: string) => Promise<T>): Promise<T> {
+        let size: number | null;
+        try {
+            size = await this.objectSize(storageKey);
+        } catch (err) {
+            // Some proxies answer HEAD without a size; a download needs none.
+            console.warn("Nextcloud size check failed, downloading instead", err);
+            return this.withDownloadedCopy(storageKey, work);
+        }
+        if (size !== null && size < downloadBelowBytes) {
+            return this.withDownloadedCopy(storageKey, work);
+        }
+        return this.withRelay(storageKey, work);
+    }
+
+    private async withDownloadedCopy<T>(storageKey: string, work: (input: string) => Promise<T>): Promise<T> {
+        const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "nextcloud-probe-"));
+        try {
+            const copy = path.join(dir, path.basename(storageKey));
+            await pipeline(await this.directReadStream(storageKey), fs.createWriteStream(copy));
+            return await work(copy);
+        } finally {
+            await fs.promises.rm(dir, { recursive: true, force: true });
+        }
+    }
+
+    // ffprobe could only take the credentials on its command line, which other users on the host can read with ps.
+    // A loopback relay adds them instead; it serves this one object and lives only as long as work.
+    // The secret keeps out local clients that can reach the port but cannot read ffprobe's command line,
+    // such as another service tricked into fetching a localhost URL.
+    private async withRelay<T>(storageKey: string, work: (input: string) => Promise<T>): Promise<T> {
+        const target = this.pathUnderRoot(storageKey);
+        const secret = crypto.randomUUID();
+        const relay = http.createServer(async (req, res) => {
+            if (!req.url?.startsWith(`/${secret}/`)) {
+                res.writeHead(404).end();
+                return;
+            }
+            try {
+                const upstream = await fetch(target, {
+                    method: req.method === "HEAD" ? "HEAD" : "GET",
+                    headers: this.getHeaders(req.headers.range ? { Range: req.headers.range } : {}),
+                });
+                const headers: Record<string, string> = {};
+                for (const name of ["content-length", "content-range", "accept-ranges", "content-type"]) {
+                    const value = upstream.headers.get(name);
+                    if (value) {
+                        headers[name] = value;
+                    }
+                }
+                res.writeHead(upstream.status, headers);
+                if (!upstream.body || req.method === "HEAD") {
+                    res.end();
+                    return;
+                }
+                // ffprobe drops the connection when it seeks; the pipeline then cancels the upstream read.
+                await pipeline(Readable.fromWeb(upstream.body as any), res).catch(() => {});
+            } catch (err) {
+                console.error("Nextcloud probe relay failed", err);
+                if (!res.headersSent) {
+                    res.writeHead(502);
+                }
+                res.end();
+            }
+        });
+
+        await new Promise<void>((resolve, reject) => {
+            relay.once("error", reject);
+            relay.listen(0, "127.0.0.1", resolve);
+        });
+
+        try {
+            const { port } = relay.address() as AddressInfo;
+            return await work(`http://127.0.0.1:${port}/${secret}/${encodeURIComponent(storageKey.split("/").pop() ?? "")}`);
+        } finally {
+            relay.closeAllConnections();
+            await new Promise((resolve) => relay.close(resolve));
+        }
     }
 
     async deleteObject(path: string): Promise<boolean> {
