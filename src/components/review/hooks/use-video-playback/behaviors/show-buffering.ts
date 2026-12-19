@@ -1,4 +1,4 @@
-import type { PlaybackBehavior, PlaybackContext } from "@/components/review/player/hooks/use-video-playback/behaviors/behavior";
+import type { PlaybackBehavior, PlaybackContext } from "@/components/review/hooks/use-video-playback/behaviors/behavior";
 
 /** Reports whether the video is waiting for data to play, or to finish a seek while paused. */
 export class ShowBuffering implements PlaybackBehavior {

@@ -2,6 +2,7 @@
 import { RefObject, useEffect } from "react";
 import { useVideoPlayerStore } from "@/components/review/stores/video-player-store";
 import { usePlayback, usePlaybackStoreApi } from "@/components/review/stores/playback-store";
+import { TrackTime } from "@/components/review/hooks/use-video-playback/behaviors/track-time";
 
 // Past this gap the compare side is sought back to the primary.
 // Smaller gaps are left alone because every forced seek makes the compare side stutter.
@@ -46,7 +47,7 @@ export function useDiffSync(
 
         compare.muted = true;
 
-        const { setIsPlaying, setCurrentTime, setDuration } = playback.getState();
+        const { setIsPlaying, setDuration } = playback.getState();
         // Loading a new src resets playbackRate to 1, so both sides take the chosen rate again.
         const applyRate = (v: HTMLVideoElement) => { v.playbackRate = useVideoPlayerStore.getState().playbackRate; };
         const onMeta = () => { setDuration(primary.duration); applyRate(primary); };
@@ -57,15 +58,11 @@ export function useDiffSync(
         const onCompareMeta = () => { applyRate(compare); followPrimary(true); };
         // Swapping the primary's src stops it without a pause event.
         const onEmptied = () => setIsPlaying(false);
-        const onTimeUpdate = () => {
-            // While the seek bar is being dragged it owns the displayed time.
-            if (playback.getState().timelineTime === null) {
-                setCurrentTime(primary.currentTime);
-            }
-            followPrimary(false);
-        };
+        const onTimeUpdate = () => followPrimary(false);
+        const trackTime = new TrackTime({ video: primary, store: playback });
 
         if (primary.readyState >= HTMLMediaElement.HAVE_METADATA) onMeta();
+        trackTime.attach();
         primary.addEventListener("loadedmetadata", onMeta);
         primary.addEventListener("play", onPlay);
         primary.addEventListener("pause", onPause);
@@ -75,6 +72,7 @@ export function useDiffSync(
         compare.addEventListener("loadedmetadata", onCompareMeta);
 
         return () => {
+            trackTime.detach();
             primary.removeEventListener("loadedmetadata", onMeta);
             primary.removeEventListener("play", onPlay);
             primary.removeEventListener("pause", onPause);
@@ -109,6 +107,10 @@ export function useDiffSync(
 
     useEffect(() => {
         const primary = primaryRef.current;
-        if (primary && timelineTime !== null) primary.currentTime = timelineTime;
+        if (primary && timelineTime !== null) {
+            primary.currentTime = timelineTime;
+            // TrackTime skips timeupdate while the request is set, and a paused video fires none after seeked.
+            playback.getState().setCurrentTime(primary.currentTime);
+        }
     }, [timelineTime]);
 }

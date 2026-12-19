@@ -95,4 +95,33 @@ test.describe("revision diff-view", () => {
         await expect(page.getByRole("tab", { name: "Overlay" })).toHaveAttribute("aria-selected", "true");
         expect(await times()).toEqual(bothAt(4.15));
     });
+
+    test("the time readout in Compare follows a jump to a comment with the down arrow, paused and while playing", async ({ page, request }) => {
+        const title = `e2e-diff-readout-${Date.now()}`;
+        const videoId = await uploadVideo(request, title);
+        await uploadVideo(request, title);
+        await addComment(request, videoId, 1, 4);
+        await addComment(request, videoId, 2, 12);
+
+        await loginAsAdmin(page);
+        await page.goto(`/video-review/diff/${videoId}`);
+        const videos = page.locator("video");
+        await expect(videos).toHaveCount(2);
+        for (const video of await videos.all()) {
+            await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThanOrEqual(1);
+        }
+        await expect(page.getByText("00:00 / 00:30", { exact: true })).toBeVisible();
+        await expect(page.getByText("at 4")).toBeVisible();
+
+        await page.keyboard.press("ArrowDown");
+        await expect(page.getByText("00:04 / 00:30", { exact: true })).toBeVisible();
+
+        await page.keyboard.press(" ");
+        await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+        // Once really playing: a jump before the element's play event would still be a paused jump.
+        await expect.poll(() => videos.first().evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(4.2);
+
+        await page.keyboard.press("ArrowDown");
+        await expect(page.getByText(/^00:1[3-9] \/ 00:30$/)).toBeVisible();
+    });
 });

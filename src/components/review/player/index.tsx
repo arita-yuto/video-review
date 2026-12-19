@@ -25,7 +25,7 @@ import { useIsMobile } from "@/lib/hooks/use-mobile";
 import { useIdle } from "@/components/review/player/hooks/use-idle";
 import { useVideoStream } from "@/components/review/player/hooks/use-video-stream";
 import { useSyncedPlayback } from "@/components/review/player/hooks/use-synced-playback";
-import { useVideoPlayback } from "@/components/review/player/hooks/use-video-playback";
+import { useVideoPlayback } from "@/components/review/hooks/use-video-playback";
 import { useOpenVideo } from "@/components/review/hooks/use-open-video";
 import { useResolutionSuggestion } from "@/components/review/player/hooks/use-resolution-suggestion";
 import { usePlaybackKeys } from "@/components/review/hooks/use-playback-keys";
