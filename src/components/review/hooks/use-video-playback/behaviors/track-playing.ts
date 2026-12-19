@@ -1,4 +1,4 @@
-import type { PlaybackBehavior, PlaybackContext } from "@/components/review/player/hooks/use-video-playback/behaviors/behavior";
+import type { PlaybackBehavior, PlaybackContext } from "@/components/review/hooks/use-video-playback/behaviors/behavior";
 
 /** Reports whether the video is playing, however it was started or stopped. */
 export class TrackPlaying implements PlaybackBehavior {

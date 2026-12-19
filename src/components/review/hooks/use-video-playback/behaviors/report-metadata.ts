@@ -1,4 +1,4 @@
-import type { PlaybackBehavior, PlaybackContext } from "@/components/review/player/hooks/use-video-playback/behaviors/behavior";
+import type { PlaybackBehavior, PlaybackContext } from "@/components/review/hooks/use-video-playback/behaviors/behavior";
 
 /** Reports the duration and the aspect ratio of each source the video loads. */
 export class ReportMetadata implements PlaybackBehavior {
