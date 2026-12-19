@@ -6,7 +6,7 @@ import type { PlaybackBehavior, PlaybackContext } from "@/components/review/play
 import { ReportMetadata } from "@/components/review/player/hooks/use-video-playback/behaviors/report-metadata";
 import { ShowBuffering } from "@/components/review/player/hooks/use-video-playback/behaviors/show-buffering";
 import { TrackPlaying } from "@/components/review/player/hooks/use-video-playback/behaviors/track-playing";
-import { TrackTime } from "@/components/review/player/hooks/use-video-playback/behaviors/track-time";
+import { TrackTime } from "@/components/review/hooks/track-time";
 
 // Reports the state of the player's video to the playback store.
 export function useVideoPlayback() {
