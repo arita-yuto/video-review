@@ -8,7 +8,7 @@ sidebar:
 
 ```
 ブラウザ（Open Scene）
-   ↓ videoreview://open?scene=<scenePath>
+   ↓ videoreview://open?scene=<scenePath>&video=<videoId>
 launcher（PC ごとにインストール、URL scheme を受け取る）
    ↓ 127.0.0.1:18766
 エディタのプラグイン（Unity / UE の中で待ち受け、シーンを開く）
@@ -104,17 +104,17 @@ go run . upload-video \
 
 ## 参考
 
-### API Test Window
+### CLI と接続先の設定
 
-Unity と UE のプラグインには、エディタの中から VideoReview の API を呼ぶデバッグウィンドウが入っています  
-中身はメンテナンス CLI を呼んでいるので、CLI のバイナリを次の場所に置いてから使います
+Unity と UE のプラグインは、中でメンテナンス CLI を呼んで VideoReview の API を使います  
+CLI のバイナリを次の場所に置いてから使います
 
-| エディタ | CLI を置く場所 | 開き方 |
+| エディタ | CLI を置く場所 | Server URL と API Token を入れる場所 |
 |---|---|---|
-| Unity | `Assets/VideoReview/Editor/API/bin/<Windows / Mac / Linux>/` | メニュー VideoReview → Open API Test Window |
+| Unity | `Assets/VideoReview/Editor/API/bin/<Windows / Mac / Linux>/` | Edit → Project Settings → VideoReview |
 | Unreal Engine | `Plugins/VideoReview/Source/VideoReviewEditor/bin/<Windows / Mac / Linux>/` | メニュー Window → VideoReview API Test |
 
-Server URL と API Token を入れて Apply を押すと、動画の一覧やアップロード（scene_path 付き）などをエディタから試せます
+UE のウィンドウはデバッグウィンドウで、Apply を押すと、動画の一覧やアップロード（scene_path 付き）などをエディタから試せます
 
 ### launcher のローカルビルド（開発者向け）
 

@@ -82,12 +82,35 @@ jobs:
             exit 1
           fi
 
+      # The CLI of the same tag goes into bin/, so the plugins work as soon as they are unzipped.
+      - name: Package the editor plugins with the CLI
+        run: |
+          set -euo pipefail
+          mkdir -p plugin-dist
+
+          package_plugin() {
+            local source=$1 bin=$2 zip=$3
+            local work
+            work=$(mktemp -d)
+            cp -r "$source" "$work/VideoReview"
+            mkdir -p "$work/VideoReview/$bin/Windows" "$work/VideoReview/$bin/Mac" "$work/VideoReview/$bin/Linux"
+            cp maintenance/dist/video-review-cli-windows-amd64.exe "$work/VideoReview/$bin/Windows/"
+            cp maintenance/dist/video-review-cli-darwin-arm64 maintenance/dist/video-review-cli-darwin-amd64 "$work/VideoReview/$bin/Mac/"
+            cp maintenance/dist/video-review-cli-linux-amd64 "$work/VideoReview/$bin/Linux/"
+            chmod +x "$work/VideoReview/$bin"/Mac/* "$work/VideoReview/$bin"/Linux/*
+            (cd "$work" && zip -qr - VideoReview) > "plugin-dist/$zip"
+          }
+
+          package_plugin integrations/unity/VideoReviewUnity/Assets/VideoReview Editor/API/bin video-review-unity-plugin.zip
+          package_plugin integrations/ue/Plugins/VideoReview Source/VideoReviewEditor/bin video-review-ue-plugin.zip
+
       - name: Attach the binaries to the release
         uses: softprops/action-gh-release@v3.0.4
         with:
           files: |
             maintenance/dist/*
             integrations/launcher/dist/*.zip
+            plugin-dist/*.zip
             compose.prod.yml
             compose-dist/compose.dockerhub.yml
           # GitHub writes the body from the pull request titles merged since the last tag.

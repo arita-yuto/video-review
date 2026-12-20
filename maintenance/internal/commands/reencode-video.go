@@ -3,6 +3,7 @@ package commands
 import (
 	"flag"
 	"fmt"
+	"os"
 	. "videoreview-maintenance/internal/lib"
 )
 
@@ -12,9 +13,9 @@ func RunReencodeVideo(cmd string, args []string) {
 	fs.Parse(args)
 
 	if *videoId == "" {
-		fmt.Println("videoId is required")
+		fmt.Fprintln(os.Stderr, "videoId is required")
 		fs.Usage()
-		return
+		os.Exit(1)
 	}
 
 	Fetch(FetchOptions{

@@ -20,20 +20,20 @@ func RunUploadVideo(cmd string, args []string) {
 	fs.Parse(args)
 
 	if *title == "" || *folderKey == "" {
-		fmt.Println("title, folder_key and scene_path are required")
+		fmt.Fprintln(os.Stderr, "title, folder_key and scene_path are required")
 		fs.Usage()
-		return
+		os.Exit(1)
 	}
 
 	if *videoPath == "" {
-		fmt.Println("video_path is required")
+		fmt.Fprintln(os.Stderr, "video_path is required")
 		fs.Usage()
-		return
+		os.Exit(1)
 	}
 
 	if _, err := os.Stat(*videoPath); err != nil {
-		fmt.Println("video file does not exist or cannot be accessed:", err)
-		return
+		fmt.Fprintln(os.Stderr, "video file does not exist or cannot be accessed:", err)
+		os.Exit(1)
 	}
 
 	var session UploadSessionWithURL
@@ -49,19 +49,19 @@ func RunUploadVideo(cmd string, args []string) {
 			},
 		})
 		if err != nil {
-			fmt.Println("failed to fetch upload session:", err)
-			return
+			fmt.Fprintln(os.Stderr, "failed to fetch upload session:", err)
+			os.Exit(1)
 		}
 		if err := json.Unmarshal(b, &session); err != nil {
-			fmt.Println("failed to unmarshal upload session:", err)
-			return
+			fmt.Fprintln(os.Stderr, "failed to unmarshal upload session:", err)
+			os.Exit(1)
 		}
 	}
 
 	file, err := os.Open(*videoPath)
 	if err != nil {
-		fmt.Println("failed to open video file:", err)
-		return
+		fmt.Fprintln(os.Stderr, "failed to open video file:", err)
+		os.Exit(1)
 	}
 	defer file.Close()
 
@@ -69,34 +69,34 @@ func RunUploadVideo(cmd string, args []string) {
 		// S3 upload
 		req, err := http.NewRequest("PUT", session.URL, file)
 		if err != nil {
-			fmt.Println("failed to create request for S3 upload:", err)
-			return
+			fmt.Fprintln(os.Stderr, "failed to create request for S3 upload:", err)
+			os.Exit(1)
 		}
 		req.Header.Set("Content-Type", "video/mp4")
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
-			fmt.Println("failed to upload to S3:", err)
-			return
+			fmt.Fprintln(os.Stderr, "failed to upload to S3:", err)
+			os.Exit(1)
 		}
 		defer resp.Body.Close()
 		if resp.StatusCode >= 400 {
 			b, _ := io.ReadAll(resp.Body)
-			fmt.Printf("failed to upload to S3: status %d: %s\n", resp.StatusCode, string(b))
-			return
+			fmt.Fprintf(os.Stderr, "failed to upload to S3: status %d: %s\n", resp.StatusCode, string(b))
+			os.Exit(1)
 		}
 	} else {
 		// Chunked upload: the bytes go up in pieces, so an upload size limit in front of the
 		// server never sees the whole file at once.
 		info, err := file.Stat()
 		if err != nil {
-			fmt.Println("failed to read video file size:", err)
-			return
+			fmt.Fprintln(os.Stderr, "failed to read video file size:", err)
+			os.Exit(1)
 		}
 
 		uploader := newTusUploader(GlobalConfig.BaseURL+session.URL, GlobalConfig.APIToken, session.ChunkSize)
 		if err := uploader.Upload(file, info.Size(), session.Session.ID); err != nil {
-			fmt.Println("failed to upload video:", err)
-			return
+			fmt.Fprintln(os.Stderr, "failed to upload video:", err)
+			os.Exit(1)
 		}
 	}
 
