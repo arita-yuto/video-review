@@ -1,5 +1,4 @@
 import { PrismaTypes } from "@/lib/db-types";
-import { prisma } from "@/server/lib/db";
 import { createRoute } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { byIdRouter } from "@/server/routes/comments/[id]";
@@ -11,11 +10,11 @@ import { z } from "zod";
 import { toDateRange } from "@/lib/utils/date-helper";
 import { CommentResponseSchema, commentResponse, commentResponses } from "@/server/lib/videos/comment-response";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { authorize, roleOf, userIdOrNull } from "@/server/lib/token";
+import { userIdOrNull } from "@/server/lib/token";
+import { rolesGrantInFolder } from "@/server/lib/videos/role-scope";
 import { ServerError } from "@/server/lib/server-error";
 import { authorizeComment, authorizeVideo } from "@/server/lib/videos/guest-access";
 import { drawingKey } from "@/lib/storage-key";
-import { canEditComment } from "@/lib/role";
 import { v4 as uuidv4 } from "uuid";
 import { VideoReviewStorage } from "@/server/lib/storage";
 import { broadcastComments } from "@/server/lib/video-stream";
@@ -52,7 +51,7 @@ const UpdateCommentBody = z.object({
     notifiedProviders: z.string().array().optional(),
 });
 
-export const commentsRouter = createRouter()
+export const commentsRouter = createRouter("videos:review")
     .openapi(createRoute({
         method: "get",
         summary: "Get comments",
@@ -72,8 +71,7 @@ export const commentsRouter = createRouter()
             500: errorResponse("Failed to fetch comments"),
         },
     }), async (c) => {
-        // eslint-disable-next-line no-restricted-syntax -- lists across videos; guests are filtered by guestVisible below
-        const auth = await authorize(c.req.raw, ["guest", "viewer", "admin"]);
+        const db = c.get("db");
 
         try {
             const query = c.req.valid("query");
@@ -96,10 +94,6 @@ export const commentsRouter = createRouter()
                 deleted: false,
             };
 
-            if (roleOf(auth) === "guest") {
-                where.video = { guestVisible: true };
-            }
-
             if (videoId) {
                 where.videoId = videoId;
             }
@@ -112,7 +106,7 @@ export const commentsRouter = createRouter()
                 where.videoRevNum = selectRevision;
             } else if (videoId) {
                 // Comments outlive a purged revision; the list shows them only while it exists.
-                const liveRevisions = await prisma.videoRevision.findMany({
+                const liveRevisions = await db.videoRevision.findMany({
                     where: { videoId, deleted: false },
                     select: { revision: true },
                 });
@@ -135,7 +129,7 @@ export const commentsRouter = createRouter()
                 where.comment = { contains: filterText };
             }
 
-            const comments = await prisma.videoComment.findMany({
+            const comments = await db.videoComment.findMany({
                 where,
                 orderBy: { time: "asc" }
             });
@@ -173,6 +167,7 @@ export const commentsRouter = createRouter()
             500: errorResponse("Failed to create comment"),
         },
     }), async (c) => {
+        const db = c.get("db");
         const {
             videoId,
             videoRevNum,
@@ -182,7 +177,7 @@ export const commentsRouter = createRouter()
             issueId,
             userEmail,
         } = c.req.valid("json");
-        const auth = await authorizeVideo(c.req.raw, ["guest", "viewer", "admin"], videoId);
+        const auth = await authorizeVideo(c.req.raw, "videos:review", videoId);
         const issueKey = issueId?.trim();
         if (issueKey) {
             await assertIssueExists(issueKey);
@@ -193,12 +188,12 @@ export const commentsRouter = createRouter()
         try {
             // The drawing key is fixed at creation.
             const id = uuidv4();
-            const result = await prisma.videoComment.create({
+            const result = await db.videoComment.create({
                 data: {
                     id,
                     drawingPath: drawingKey(id),
                     userId,
-                    isGuest: roleOf(auth) === "guest",
+                    isGuest: auth.type === "jwt" && auth.decoded.provider === "guest",
                     videoId,
                     videoRevNum,
                     userName,
@@ -244,13 +239,19 @@ export const commentsRouter = createRouter()
             500: errorResponse("Failed to update comment"),
         },
     }), async (c) => {
+        const db = c.get("db");
         const { id, comment, deleted, issueId, notifiedProviders } = c.req.valid("json");
-        const { auth, comment: target } = await authorizeComment(c.req.raw, ["guest", "viewer", "admin"], id);
+        const { auth, comment: target } = await authorizeComment(c.req.raw, "videos:review", id);
 
         // The notification record stays open to everyone.
         const editsAuthorFields = comment !== undefined || issueId !== undefined || deleted !== undefined;
-        if (editsAuthorFields && !canEditComment(target, roleOf(auth), userIdOrNull(auth))) {
-            throw new ServerError("forbidden", 403);
+        const isAuthor = target.userId !== null && target.userId === userIdOrNull(auth);
+        if (editsAuthorFields && !isAuthor) {
+            // comments:manage on the video's folder lets the caller edit another person's comment.
+            const video = await db.video.findUnique({ where: { id: target.videoId }, select: { folderKey: true } });
+            if (!video || !rolesGrantInFolder(auth.roles, "comments:manage", video.folderKey)) {
+                throw new ServerError("forbidden", 403);
+            }
         }
         // A key the comment already has is never re-checked, so a comment whose issue is gone stays editable.
         const issueKey = issueId?.trim();
@@ -280,7 +281,7 @@ export const commentsRouter = createRouter()
                 updateData.notifiedProviders = notifiedProviders;
             }
 
-            const updated = await prisma.videoComment.update({
+            const updated = await db.videoComment.update({
                 where: { id },
                 data: updateData
             });

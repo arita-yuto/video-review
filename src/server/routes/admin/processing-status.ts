@@ -1,9 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { JobStatus } from "@prisma/client";
-import { prisma } from "@/server/lib/db";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { authorize } from "@/server/lib/token";
 
 export const processingStatusRouter = createRouter()
     .openapi(createRoute({
@@ -27,13 +25,12 @@ export const processingStatusRouter = createRouter()
             403: errorResponse("Forbidden"),
         },
     }), async (c) => {
-        await authorize(c.req.raw, ["admin"]);
-
+        const db = c.get("db");
         const live = { deleted: false, video: { deleted: false } };
         const withStep = (status: JobStatus) => ({ steps: { some: { status } } });
 
         const [waiting, processing, failed] = await Promise.all([
-            prisma.videoRevision.count({
+            db.videoRevision.count({
                 where: {
                     ...live,
                     // A revision without a job is an upload the worker has not taken yet.
@@ -43,8 +40,8 @@ export const processingStatusRouter = createRouter()
                     ],
                 },
             }),
-            prisma.videoRevision.count({ where: { ...live, processingJob: withStep(JobStatus.running) } }),
-            prisma.videoRevision.count({ where: { ...live, processingJob: withStep(JobStatus.failed) } }),
+            db.videoRevision.count({ where: { ...live, processingJob: withStep(JobStatus.running) } }),
+            db.videoRevision.count({ where: { ...live, processingJob: withStep(JobStatus.failed) } }),
         ]);
 
         return c.json({ waiting, processing, failed }, 200);

@@ -8,15 +8,11 @@ vi.mock("@/server/lib/token", async (importOriginal) => ({
     authorize: authorizeMock,
 }));
 
-import { OpenAPIHono } from "@hono/zod-openapi";
 import { prisma } from "@/server/lib/db";
-import { handleServerError } from "@/server/lib/server-error";
-import { activityRouter } from "@/server/routes/activity";
+import { api } from "@/server";
+import { jwtCaller } from "@tests/mocks/authorize";
 
-const app = new OpenAPIHono().route("/", activityRouter);
-app.onError(handleServerError);
-
-const viewer = (id: string) => ({ type: "jwt" as const, decoded: { id, role: "viewer" as const } });
+const viewer = (id: string) => jwtCaller("viewer", { id });
 
 type Entry = { kind: string; id: string; video: { id: string } };
 
@@ -26,7 +22,7 @@ type Page = { entries: Entry[]; nextCursor: string | null; seenAt: string | null
 const BEFORE_ALL_OTHER_ROWS = "2001-12-31T00:00:00.000Z";
 
 async function list(query: string): Promise<Page> {
-    const res = await app.request(`http://localhost/?${query}`);
+    const res = await api(`/activity?${query}`);
 
     expect(res.status).toBe(200);
 
@@ -175,7 +171,7 @@ describe("activity list (DB)", () => {
         await prisma.user.create({ data: { id: userId, displayName: "Activity Seen" } });
 
         for (const seenAt of [LATER, EARLIER]) {
-            const res = await app.request("http://localhost/seen", {
+            const res = await api("/activity/seen", {
                 method: "PUT",
                 headers: { "content-type": "application/json" },
                 body: JSON.stringify({ seenAt }),

@@ -155,6 +155,22 @@ export class S3Driver implements FileDriver {
         return obj.Body as Readable;
     }
 
+    // Not browserURL: the worker reaches the endpoint on its in-network host.
+    async withInPlaceSource<T>(storageKey: string, downloadBelowBytes: number, work: (input: string) => Promise<T>): Promise<T> {
+        if (!this.s3 || !this.bucket) return Promise.reject(undefined);
+
+        // Short-lived: the URL is on ffprobe's or ffmpeg's command line, where ps shows it, and they finish within seconds.
+        const url = await getSignedUrl(
+            this.s3,
+            new GetObjectCommand({
+                Bucket: this.bucket,
+                Key: storageKey,
+            }),
+            { expiresIn: 120 }
+        );
+        return work(url);
+    }
+
     async deleteObject(storageKey: string): Promise<boolean> {
         if (!this.s3 || !this.bucket) return Promise.reject(undefined);
 

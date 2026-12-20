@@ -5,8 +5,9 @@ import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import { faThumbsUp } from "@fortawesome/free-solid-svg-icons";
 import { useCommentStore, type ReactionKind } from "@/components/review/stores/comment-store";
 import { useAuthStore } from "@/components/stores/auth-store";
+import { useVideoStore } from "@/components/stores/video-store";
 import { VideoComment } from "@/lib/db-types";
-import { isGuest } from "@/lib/role";
+import { useCan } from "@/components/hooks/use-can";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { PeopleList } from "@/components/controls/people-list";
@@ -17,10 +18,10 @@ function ReactionChip(props: { comment: VideoComment; kind: ReactionKind; icon: 
     const t = useTranslations("video-comment-panel");
     const { addReaction, removeReaction } = useCommentStore();
     const userId = useAuthStore((s) => s.userId);
-    const role = useAuthStore((s) => s.role);
+    const selectedVideo = useVideoStore((s) => s.selectedVideo);
+    const canReact = useCan("team:use", selectedVideo);
 
     const reactions = props.comment.reactions.filter((reaction) => reaction.kind === props.kind);
-    const canReact = !isGuest(role);
     const pressed = canReact && reactions.some((reaction) => reaction.userId === userId);
     const people = reactions.map((reaction) => ({ name: reaction.userName, email: reaction.userEmail }));
 

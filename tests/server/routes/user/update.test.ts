@@ -13,17 +13,24 @@ const prismaMock = vi.hoisted(() => ({
         findFirst: vi.fn(),
         update: vi.fn(),
     },
+    authSession: {
+        deleteMany: vi.fn(),
+    },
 }));
 
 const authorizeMock = vi.hoisted(() => vi.fn());
 
 vi.mock("@/server/lib/db", () => ({ prisma: prismaMock }));
-vi.mock("@/server/lib/token", () => ({ authorize: authorizeMock }));
+vi.mock("@/server/lib/token", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/server/lib/token")>()),
+    authorize: authorizeMock,
+}));
 
-import { userRouter } from "@/server/routes/user";
+import { api } from "@/server";
+import { jwtCaller } from "@tests/mocks/authorize";
 
 function updateRequest(body: unknown) {
-    return userRouter.request("http://localhost/update", {
+    return api("/user/update", {
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
@@ -43,10 +50,6 @@ describe("PATCH /update", () => {
     });
 
     it("rejects an unauthenticated caller before touching the database", async () => {
-        // authorize throws; the route lets it propagate to app.onError, so at this
-        // subrouter level the status is Hono's default rather than the mapped 401
-        // (that mapping is covered in tests/server/server-error.test.ts). What
-        // matters here is that no profile write happens.
         authorizeMock.mockRejectedValue(new ServerError("unauthorized", 401));
 
         await updateRequest({ userId: "user-a", displayName: "A renamed" });
@@ -56,7 +59,7 @@ describe("PATCH /update", () => {
     });
 
     it("refuses to update another user's profile", async () => {
-        authorizeMock.mockResolvedValue({ type: "jwt", decoded: { id: "user-a", role: "viewer" } });
+        authorizeMock.mockResolvedValue(jwtCaller("viewer", { id: "user-a" }));
 
         const res = await updateRequest({ userId: "user-b", displayName: "hijacked" });
 
@@ -66,7 +69,7 @@ describe("PATCH /update", () => {
     });
 
     it("updates the caller's own profile", async () => {
-        authorizeMock.mockResolvedValue({ type: "jwt", decoded: { id: "user-a", role: "viewer" } });
+        authorizeMock.mockResolvedValue(jwtCaller("viewer", { id: "user-a" }));
 
         const res = await updateRequest({ userId: "user-a", displayName: "A renamed" });
 
@@ -79,7 +82,7 @@ describe("PATCH /update", () => {
     });
 
     it("changes the password on the 'password' identity after verifying the current one", async () => {
-        authorizeMock.mockResolvedValue({ type: "jwt", decoded: { id: "user-a", role: "viewer" } });
+        authorizeMock.mockResolvedValue(jwtCaller("viewer", { id: "user-a" }));
         const currentHash = await bcrypt.hash("old-pass", 10);
         prismaMock.identity.findFirst.mockResolvedValue({ id: "identity-a", secretHash: currentHash });
         prismaMock.identity.update.mockResolvedValue({});
@@ -100,21 +103,18 @@ describe("PATCH /update", () => {
     });
 
     it("rejects a wrong current password without writing", async () => {
-        authorizeMock.mockResolvedValue({ type: "jwt", decoded: { id: "user-a", role: "viewer" } });
+        authorizeMock.mockResolvedValue(jwtCaller("viewer", { id: "user-a" }));
         const currentHash = await bcrypt.hash("old-pass", 10);
         prismaMock.identity.findFirst.mockResolvedValue({ id: "identity-a", secretHash: currentHash });
 
         const res = await updateRequest({ userId: "user-a", pass: "new-pass-123", currentPass: "wrong-pass" });
 
-        // The guard throws ServerError(403); at this subrouter level the throw surfaces
-        // as Hono's default status (the 403 mapping via app.onError is covered elsewhere).
-        // What matters is that no password write happens.
         expect(res.status).not.toBe(200);
         expect(prismaMock.identity.update).not.toHaveBeenCalled();
     });
 
     it("rejects a password change that omits the current password", async () => {
-        authorizeMock.mockResolvedValue({ type: "jwt", decoded: { id: "user-a", role: "viewer" } });
+        authorizeMock.mockResolvedValue(jwtCaller("viewer", { id: "user-a" }));
         prismaMock.identity.findFirst.mockResolvedValue({ id: "identity-a", secretHash: await bcrypt.hash("old-pass", 10) });
 
         const res = await updateRequest({ userId: "user-a", pass: "new-pass-123" });

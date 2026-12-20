@@ -74,9 +74,28 @@ function keepsStoredBytesIntact(openTarget: () => Promise<StorageTarget>) {
 
         expect(await target.driver.hasObject(storageKey)).toBe(false);
     }, 60_000);
+
+    it("hands ffprobe a path or URL that reads back the stored bytes", async () => {
+        const storageKey = "videos/projectA/scene01/probed.mp4";
+        await target.driver.directUploadFromBuffer(storageKey, Readable.from(payload), "video/mp4");
+
+        const stored = await target.driver.withInPlaceSource(storageKey, 30 * 1024 * 1024, async (input) => {
+            return /^https?:/.test(input) ? Buffer.from(await (await fetch(input)).arrayBuffer()) : fs.readFileSync(input);
+        });
+        expect(stored.equals(payload)).toBe(true);
+    }, 60_000);
 }
 
 describe("LocalDriver in a temporary directory", () => {
+    it("fails to probe a file that is not there", async () => {
+        const directory = fs.mkdtempSync(path.join(os.tmpdir(), "video-review-driver-local-"));
+        try {
+            await expect(new LocalDriver(directory).withInPlaceSource("videos/missing.mp4", 30 * 1024 * 1024, async () => {})).rejects.toThrow("file is missing");
+        } finally {
+            fs.rmSync(directory, { recursive: true, force: true });
+        }
+    });
+
     keepsStoredBytesIntact(async () => {
         const directory = fs.mkdtempSync(path.join(os.tmpdir(), "video-review-driver-local-"));
 
@@ -135,6 +154,16 @@ describe.skipIf(!s3IsUp)("S3Driver against MiniStack", () => {
         expect(stored.equals(payload)).toBe(true);
     }, 60_000);
 
+    it("serves byte ranges at the probe URL, so ffprobe reads only the parts it needs", async () => {
+        const storageKey = "videos/projectA/scene01/ranged.mp4";
+        await driver.directUploadFromBuffer(storageKey, Readable.from(payload), "video/mp4");
+
+        const res = await driver.withInPlaceSource(storageKey, 30 * 1024 * 1024, (input) => fetch(input, { headers: { Range: "bytes=100-199" } }));
+
+        expect(res.status).toBe(206);
+        expect(Buffer.from(await res.arrayBuffer()).equals(payload.subarray(100, 200))).toBe(true);
+    }, 60_000);
+
     it("fails an upload the bucket did not take", async () => {
         const missingBucket = new S3Driver(S3_ENDPOINT, "us-east-1", `video-review-missing-${randomUUID().slice(0, 8)}`);
 
@@ -155,6 +184,21 @@ describe.skipIf(!nextcloudIsUp)("NextCloudDriver against a real Nextcloud", () =
             },
         };
     });
+
+    it("relays a file of 30 MB or more instead of downloading it, and serves its byte ranges", async () => {
+        const storageKey = "videos/projectB/scene02/large.mp4";
+        const large = Buffer.alloc(30 * 1024 * 1024, 7);
+        large.write("tail", large.length - 4);
+        await driver.directUploadFromBuffer(storageKey, Readable.from(large), "video/mp4");
+
+        const { input, tail } = await driver.withInPlaceSource(storageKey, 30 * 1024 * 1024, async (input) => {
+            const res = await fetch(input, { headers: { Range: `bytes=${large.length - 4}-` } });
+            return { input, tail: await res.text() };
+        });
+
+        expect(input).toMatch(/^http:\/\/127\.0\.0\.1:\d+\//);
+        expect(tail).toBe("tail");
+    }, 120_000);
 
     it("stores every upload when several create the same new directory at once", async () => {
         const storageKeys = Array.from({ length: 4 }, (_, index) => `videos/projectB/scene02/at-once-${index}.mp4`);

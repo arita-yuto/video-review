@@ -1,8 +1,8 @@
-import { prisma } from "@/server/lib/db";
 import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { authorize, userIdOf } from "@/server/lib/token";
+import { userIdOf } from "@/server/lib/token";
+import { visibleVideoIds } from "@/server/lib/videos/visible-videos";
 
 export const unreadRouter = createRouter()
     .openapi(createRoute({
@@ -24,11 +24,13 @@ export const unreadRouter = createRouter()
             500: errorResponse("Failed to fetch unread video ids"),
         },
     }), async (c) => {
-        const userId = userIdOf(await authorize(c.req.raw, ["viewer", "admin"]));
+        const db = c.get("db");
+        const auth = c.get("auth");
+        const userId = userIdOf(auth);
 
         try {
-            // eslint-disable-next-line no-restricted-syntax -- Prisma would read every comment to pick the latest per video
-            const unreadVideoIds = await prisma.$queryRaw<{ videoId: string }[]>`
+            // eslint-disable-next-line no-restricted-syntax, local/raw-sql-visibility -- Prisma would read every comment to pick the latest per video; visibleVideoIds narrows the result below
+            const unreadVideoIds = await db.$queryRaw<{ videoId: string }[]>`
             WITH latest AS (
                 SELECT v.id AS "videoId",
                        c.id AS "latestCommentId"
@@ -55,8 +57,10 @@ export const unreadRouter = createRouter()
                 );
         `;
 
+            const visible = await visibleVideoIds(auth, unreadVideoIds.map((x) => x.videoId), "team:use");
+
             return c.json({
-                unreadVideoIds: unreadVideoIds.map((x) => x.videoId),
+                unreadVideoIds: [...visible],
             }, 200);
 
         } catch {

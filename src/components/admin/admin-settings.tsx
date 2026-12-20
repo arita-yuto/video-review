@@ -4,10 +4,10 @@ import { Fragment, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/ui/tabs";
-import { useAuthStore } from "@/components/stores/auth-store";
-import { isAdmin } from "@/lib/role";
+import { useCan } from "@/components/hooks/use-can";
 import { GeneralSection } from "@/components/admin/general-section";
 import { UsersSection } from "@/components/admin/users-section";
+import { RolesSection } from "@/components/admin/roles-section";
 import { ApiTokenSection } from "@/components/admin/api-token-section";
 import { JiraSection } from "@/components/admin/integration-section/jira-section";
 import { OidcSection } from "@/components/admin/integration-section/oidc-section";
@@ -21,6 +21,7 @@ import { VideosSection } from "@/components/admin/videos-section";
 
 const SECTIONS: { key: string; label: string; integration?: boolean; Component: () => React.JSX.Element | null }[] = [
     { key: "general", label: "sections.general", Component: GeneralSection },
+    { key: "roles", label: "sections.roles", Component: RolesSection },
     { key: "users", label: "sections.users", Component: UsersSection },
     { key: "videos", label: "sections.videos", Component: VideosSection },
     { key: "integrations.jira", label: "integrations.jira.title", integration: true, Component: JiraSection },
@@ -42,11 +43,11 @@ export default function AdminSettingsDialog({
     onClose: () => void;
 }) {
     const t = useTranslations("admin-settings");
-    const { role } = useAuthStore();
+    const canAccessAdmin = useCan("super:admin");
     const [section, setSection] = useState<string>(SECTIONS[0].key);
 
     // A third check: the menu already hides the entry and the server gates the routes.
-    if (!isAdmin(role)) return null;
+    if (!canAccessAdmin) return null;
 
     return (
         <Dialog open={open} onOpenChange={() => onClose()}>

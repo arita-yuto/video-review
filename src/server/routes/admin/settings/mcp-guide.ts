@@ -1,7 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { authorize } from "@/server/lib/token";
 import { getGuideNotes, saveGuideNotes } from "@/server/lib/mcp/server";
 
 const NotesSchema = z.object({ notes: z.string().max(20_000) });
@@ -18,8 +17,6 @@ export const mcpGuideRouter = createRouter()
             403: errorResponse("Forbidden"),
         },
     }), async (c) => {
-        await authorize(c.req.raw, ["admin"]);
-
         return c.json({ notes: (await getGuideNotes()) ?? "" }, 200);
     })
     .openapi(createRoute({
@@ -34,8 +31,6 @@ export const mcpGuideRouter = createRouter()
             403: errorResponse("Forbidden"),
         },
     }), async (c) => {
-        await authorize(c.req.raw, ["admin"]);
-
         await saveGuideNotes(c.req.valid("json").notes);
 
         return c.json({ notes: (await getGuideNotes()) ?? "" }, 200);

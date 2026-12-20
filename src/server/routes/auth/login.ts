@@ -4,8 +4,10 @@ import { loginUser, loginAsGuest } from "@/server/lib/login";
 import { ServerError } from "@/server/lib/server-error";
 import { errorResponse } from "@/server/lib/openapi/error-response";
 import { setAuthCookie } from "@/server/lib/set-auth-cookie";
+import { createAuthSession } from "@/server/lib/login/auth-session";
 import { isGuestAllowed } from "@/server/lib/integrations/general";
 import { LOGIN_TYPES } from "@/lib/auth-types";
+import { PERMISSIONS } from "@/lib/role";
 
 const loginUserSchema = z.object({
     email: z.email(),
@@ -21,7 +23,8 @@ const LoginResponseSchema = z.object({
     id: z.string(),
     email: z.string().nullable().optional(),
     displayName: z.string(),
-    role: z.enum(["guest", "viewer", "admin"]),
+    permissions: z.array(z.enum(PERMISSIONS)),
+    roles: z.array(z.object({ id: z.string(), name: z.string() })),
     provider: z.enum(LOGIN_TYPES),
 });
 
@@ -62,6 +65,7 @@ export const loginRouter = createRouter()
                 ...body,
                 displayName: "",
             });
+            await createAuthSession(c, response);
             setAuthCookie(c, response.token);
             return c.json(response, 200);
         } catch(e) {
@@ -112,6 +116,7 @@ export const loginRouter = createRouter()
                 email: "",
                 password: "",
             });
+            await createAuthSession(c, response);
             setAuthCookie(c, response.token);
             return c.json(response, 200);
         } catch(e) {

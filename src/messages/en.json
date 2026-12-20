@@ -92,12 +92,21 @@
             },
             "move": {
                 "title": "Move",
-                "emptied": "{folders} will be empty and disappear from the list",
-                "cancel": "Cancel",
-                "confirm": "Move",
-                "close": "OK",
                 "clash": "A video with the same name is already there",
                 "failed": "Could not move"
+            },
+            "dialog": {
+                "cancel": "Cancel",
+                "close": "OK"
+            },
+            "create": {
+                "failed": "Could not make the folder"
+            },
+            "delete": {
+                "action": "Delete folder",
+                "title": "Delete folder",
+                "confirm": "Delete {folder} and the empty folders inside it",
+                "failed": "Could not delete the folder"
             }
         }
     },
@@ -310,6 +319,7 @@
         "sections": {
             "general": "General",
             "users": "Users",
+            "roles": "Roles",
             "apiToken": "API Token",
             "integrations": "Integrations",
             "videos": "Videos"
@@ -333,17 +343,13 @@
             "columns": {
                 "displayName": "Display name",
                 "email": "Email",
-                "role": "Role",
+                "role": "Roles",
                 "createdAt": "Created",
                 "actions": "Actions",
                 "active": "Active"
             },
-            "roles": {
-                "viewer": "Viewer",
-                "admin": "Admin"
-            },
+            "rolesLabel": "Roles of {name}",
             "loadFailed": "Failed to load users",
-            "updateFailed": "Failed to update the role",
             "create": {
                 "title": "Create user",
                 "displayName": "Display name",
@@ -382,6 +388,40 @@
             "created": "User created",
             "activeLabel": "{name} can sign in",
             "activeFailed": "Failed to update sign-in access"
+        },
+        "roles": {
+            "columns": {
+                "name": "Name",
+                "permissions": "Permissions",
+                "accessFolders": "Access folders",
+                "actions": "Actions"
+            },
+            "builtIn": {
+                "admin": "Super Admin",
+                "viewer": "Viewer",
+                "guest": "Guest"
+            },
+            "permissions": {
+                "review": { "label": "Review", "covers": "Default permission: watch, comment, draw" },
+                "team": { "label": "Team", "covers": "issues, download, AI chat, MCP, reactions, unread, notifications, own profile" },
+                "manage": { "label": "Videos", "covers": "title, tags, thumbnail, move, folders, upload" },
+                "comments": { "label": "Comments", "covers": "edit and remove other people's comments" },
+                "superAdmin": { "label": "Administration", "covers": "everything, and the admin screens" }
+            },
+            "allFolders": "All folders",
+            "guestFolders": "Guest videos",
+            "noFolders": "No folders",
+            "folderVideos": "Videos in this folder",
+            "newRole": "New role",
+            "name": "Role name",
+            "editFolders": "Edit folders",
+            "editFoldersLabel": "Edit folders of {name}",
+            "delete": "Delete",
+            "deleteLabel": "Delete {name}",
+            "holders": "{count, plural, one {# user holds} other {# users hold}} this role",
+            "destination": "Move to",
+            "submit": "OK",
+            "cancel": "Cancel"
         },
         "apiToken": {
             "description": "A token for the REST API and maintenance.",
@@ -436,7 +476,10 @@
                 "submit": "Delete",
                 "cancel": "Cancel",
                 "failed": "Failed to delete the files",
-                "filesLeft": "Failed to delete the video"
+                "filesLeft": "Failed to delete the video",
+                "emptyFolder": "Delete the folder if it becomes empty",
+                "emptyFolderCaution": "Roles lose access to the folder",
+                "folderFailed": "Failed to delete the folder"
             }
         },
         "integrations": {
@@ -467,7 +510,7 @@
             "slack": {
                 "title": "Slack",
                 "token": "Token",
-                "channel": "Channel",
+                "channel": "Channel ID",
                 "team": "Team"
             },
             "testAndSave": "Test & save",
@@ -507,6 +550,8 @@
                 "inUse": "in use",
                 "owner": "Owner",
                 "repo": "Repository",
+                "baseUrl": "URL",
+                "project": "Project",
                 "token": "Token",
                 "branch": "Branch",
                 "switchFailed": "Failed to switch the provider.",

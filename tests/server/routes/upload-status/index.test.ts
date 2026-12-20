@@ -6,7 +6,8 @@ const mocks = vi.hoisted(() => ({
     hasObject: vi.fn(),
 }));
 
-vi.mock("@/server/lib/token", () => ({
+vi.mock("@/server/lib/token", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/server/lib/token")>()),
     authorize: vi.fn(),
 }));
 
@@ -17,7 +18,8 @@ vi.mock("@/server/lib/storage", () => ({
 }));
 
 import { authorize } from "@/server/lib/token";
-import { uploadStatusRouter } from "@/server/routes/upload-status";
+import { api } from "@/server";
+import { apiTokenCaller } from "@tests/mocks/authorize";
 
 const createdVideoIds: string[] = [];
 const createdSessionIds: string[] = [];
@@ -42,7 +44,7 @@ async function createUploadSession(storageKey: string) {
 describe("uploadStatusRouter (DB)", () => {
     beforeEach(() => {
         mocks.hasObject.mockReset();
-        vi.mocked(authorize).mockResolvedValue({ type: "api-token", role: "admin" });
+        vi.mocked(authorize).mockResolvedValue(apiTokenCaller);
     });
 
     afterAll(async () => {
@@ -65,7 +67,7 @@ describe("uploadStatusRouter (DB)", () => {
         const storageKey = `videos/upload-status/${randomUUID()}/rev_001.mp4`;
         const sessionId = await createUploadSession(storageKey);
 
-        const res = await uploadStatusRouter.request(`http://localhost/?session_id=${sessionId}`);
+        const res = await api(`/upload-status?session_id=${sessionId}`);
 
         expect(res.status).toBe(200);
         await expect(res.json()).resolves.toMatchObject({ status: "progress" });
@@ -76,7 +78,7 @@ describe("uploadStatusRouter (DB)", () => {
         mocks.hasObject.mockResolvedValue(true);
         const sessionId = await createUploadSession(`videos/upload-status/${randomUUID()}/rev_001.mp4`);
 
-        const res = await uploadStatusRouter.request(`http://localhost/?session_id=${sessionId}`);
+        const res = await api(`/upload-status?session_id=${sessionId}`);
 
         expect(res.status).toBe(200);
         await expect(res.json()).resolves.toMatchObject({ status: "uploaded" });
@@ -103,14 +105,14 @@ describe("uploadStatusRouter (DB)", () => {
             },
         });
 
-        const res = await uploadStatusRouter.request(`http://localhost/?session_id=${sessionId}`);
+        const res = await api(`/upload-status?session_id=${sessionId}`);
 
         expect(res.status).toBe(200);
         await expect(res.json()).resolves.toMatchObject({ status: "completed", videoId, revision: 1 });
     });
 
     it("returns 404 when neither a session nor a revision exists", async () => {
-        const res = await uploadStatusRouter.request(`http://localhost/?session_id=${randomUUID()}`);
+        const res = await api(`/upload-status?session_id=${randomUUID()}`);
 
         expect(res.status).toBe(404);
         await expect(res.json()).resolves.toEqual({ status: "not_found" });

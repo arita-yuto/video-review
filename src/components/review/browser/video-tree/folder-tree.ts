@@ -37,7 +37,7 @@ type FolderDraft = {
 const folderNames = (folderKey: string) => folderKey.split("/").filter(Boolean);
 
 // The folders as a tree, opened one level at a time while browsing.
-// Organizing turns `compact` off, so every folder has its own header to drop onto, and adds the empty folders it has made.
+// Organizing turns `compact` off, so every folder has its own header to drop onto; `emptyFolders` show without a video in them.
 export function buildNestedFolders(
     videos: VideoWithRevision[],
     { compact = true, emptyFolders = [] }: { compact?: boolean; emptyFolders?: string[] } = {},

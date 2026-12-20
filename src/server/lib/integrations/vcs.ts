@@ -2,12 +2,12 @@ import "server-only";
 import { z } from "@hono/zod-openapi";
 import { env } from "@/server/lib/env";
 import { getSetting, saveSetting } from "@/server/lib/settings";
-import { defineIntegration, TestResultSchema } from "@/server/lib/integrations/define";
+import { defineIntegration, HttpUrlSchema, TestResultSchema } from "@/server/lib/integrations/define";
 import { getConfig } from "@/server/lib/integrations/store";
 import { createVCSProvider } from "@/server/lib/vcs/factory";
 import type { VCSProvider } from "@/server/lib/vcs/provider";
 
-export const VCS_PROVIDERS = ["github"] as const;
+export const VCS_PROVIDERS = ["github", "gitlab"] as const;
 export type VCSProviderName = (typeof VCS_PROVIDERS)[number];
 export const VCSProviderSchema = z.enum(VCS_PROVIDERS);
 
@@ -51,6 +51,45 @@ export const vcsGitHub = defineIntegration({
     },
 });
 
+async function gitLabGet(baseUrl: string, path: string, token: string) {
+    return fetch(`${baseUrl}/api/v4${path}`, {
+        headers: { "PRIVATE-TOKEN": token },
+        signal: AbortSignal.timeout(10_000),
+    });
+}
+
+export const vcsGitLab = defineIntegration({
+    name: "vcs-gitlab",
+    fields: {
+        baseUrl: { kind: "destination", env: () => undefined, schema: HttpUrlSchema },
+        project: { kind: "plain", env: () => undefined },
+        token: { kind: "secret", env: () => undefined },
+        branch: { kind: "plain", env: () => undefined },
+    },
+    testSchema: TestResultSchema,
+    check: () => true,
+    canTest: ({ baseUrl, project, token }) => !!baseUrl && !!project && !!token,
+    test: async ({ baseUrl, project, token, branch }) => {
+        const projectPath = `/projects/${encodeURIComponent(project!)}`;
+        try {
+            const res = await gitLabGet(baseUrl!, projectPath, token!);
+            if (!res.ok) {
+                return { ok: false, error: `gitlab answered ${res.status} for ${project}` };
+            }
+
+            if (branch) {
+                const found = await gitLabGet(baseUrl!, `${projectPath}/repository/branches/${encodeURIComponent(branch)}`, token!);
+                if (!found.ok) {
+                    return { ok: false, error: `gitlab answered ${found.status} for branch ${branch}` };
+                }
+            }
+            return { ok: true };
+        } catch {
+            return { ok: false, error: "gitlab could not be reached" };
+        }
+    },
+});
+
 const PROVIDER_KEY = "vcs.provider";
 
 export async function getVCSProviderName(): Promise<VCSProviderName | undefined> {
@@ -63,9 +102,23 @@ export async function saveVCSProviderName(provider: VCSProviderName) {
 
 // The provider in use, or null until one is picked and its settings are complete.
 export async function getVCSProvider(): Promise<VCSProvider | null> {
-    if (await getVCSProviderName() !== "github") return null;
+    const provider = await getVCSProviderName();
 
-    const { owner, repo, token, branch } = await getConfig(vcsGitHub);
-    if (!owner || !repo || !token) return null;
-    return createVCSProvider({ provider: "github", owner, repo, token, branch });
+    if (provider === "github") {
+        const { owner, repo, token, branch } = await getConfig(vcsGitHub);
+        if (!owner || !repo || !token) {
+            return null;
+        }
+        return createVCSProvider({ provider: "github", owner, repo, token, branch });
+    }
+
+    if (provider === "gitlab") {
+        const { baseUrl, project, token, branch } = await getConfig(vcsGitLab);
+        if (!baseUrl || !project || !token) {
+            return null;
+        }
+        return createVCSProvider({ provider: "gitlab", baseUrl, project, token, branch });
+    }
+
+    return null;
 }

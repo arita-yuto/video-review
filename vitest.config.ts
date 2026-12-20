@@ -10,7 +10,9 @@ export default defineConfig({
     },
     resolve: {
         alias: {
+            "@/ui": path.resolve(__dirname, "src/components/ui"),
             "@": path.resolve(__dirname, "src"),
+            "@tests": path.resolve(__dirname, "tests"),
             "server-only": path.resolve(__dirname, "tests/mocks/server-only.ts"),
         },
     },

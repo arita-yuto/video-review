@@ -52,6 +52,7 @@ const dialogContentVariants = cva("", {
   variants: {
     size: {
       default: "sm:max-w-lg",
+      md: "flex h-3/4 flex-col sm:max-w-2xl",
       // Takes most of the viewport; the body is a column so one child can scroll inside.
       lg: "flex h-5/6 flex-col sm:max-w-5xl",
     },

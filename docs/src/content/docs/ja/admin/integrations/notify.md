@@ -22,10 +22,17 @@ Administration → Integrations の Slack を開きます
 | 項目 | 内容 |
 |---|---|
 | Token | Slack App の Bot Token |
-| Channel | 投稿先のチャンネル ID |
+| Channel ID | 投稿先のチャンネル ID（`C0123ABCD` のような形） |
 | Team | Slack のチーム名（入れると VideoReview から Slack のメッセージへ直接飛べます） |
 
-Test & save を押し、Slack に接続できたら保存されます
+Slack App には、Bot Token Scopes の `chat:write` と `files:write` が必要です  
+投稿先のチャンネルには、あらかじめ Slack App を追加しておきます（チャンネルで `/invite @アプリ名`）
+
+Test & save を押すと、チャンネルにテストのメッセージと画像が届きます  
+送れたときだけ保存されます  
+送れなかったときは、Slack が返した理由が表示されます
+
+※ Channel ID が空のときは Token だけを確かめ、投稿はしません
 
 ※ Token を保存すると変えられなくなるので、変えるときは Reset で消してから入れ直します
 

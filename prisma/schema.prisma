@@ -43,6 +43,20 @@ model User {
   readStatuses  UserVideoReadStatus[]
   identities    Identity[]
   videoFilters  VideoFilter[]
+  roles         Role[]
+}
+
+model Role {
+  id           String   @id @default(uuid())
+  name         String   @unique
+  permissions  String[]
+  /// True lets the role see every folder; false limits it to `folders` and `exactFolders`.
+  allFolders   Boolean  @default(true)
+  folders      String[]
+  /// Folders whose own videos are visible, without the folders under them.
+  exactFolders String[] @default([])
+  createdAt    DateTime @default(now())
+  users        User[]
 }
 
 model Identity {
@@ -56,6 +70,19 @@ model Identity {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([provider, providerUid])
+}
+
+model AuthSession {
+  id          String   @id
+  secretHash  String
+  /// The User id, or the random id of a guest, who has no User row.
+  subjectId   String
+  provider    String
+  displayName String
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+
+  @@index([subjectId])
 }
 
 model Video {
@@ -76,6 +103,12 @@ model Video {
   @@unique([id, latestRevisionNum])
 }
 
+/// A folder of the video list, kept when it holds no video. A trigger on Video adds the folders of videos.
+model Folder {
+  path      String   @id
+  createdAt DateTime @default(now())
+}
+
 model VideoRevision {
   id            String   @id @default(uuid())
   videoId        String
@@ -87,6 +120,7 @@ model VideoRevision {
   tags           String[] @default([])
   summary        String?
   filmstrip      Json?
+  fps            Float?
   latestForVideo Video?   @relation("VideoLatestRevision")
 
   processingJob VideoProcessingJob?
@@ -256,6 +290,7 @@ enum ProcessingStepKind {
   thumbnail
   downscaled
   filmstrip
+  probe
 }
 
 model VCSConfig {

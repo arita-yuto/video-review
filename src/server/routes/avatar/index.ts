@@ -2,7 +2,6 @@ import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { avatarIntegration, avatarLocal } from "@/server/lib/avatar";
 import { NextResponse } from "next/server";
-import { prisma } from "@/server/lib/db";
 import { VideoReviewStorage } from "@/server/lib/storage";
 import { Readable } from "stream";
 import { authorize } from "@/server/lib/token";
@@ -19,7 +18,7 @@ const UploadBodySchema = z.object({
     file: z.file().optional().openapi({ type: "string", format: "binary" }),
 });
 
-export const avatarRouter = createRouter()
+export const avatarRouter = createRouter("videos:review")
     .openapi(createRoute({
         method: "get",
         summary: "Get avatar",
@@ -36,7 +35,6 @@ export const avatarRouter = createRouter()
             },
         },
     }), async (c) => {
-        await authorize(c.req.raw, ["guest", "viewer", "admin"]);
         try {
             const { email } = c.req.valid("query");
 
@@ -62,7 +60,6 @@ export const avatarRouter = createRouter()
             }
         },
     }), async (c) => {
-        await authorize(c.req.raw, ["guest", "viewer", "admin"]);
         try {
             const { email } = c.req.valid("query");
 
@@ -108,8 +105,11 @@ export const avatarRouter = createRouter()
             500: errorResponse("Failed to upload avatar"),
         },
     }), async (c) => {
+        const db = c.get("db");
+        await authorize(c.req.raw, "team:use");
+
         // The avatar is the caller's own; the API token has no user to hang one on.
-        const auth = await authorize(c.req.raw, ["viewer", "admin"]);
+        const auth = c.get("auth");
         if (auth.type !== "jwt") {
             throw new ServerError("forbidden", 403);
         }
@@ -129,7 +129,7 @@ export const avatarRouter = createRouter()
             const buffer = Buffer.from(await file.arrayBuffer());
             const storageKey = newAvatarKey();
             await VideoReviewStorage.directUploadFromBuffer(storageKey, Readable.from(buffer), "image/png")
-            await prisma.user.update({
+            await db.user.update({
                 where: { id: auth.decoded.id },
                 data: { avatarPath: storageKey },
             });

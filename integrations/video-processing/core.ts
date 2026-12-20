@@ -8,6 +8,7 @@ import { JobStatus, Prisma, PrismaClient, ProcessingStepKind, type VideoProcessi
 import { DriversFactory } from "@/server/lib/storage/drivers";
 import { thumbnailKey, downscaledVideoKey, filmstripKey } from "@/lib/storage-key";
 import { FILMSTRIP_COLS, FILMSTRIP_TILE_WIDTH, filmstripInterval, type Filmstrip } from "@/lib/filmstrip";
+import { parseFrameRate } from "@/lib/frames";
 
 const FileDriver = DriversFactory();
 
@@ -46,6 +47,14 @@ async function resolutionPresets(): Promise<number[]> {
     });
 }
 
+// ffmpeg and ffprobe repeat their input in errors, and an in-place input is a presigned URL or the relay's secret.
+// The errors are kept on the step, so the signature and the secret are cut out first.
+export function redactUrls(text: string): string {
+    return text
+        .replace(/(https?:\/\/[^\s?]+)\?[^\s'":]*/g, "$1?[redacted]")
+        .replace(/(http:\/\/127\.0\.0\.1:\d+\/)[0-9a-f-]{36}\//g, "$1[redacted]/");
+}
+
 function execFFmpeg(args: string[]): Promise<void> {
     return new Promise((resolve, reject) => {
         const proc = spawn("ffmpeg", args, {
@@ -57,7 +66,7 @@ function execFFmpeg(args: string[]): Promise<void> {
 
         proc.on("close", (code) => {
             if (code === 0) resolve();
-            else reject(new Error(`ffmpeg failed: ${stderr}`));
+            else reject(new Error(`ffmpeg failed: ${redactUrls(stderr)}`));
         });
 
         proc.on("error", reject);
@@ -79,7 +88,7 @@ function execFFprobe(args: string[]): Promise<string> {
             if (code === 0) {
                 resolve(stdout);
             } else {
-                reject(new Error(`ffprobe failed: ${stderr}`));
+                reject(new Error(`ffprobe failed: ${redactUrls(stderr)}`));
             }
         });
 
@@ -96,6 +105,11 @@ async function probeDimensions(filePath: string): Promise<{ width: number; heigh
         throw new Error(`Invalid dimensions from ffprobe: ${out}`);
     }
     return { width, height };
+}
+
+async function probeFps(filePath: string): Promise<number | null> {
+    const out = await execFFprobe(["-select_streams", "v:0", "-show_entries", "stream=avg_frame_rate,r_frame_rate", "-of", "json", filePath]);
+    return parseFrameRate(JSON.parse(out).streams?.[0]);
 }
 
 // Some containers (fragmented MP4) report no format duration; the video stream usually still does.
@@ -227,9 +241,15 @@ async function moveToStorage(file: StorageKeyPath): Promise<void> {
 }
 
 // The steps a new revision gets, in the order they run.
-export const NEW_REVISION_STEP_KINDS: ProcessingStepKind[] = [ProcessingStepKind.thumbnail, ProcessingStepKind.downscaled, ProcessingStepKind.filmstrip];
+export const NEW_REVISION_STEP_KINDS: ProcessingStepKind[] = [ProcessingStepKind.probe, ProcessingStepKind.thumbnail, ProcessingStepKind.downscaled, ProcessingStepKind.filmstrip];
 
 const runners: Record<ProcessingStepKind, (source: StepSource) => Promise<void>> = {
+    probe: async (source) => {
+        await prisma().videoRevision.update({
+            where: { id: source.videoRevId },
+            data: { fps: await probeFps(source.path) },
+        });
+    },
     thumbnail: async (source) => {
         await moveToStorage(await generateThumbnail(source.videoId, source.path));
     },
@@ -522,7 +542,20 @@ export async function processStep(step: TakenStep): Promise<JobStatus> {
     try {
         // The download counts as processing: the step is already running here.
         status = await keepStepAlive(step.id, () => {
-            return withSource(storageKey, (sourcePath) => runStep(step, { storageKey, videoId, videoRevId, path: sourcePath }));
+            // probe and thumbnail read only the header and the first second, so a re-run over a large library
+            // does not download every video. Below these sizes a download is cheaper on Nextcloud, which keeps
+            // streaming each range for roughly 10-20 MB after the reader hangs up: ffprobe makes three requests
+            // (about 28 MB in all), the thumbnail's ffmpeg four (about 51 MB). Benchmarked from 1 MB to 460 MB.
+            const DOWNLOAD_BELOW_BYTES: Partial<Record<ProcessingStepKind, number>> = {
+                probe: 30 * 1024 * 1024,
+                thumbnail: 50 * 1024 * 1024,
+            };
+            const downloadBelow = DOWNLOAD_BELOW_BYTES[step.kind];
+            const run = (path: string) => runStep(step, { storageKey, videoId, videoRevId, path });
+            if (downloadBelow === undefined) {
+                return withSource(storageKey, run);
+            }
+            return FileDriver!.withInPlaceSource(storageKey, downloadBelow, run);
         });
     } catch (e) {
         console.error(`Failed to process step ${step.kind} for videoRevId ${videoRevId}:`, e);

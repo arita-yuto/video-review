@@ -1,17 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { OpenAPIHono as Hono } from "@hono/zod-openapi";
 import { prisma } from "@/server/lib/db";
-import { patchVideoRouter } from "@/server/routes/videos/[id]/patch";
+import { api } from "@/server";
+import { authorize } from "@/server/lib/token";
+import { apiTokenCaller, builtInRoles, jwtCaller } from "@tests/mocks/authorize";
 
 vi.mock("@/server/lib/token", async (importOriginal) => {
-    const { withAuthorizePass } = await import("../../../mocks/authorize");
+    const { withAuthorizePass } = await import("@tests/mocks/authorize");
     return withAuthorizePass(await importOriginal<typeof import("@/server/lib/token")>());
 });
 
 describe("videos patchVideoRouter guestVisible", () => {
-    const app = new Hono();
-    app.route("/videos/:id", patchVideoRouter);
-
     afterEach(() => {
         vi.restoreAllMocks();
     });
@@ -20,7 +18,7 @@ describe("videos patchVideoRouter guestVisible", () => {
         vi.spyOn(prisma.video, "findUnique").mockResolvedValue({ id } as never);
         const update = vi.spyOn(prisma.video, "update").mockResolvedValue({ id, guestVisible } as never);
 
-        const res = await app.request(`http://localhost/videos/${id}`, {
+        const res = await api(`/videos/${id}`, {
             method: "PATCH",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ guestVisible }),
@@ -52,9 +50,6 @@ describe("videos patchVideoRouter guestVisible", () => {
 });
 
 describe("videos patchVideoRouter title and folderKey", () => {
-    const app = new Hono();
-    app.route("/videos/:id", patchVideoRouter);
-
     afterEach(() => {
         vi.restoreAllMocks();
     });
@@ -64,7 +59,7 @@ describe("videos patchVideoRouter title and folderKey", () => {
         vi.spyOn(prisma.video, "findFirst").mockResolvedValue((taken ? { id: "video-2" } : null) as never);
         const update = vi.spyOn(prisma.video, "update").mockResolvedValue({ id: "video-1" } as never);
 
-        const res = await app.request("http://localhost/videos/video-1", {
+        const res = await api("/videos/video-1", {
             method: "PATCH",
             headers: { "content-type": "application/json" },
             body: JSON.stringify(body),
@@ -86,6 +81,17 @@ describe("videos patchVideoRouter title and folderKey", () => {
         const { res, update } = await patch({ folderKey: "projectB" }, true);
 
         expect(res.status).toBe(409);
+        expect(update).not.toHaveBeenCalled();
+    });
+
+    it("refuses to move a video into a folder the caller does not manage", async () => {
+        const manager = { id: "a-manager", name: "a-manager", permissions: ["videos:manage"], allFolders: false, folders: ["projectA"], exactFolders: [] };
+        vi.mocked(authorize).mockResolvedValue({ ...jwtCaller("viewer"), roles: [builtInRoles.viewer, manager] });
+
+        const { res, update } = await patch({ folderKey: "projectB" }, false);
+
+        vi.mocked(authorize).mockResolvedValue(apiTokenCaller);
+        expect(res.status).toBe(403);
         expect(update).not.toHaveBeenCalled();
     });
 });

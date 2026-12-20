@@ -1,8 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
-import { authorize } from "@/server/lib/token";
-import { ServerError } from "@/server/lib/server-error";
-import { ContentfulStatusCode } from "hono/utils/http-status";
 import { VideoReviewStorage } from "@/server/lib/storage";
 import { Readable } from "stream";
 import { thumbnailKey } from "@/lib/storage-key";
@@ -16,7 +13,7 @@ const TransferBodySchema = z.object({
     }),
 });
 
-export const thumbnailRouter = createRouter()
+export const thumbnailRouter = createRouter("videos:manage")
     .openapi(createRoute({
         method: "put",
         summary: "Upload thumbnail",
@@ -35,17 +32,10 @@ export const thumbnailRouter = createRouter()
             200: {description: "thumbnail transferred successfully"},
             400: {description: "Invalid parameters"},
             401: {description: "Unauthorized"},
+            403: {description: "Forbidden"},
+            404: {description: "Video not found"},
         },
     }), async (c) => {
-        try {
-            await authorize(c.req.raw, ["admin"]);
-        } catch (e) {
-            if (e instanceof ServerError) {
-                return c.json({ error: e.message }, e.status as ContentfulStatusCode);
-            }
-            return c.json({ error: "unauthorized" }, { status: 401 });
-        }
-
         const formData = await c.req.formData();
         const videoId = formData.get("videoId") as string | null;
         if (!videoId) {
@@ -54,6 +44,11 @@ export const thumbnailRouter = createRouter()
         const file = formData.get("file") as File | null;
         if (!file) {
             return c.json({ error: "missing file" }, { status: 400 });
+        }
+
+        const video = await c.get("db").video.findUnique({ where: { id: videoId }, select: { id: true } });
+        if (!video) {
+            return c.json({ error: "video not found" }, { status: 404 });
         }
 
         const storageKey = thumbnailKey(videoId);

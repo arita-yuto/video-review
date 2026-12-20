@@ -9,7 +9,7 @@ import { useRunningVersion } from "@/components/hooks/use-running-version";
 import { ReleaseDialog } from "@/components/admin/release-dialog";
 import { Locales, useLocale } from "@/app/locale-provider";
 import { useAuthStore } from "@/components/stores/auth-store";
-import { isAdmin, isGuest } from "@/lib/role";
+import { useCan } from "@/components/hooks/use-can";
 import { createDocsLink } from "@/lib/url";
 import { useIsMobile } from "@/lib/hooks/use-mobile";
 import {
@@ -37,7 +37,9 @@ import AdminSettingsDialog from "@/components/admin/admin-settings";
 export function AccountMenu({ compact = false }: { compact?: boolean }) {
     const t = useTranslations("setting");
     const { locale } = useLocale();
-    const { verifyAuth, role, displayName, email } = useAuthStore();
+    const { verifyAuth, displayName, email } = useAuthStore();
+    const canUseTeam = useCan("team:use");
+    const canAccessAdmin = useCan("super:admin");
     const isMobile = useIsMobile();
 
     const [isLogged, setLogged] = useState(false);
@@ -56,9 +58,9 @@ export function AccountMenu({ compact = false }: { compact?: boolean }) {
         })();
     }, []);
 
-    const latest = useLatestRelease(isLogged && isAdmin(role));
+    const latest = useLatestRelease(isLogged && canAccessAdmin);
     const running = useRunningVersion();
-    const processingStatus = useProcessingStatus(isLogged && isAdmin(role), menuOpen);
+    const processingStatus = useProcessingStatus(isLogged && canAccessAdmin, menuOpen);
     const unprocessedCount = (processingStatus?.waiting ?? 0) + (processingStatus?.processing ?? 0);
     const hasNotice = latest !== null || unprocessedCount > 0;
 
@@ -112,14 +114,14 @@ export function AccountMenu({ compact = false }: { compact?: boolean }) {
                         <TooltipContent side="right">{t("processingGuide")}</TooltipContent>
                     </Tooltip>
                 )}
-                {isLogged && !isGuest(role) && (
+                {isLogged && canUseTeam && (
                     <DropdownMenuItem onSelect={() => setEditProfileOpen(true)}>
                         <UserPen />
                         {t("editProfile")}
                     </DropdownMenuItem>
                 )}
                 {/* The admin screen is not laid out for a small screen. */}
-                {isLogged && isAdmin(role) && !isMobile && (
+                {isLogged && canAccessAdmin && !isMobile && (
                     <DropdownMenuItem onSelect={() => setAdminSettingsOpen(true)}>
                         <ShieldUser />
                         {t("administration")}

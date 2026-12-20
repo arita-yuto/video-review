@@ -1,5 +1,5 @@
 import { ChatType } from "@/server/lib/chat/chat-type";
-import { getSlackClient, getSlackConfig } from "@/server/lib/integrations/slack";
+import { getSlackClient, getSlackConfig, postSlackMessage, slackErrorReason } from "@/server/lib/integrations/slack";
 import { prisma } from "@/server/lib/db";
 
 export async function chatSlack(ctx: ChatType): Promise<boolean> {
@@ -26,8 +26,6 @@ export async function chatSlack(ctx: ChatType): Promise<boolean> {
     }
 
     const file = ctx.screenshot as File;
-    const name = file.name;
-    const size = file.size;
     let comment = "";
     comment += `${ctx.folderKey}/${ctx.videoTitle}\n`;
     comment += `${ctx.userName}\n`;
@@ -37,59 +35,20 @@ export async function chatSlack(ctx: ChatType): Promise<boolean> {
         comment += `<${ctx.sceneLink}|Open Scene>\n`;
     }
 
-    const preparResponce = await SlackClient.files.getUploadURLExternal({ filename: name, length: size });
-    if (!preparResponce.ok) {
-        console.warn("failed to prepare slack upload");
-        return false;
-    }
-
-    const uploadUrl = preparResponce.upload_url!;
-    const fileId = preparResponce.file_id!;
-
-    const form = new FormData();
-    form.append('filename', name);
-    form.append('file', file, name);
-
-    const uploadResponce = await fetch(uploadUrl, {
-        method: "POST",
-        body: form
-    });
-
-    if (!uploadResponce.ok) {
-        console.warn("failed to upload file to slack");
-        return false;
-    }
-
-    const chatRes = await SlackClient.chat.postMessage({
-        channel,
-        text: comment
-    });
-
-    if (!chatRes.ok || !chatRes.ts || !chatRes.channel) {
-        console.warn("failed to post slack message");
-        return false;
-    }
-
-    const filesRes = await SlackClient.files.completeUploadExternal({
-        channel_id: channel,
-        files: [{ id: fileId, title: name }]
-    });
-
-    if (!filesRes.ok) {
-        await SlackClient.chat.postMessage({
-            channel,
-            thread_ts: chatRes.ts,
-            text: "file upload failed",
-        });
-        console.warn("failed to upload file");
+    let posted: Awaited<ReturnType<typeof postSlackMessage>>;
+    try {
+        posted = await postSlackMessage(SlackClient, channel, comment, file);
+    } catch (e) {
+        // A refusal from Slack must not stop the webhook and email posts after this one either.
+        console.warn(`failed to post to slack: ${slackErrorReason(e)}`);
         return false;
     }
 
     await prisma.slackMessage.create({
         data: {
             videoCommentId: ctx.commentId,
-            ts: chatRes.ts.replace('.', ''),
-            channelId: chatRes.channel,
+            ts: posted.ts.replace('.', ''),
+            channelId: posted.channel,
         },
     });
     

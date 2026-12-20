@@ -143,7 +143,7 @@ export async function checkConnection<F extends Fields>(def: AnyDef<F>) {
     if (!def.check(config) || !def.canTest(config)) {
         return { configured: false, ok: false };
     }
-    return { configured: true, ok: (await def.test(config)).ok };
+    return { configured: true, ok: def.probe ? await def.probe(config) : (await def.test(config)).ok };
 }
 
 // Unlocks the connection: drops the saved secrets and keeps everything else, the destination included.

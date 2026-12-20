@@ -2,12 +2,11 @@ import { createRoute } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { z } from "zod";
 import { ChatProviders, ChatType } from "@/server/lib/chat/chat-type";
-import { authorize } from "@/server/lib/token";
+import { chatSearchRouter } from "@/server/routes/chat/search";
 import { getUrlSchema } from "@/server/lib/integrations/general";
 import { errorResponse } from "@/server/lib/openapi/error-response";
 import { chatSlack, chatWebhook, chatEmail } from "@/server/lib/chat";
 import { createOpenSceneLink, createVideoCommentLink } from "@/lib/url";
-import { prisma } from "@/server/lib/db";
 
 // The public origin comes from the browser: the server may sit behind a proxy and not know it.
 const FormSchema = z.object({
@@ -17,7 +16,7 @@ const FormSchema = z.object({
     screenshot: z.file().optional().openapi({ type: "string", format: "binary" }),
 });
 
-export const chatRouter = createRouter()
+export const chatRouter = createRouter("team:use")
     .openapi(createRoute({
         method: "post",
         summary: "send chat",
@@ -51,10 +50,11 @@ export const chatRouter = createRouter()
             500: errorResponse("Auth configuration is missing"),
         },
     }), async (c) => {
-        const auth = await authorize(c.req.raw, ["viewer", "admin"]);
+        const db = c.get("db");
+        const auth = c.get("auth");
 
         const { baseURL, commentId, screenshot } = c.req.valid("form");
-        const comment = await prisma.videoComment.findFirst({
+        const comment = await db.videoComment.findFirst({
             where: { id: commentId, deleted: false },
             include: { video: { select: { title: true, folderKey: true, scenePath: true } } },
         });
@@ -64,7 +64,7 @@ export const chatRouter = createRouter()
 
         // The post is signed and mailed as the caller; the API token has no user behind it.
         const caller = auth.type === "jwt"
-            ? await prisma.user.findUnique({ where: { id: auth.decoded.id }, select: { email: true, displayName: true } })
+            ? await db.user.findUnique({ where: { id: auth.decoded.id }, select: { email: true, displayName: true } })
             : null;
 
         const scenePath = comment.video.scenePath ?? undefined;
@@ -100,4 +100,5 @@ export const chatRouter = createRouter()
             comment: ctx.commentText,
         };
         return c.json({ notifiedProviders, toastData }, 200);
-    });
+    })
+    .route("/search", chatSearchRouter);

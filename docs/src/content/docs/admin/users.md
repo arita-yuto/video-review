@@ -93,5 +93,5 @@ When there are errors, nothing is applied and a list of the row, column and reas
 | Everything in Administration (users, deleting videos, integrations, API Token) | × | × | ○ |
 
 Note: the API Token acts as an admin, except for read marks, which need a person.  
-Note: guest-visible is a flag an admin sets per video.  
+Note: guest-visible is a flag an admin sets per video; its switch shows only while Guest login is on.  
 Note: a guest is a new person at every login, so after logging out a guest cannot edit or delete their own comments.

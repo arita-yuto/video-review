@@ -1,5 +1,6 @@
 import { createRoute } from "@hono/zod-openapi";
-import { createRouter } from "@/server/lib/openapi/router";
+import { createMiddleware } from "hono/factory";
+import { createRouter, type RouterEnv } from "@/server/lib/openapi/router";
 import { externalLinksRouter } from "@/server/routes/comments/[id]/external-links";
 import { issueRouter } from "@/server/routes/comments/[id]/issue";
 import { drawingRouter } from "@/server/routes/comments/[id]/drawing";
@@ -7,9 +8,17 @@ import { transitionsRouter } from "@/server/routes/comments/[id]/transitions";
 import { reactionsRouter } from "@/server/routes/comments/[id]/reactions";
 import { CommentResponseSchema, commentResponse } from "@/server/lib/videos/comment-response";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { authorizeComment } from "@/server/lib/videos/guest-access";
+import { assertRoleCanSeeComment, findComment } from "@/server/lib/videos/guest-access";
 
-export const byIdRouter = createRouter()
+const router = createRouter();
+
+// Every route under :id is about this comment's video, so the caller is held to the videos they may read here once.
+router.use("*", createMiddleware<RouterEnv>(async (c, next) => {
+    await assertRoleCanSeeComment(c.req.param("id") as string, c.get("auth"));
+    await next();
+}));
+
+export const byIdRouter = router
     .openapi(createRoute({
         method: "get",
         summary: "Get comment by ID",
@@ -30,7 +39,7 @@ export const byIdRouter = createRouter()
             500: errorResponse("Failed to fetch comment"),
         },
     }), async (c) => {
-        const { comment } = await authorizeComment(c.req.raw, ["guest", "viewer", "admin"], c.req.param("id") as string);
+        const comment = await findComment(c.req.param("id") as string);
 
         return c.json(await commentResponse(comment), 200);
     })

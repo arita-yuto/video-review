@@ -1,11 +1,10 @@
 import { env } from "@/server/lib/env";
 import { issueTracker } from "@/server/lib/issue-tracker";
 import { getSlackTeam } from "@/server/lib/integrations/slack";
-import { prisma } from "@/server/lib/db";
 import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { authorizeComment } from "@/server/lib/videos/guest-access";
+import { findComment } from "@/server/lib/videos/guest-access";
 
 export const externalLinksRouter = createRouter()
     .openapi(createRoute({
@@ -27,8 +26,9 @@ export const externalLinksRouter = createRouter()
             500: errorResponse("Failed to fetch external links"),
         },
     }), async (c) => {
+        const db = c.get("db");
         const id = c.req.param("id") as string;
-        const { comment } = await authorizeComment(c.req.raw, ["guest", "viewer", "admin"], id);
+        const comment = await findComment(id);
         console.debug("[external-links] request", { id });
 
         try {
@@ -44,7 +44,7 @@ export const externalLinksRouter = createRouter()
             if (comment.notifiedProviders.includes("slack")) {
                 console.debug("[external-links] slack notified");
 
-                const slack = await prisma.slackMessage.findUnique({
+                const slack = await db.slackMessage.findUnique({
                     where: { videoCommentId: comment.id }
                 });
 

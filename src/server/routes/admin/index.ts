@@ -1,28 +1,23 @@
-import { prisma } from "@/server/lib/db";
 import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
+import { bootstrapRouter } from "@/server/routes/admin/bootstrap";
 import { maintenanceRouter } from "@/server/routes/admin/maintenance";
+import { statusRouter } from "@/server/routes/admin/maintenance/status";
 import { settingsRouter } from "@/server/routes/admin/settings";
 import { latestReleaseRouter } from "@/server/routes/admin/latest-release";
 import { processingStatusRouter } from "@/server/routes/admin/processing-status";
+import { rolesRouter } from "@/server/routes/admin/roles";
 import { usersExportRouter } from "@/server/routes/admin/users-export";
 import { usersImportRouter } from "@/server/routes/admin/users-import";
 import { videosExportRouter } from "@/server/routes/admin/videos-export";
 import { videosImportRouter } from "@/server/routes/admin/videos-import";
 import { getVCSProvider } from "@/server/lib/integrations/vcs";
-import { listUTCDays, upsertMerge, upsertCommit } from "@/server/lib/vcs/cache";
-import { authorize, isInitialized } from "@/server/lib/token";
-import { ServerError } from "@/server/lib/server-error";
+import { limitProviderCall, listUTCDays, upsertMerge, upsertCommit } from "@/server/lib/vcs/cache";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { ContentfulStatusCode } from "hono/utils/http-status";
-import { ASSIGNABLE_ROLES } from "@/lib/role";
+import { setUserRoles, userRolesSelect } from "@/server/lib/roles/user-roles";
 import bcrypt from "bcrypt";
 import { MIN_PASSWORD_LENGTH } from "@/lib/auth-types";
-
-const CreateAdminBody = z.object({
-    email: z.string().optional(),
-    pass: z.string().min(MIN_PASSWORD_LENGTH).optional(),
-});
+import { revokeSubjectSessions } from "@/server/lib/login/auth-session";
 
 const CreateUserBody = z.object({
     displayName: z.string().optional(),
@@ -30,10 +25,12 @@ const CreateUserBody = z.object({
     pass: z.string().min(MIN_PASSWORD_LENGTH).optional(),
 });
 
-const UpdateRoleBody = z.object({
-    userId: z.string().optional(),
-    role: z.enum(ASSIGNABLE_ROLES).optional(),
+const UpdateRolesBody = z.object({
+    userId: z.string(),
+    roleIds: z.array(z.string()),
 });
+
+const UserRoles = z.array(z.object({ id: z.string(), name: z.string() }));
 
 const ResetPasswordBody = z.object({
     userId: z.string(),
@@ -50,7 +47,7 @@ const UserListResponse = z.object({
         id: z.string(),
         email: z.string().nullable(),
         displayName: z.string(),
-        role: z.string(),
+        roles: UserRoles,
         avatarPath: z.string().nullable(),
         createdAt: z.string(),
         active: z.boolean(),
@@ -64,63 +61,7 @@ const WarmCacheBody = z.object({
     refresh: z.boolean().optional(),
 });
 
-export const adminRouter = createRouter()
-    .openapi(createRoute({
-        method: "post",
-        summary: "boostrap",
-        path: "/bootstrap",
-        request: {
-            body: {
-                content: {
-                    "application/json": {
-                        schema: CreateAdminBody,
-                    },
-                },
-            },
-        },
-        responses: {
-            200: {
-                description: "admin user created successfully",
-                content: {
-                    "application/json": {
-                        schema: z.object({ success: z.boolean() }),
-                    },
-                },
-            },
-            400: errorResponse("Invalid parameters"),
-            410: errorResponse("A user already exists"),
-        },
-    }), async (c) => {
-        const body = c.req.valid("json");
-        const {
-            email,
-            pass,
-        } = body;
-
-        if (await isInitialized()) {
-            return c.json({ error: "Already initialized" }, 410);
-        }
-
-        if (!email || !pass) {
-            return c.json({ error: "email, pass, role are required" }, 400);
-        }
-
-        await prisma.user.create({
-            data: {
-                email,
-                displayName: "admin",
-                role: "admin",
-                identities: {
-                    create: {
-                        provider: "password",
-                        providerUid: email,
-                        secretHash: await bcrypt.hash(pass, 10),
-                    },
-                },
-            },
-        });
-        return c.json({ success: true }, 200);
-    })
+const adminOnlyRouter = createRouter("super:admin")
     .openapi(createRoute({
         method: "post",
         summary: "Create user(only viewer)",
@@ -150,15 +91,7 @@ export const adminRouter = createRouter()
             },
         },
     }), async (c) => {
-        try {
-            await authorize(c.req.raw, ["admin"]);
-        } catch (e) {
-            if (e instanceof ServerError) {
-                return c.json({ error: e.message }, e.status as ContentfulStatusCode);
-            }
-            return c.json({ error: "unauthorized" }, { status: 401 });
-        }
-
+        const db = c.get("db");
         const body = c.req.valid("json");
         const {
             email,
@@ -172,17 +105,17 @@ export const adminRouter = createRouter()
 
         let name = displayName ? displayName : "User"
 
-        const exists = await prisma.user.findUnique({ where: { email } });
+        const exists = await db.user.findUnique({ where: { email } });
         if (exists) {
             return c.json({ error: "User already exists. Skip." }, 410);
         }
 
         const hash = await bcrypt.hash(pass, 10);
-        await prisma.user.create({
+        await db.user.create({
             data: {
                 email,
                 displayName: name,
-                role: "viewer",
+                roles: { connect: { name: "viewer" } },
                 identities: {
                     create: {
                         provider: "password",
@@ -196,53 +129,42 @@ export const adminRouter = createRouter()
     })
     .openapi(createRoute({
         method: "patch",
-        summary: "Update role",
+        summary: "Set a user's roles",
+        description: "Replaces the roles the user holds. A change reaches a signed-in user when their token is next renewed.",
         path: "/role-update",
         request: {
             body: {
                 content: {
                     "application/json": {
-                        schema: UpdateRoleBody,
+                        schema: UpdateRolesBody,
                     },
                 },
             },
         },
         responses: {
             200: {
-                description: "Role update successfully",
+                description: "The roles the user now holds",
+                content: {
+                    "application/json": {
+                        schema: z.object({ roles: UserRoles }),
+                    },
+                },
             },
-            400: {
-                description: "Invalid parameters",
-            },
-            403: {
-                description: "Forbidden",
-            },
-            410: {
-                description: "invalid userid",
-            },
+            400: errorResponse("No role, an unknown role, or the guest role"),
+            401: errorResponse("Unauthorized"),
+            403: errorResponse("Forbidden"),
+            404: errorResponse("User not found"),
+            409: errorResponse("The last admin cannot lose the admin role"),
         },
     }), async (c) => {
-        try {
-            await authorize(c.req.raw, ["admin"]);
-        } catch (e) {
-            if (e instanceof ServerError) {
-                return c.json({ error: e.message }, e.status as ContentfulStatusCode);
-            }
-            return c.json({ error: "unauthorized" }, { status: 401 });
+        const auth = c.get("auth");
+        const { userId, roleIds } = c.req.valid("json");
+
+        if (auth.type === "jwt" && auth.decoded.id === userId) {
+            return c.json({ error: "you cannot change your own roles" }, 403);
         }
 
-        const body = c.req.valid("json");
-        const { userId, role } = body;
-
-        if (!userId) {
-            return c.json({ error: "userId is required" }, 400);
-        }
-
-        const updated = await prisma.user.update({
-            where: { id: userId },
-            data: { role },
-        });
-        return c.json(updated, { status: 200 });
+        return c.json({ roles: await setUserRoles(userId, roleIds) }, 200);
     })
     .openapi(createRoute({
         method: "patch",
@@ -272,7 +194,8 @@ export const adminRouter = createRouter()
             404: errorResponse("The user has no password login"),
         },
     }), async (c) => {
-        const auth = await authorize(c.req.raw, ["admin"]);
+        const db = c.get("db");
+        const auth = c.get("auth");
         const { userId, pass } = c.req.valid("json");
 
         // Own password goes through the profile settings, which re-checks the current one.
@@ -280,17 +203,19 @@ export const adminRouter = createRouter()
             return c.json({ error: "use the profile settings to change your own password" }, 403);
         }
 
-        const identity = await prisma.identity.findFirst({
+        const identity = await db.identity.findFirst({
             where: { userId, provider: "password" },
         });
         if (!identity) {
             return c.json({ error: "the user has no password login" }, 404);
         }
 
-        await prisma.identity.update({
+        await db.identity.update({
             where: { id: identity.id },
             data: { secretHash: await bcrypt.hash(pass, 10) },
         });
+        await revokeSubjectSessions(userId);
+
         return c.json({ success: true }, 200);
     })
     .openapi(createRoute({
@@ -321,17 +246,23 @@ export const adminRouter = createRouter()
             404: errorResponse("User not found"),
         },
     }), async (c) => {
-        const auth = await authorize(c.req.raw, ["admin"]);
+        const db = c.get("db");
+        const auth = c.get("auth");
         const { userId, active } = c.req.valid("json");
 
         if (auth.type === "jwt" && auth.decoded.id === userId) {
             return c.json({ error: "you cannot disable yourself" }, 403);
         }
 
-        const { count } = await prisma.user.updateMany({ where: { id: userId }, data: { active } });
+        const { count } = await db.user.updateMany({ where: { id: userId }, data: { active } });
         if (count === 0) {
             return c.json({ error: "user not found" }, 404);
         }
+
+        if (!active) {
+            await revokeSubjectSessions(userId);
+        }
+
         return c.json({ success: true }, 200);
     })
     .openapi(createRoute({
@@ -352,18 +283,19 @@ export const adminRouter = createRouter()
             403: errorResponse("Forbidden"),
         },
     }), async (c) => {
-        try {
-            await authorize(c.req.raw, ["admin"]);
-        } catch (e) {
-            if (e instanceof ServerError) {
-                return c.json({ error: e.message }, e.status as 401 | 403);
-            }
-            return c.json({ error: "unauthorized" }, 401);
-        }
-
-        // The row itself holds no secret: those live on Identity, which is not included here.
-        const users = await prisma.user.findMany({
+        const db = c.get("db");
+        const users = await db.user.findMany({
             orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+            select: {
+                id: true,
+                email: true,
+                displayName: true,
+                avatarPath: true,
+                createdAt: true,
+                active: true,
+                activitySeenAt: true,
+                ...userRolesSelect,
+            },
         });
         return c.json({
             users: users.map(u => ({
@@ -399,15 +331,7 @@ export const adminRouter = createRouter()
             503: { description: "VCS provider not configured" },
         },
     }), async (c) => {
-        try {
-            await authorize(c.req.raw, ["admin"]);
-        } catch (e) {
-            if (e instanceof ServerError) {
-                return c.json({ error: e.message }, e.status as ContentfulStatusCode);
-            }
-            return c.json({ error: "unauthorized" }, { status: 401 });
-        }
-
+        const db = c.get("db");
         const { from: fromStr, to: toStr, refresh } = c.req.valid("json");
         const from = new Date(fromStr);
         const to = new Date(toStr);
@@ -424,7 +348,7 @@ export const adminRouter = createRouter()
         const repoName = provider.name;
         const days = listUTCDays(from, to);
 
-        const alreadyFetched = refresh ? new Set<number>() : await prisma.vCSFetchedRange.findMany({
+        const alreadyFetched = refresh ? new Set<number>() : await db.vCSFetchedRange.findMany({
             where: { repoName, date: { in: days } },
             select: { date: true },
         }).then(rows => new Set(rows.map(r => r.date.getTime())));
@@ -440,7 +364,7 @@ export const adminRouter = createRouter()
                 const dayEnd = new Date(day.getTime() + 86_400_000);
                 let changeSet;
                 try {
-                    changeSet = await provider.getChanges({ from: day, to: dayEnd });
+                    changeSet = await limitProviderCall(() => provider.getChanges({ from: day, to: dayEnd }));
                 } catch (err) {
                     return { day: day.toISOString(), fetched: 0, skipped: 0, failed: 1, errors: [String(err)] };
                 }
@@ -455,7 +379,7 @@ export const adminRouter = createRouter()
                     .map(r => String(r.reason));
 
                 if (errors.length === 0) {
-                    await prisma.vCSFetchedRange.upsert({
+                    await db.vCSFetchedRange.upsert({
                         where: { repoName_date: { repoName, date: day } },
                         create: { repoName, date: day },
                         update: { fetchedAt: new Date() },
@@ -498,7 +422,14 @@ export const adminRouter = createRouter()
     .route("/settings", settingsRouter)
     .route("/latest-release", latestReleaseRouter)
     .route("/processing-status", processingStatusRouter)
+    .route("/roles", rolesRouter)
     .route("/users/export", usersExportRouter)
     .route("/users/import", usersImportRouter)
     .route("/videos/export", videosExportRouter)
     .route("/videos/import", videosImportRouter);
+
+// Mounted ahead of the admin gate: bootstrap and maintenance's /status answer before any user exists.
+export const adminRouter = createRouter()
+    .route("/", bootstrapRouter)
+    .route("/maintenance", statusRouter)
+    .route("/", adminOnlyRouter);

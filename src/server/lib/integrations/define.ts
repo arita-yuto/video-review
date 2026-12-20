@@ -34,6 +34,8 @@ export type IntegrationDef<F extends Fields, R extends typeof TestResultSchema> 
     canTest: (config: ConfigOf<F>) => boolean;
     // Like Execute: connects with the values; only called once canTest passes.
     test: (config: ConfigOf<F>) => Promise<z.infer<R>>;
+    // What the connection dot runs in place of test, when test has an effect but the connection can still be checked without one.
+    probe?: (config: ConfigOf<F>) => Promise<boolean>;
 };
 
 export function defineIntegration<F extends Fields, R extends typeof TestResultSchema>(def: IntegrationDef<F, R>) {

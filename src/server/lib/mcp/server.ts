@@ -20,14 +20,14 @@ function apiClient(request: Request) {
 
     return {
         async get<T = unknown>(path: string, params?: Record<string, string | undefined>): Promise<T> {
-            const url = new URL(`/api/v1${path}`, "http://localhost");
+            const url = new URL(path, "http://localhost");
             for (const [key, value] of Object.entries(params ?? {})) {
                 if (value !== undefined) url.searchParams.set(key, value);
             }
 
             // Imported here because the app mounts this module's route.
-            const { app } = await import("@/server");
-            const res = await app.request(url.pathname + url.search, { headers });
+            const { api } = await import("@/server");
+            const res = await api(url.pathname + url.search, { headers });
             if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
             return res.json() as Promise<T>;
         },

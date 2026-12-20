@@ -1,9 +1,9 @@
-import { prisma } from "@/server/lib/db";
 import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { authorize, userIdOf } from "@/server/lib/token";
+import { userIdOf } from "@/server/lib/token";
 import { authorizeVideo } from "@/server/lib/videos/guest-access";
+import { visibleVideoIds } from "@/server/lib/videos/visible-videos";
 
 export const seenRouter = createRouter()
     .openapi(createRoute({
@@ -24,14 +24,19 @@ export const seenRouter = createRouter()
             403: errorResponse("Forbidden"),
         },
     }), async (c) => {
-        const userId = userIdOf(await authorize(c.req.raw, ["viewer", "admin"]));
+        const db = c.get("db");
+        const auth = c.get("auth");
+        const userId = userIdOf(auth);
 
-        const rows = await prisma.userVideoReadStatus.findMany({
+        const rows = await db.userVideoReadStatus.findMany({
             where: { userId, lastSeenRevision: { not: null } },
             select: { videoId: true, lastSeenRevision: true },
         });
 
-        return c.json({ seen: Object.fromEntries(rows.map((r) => [r.videoId, r.lastSeenRevision!])) }, 200);
+        const visible = await visibleVideoIds(auth, rows.map((r) => r.videoId), "team:use");
+        const seen = rows.filter((r) => visible.has(r.videoId));
+
+        return c.json({ seen: Object.fromEntries(seen.map((r) => [r.videoId, r.lastSeenRevision!])) }, 200);
     })
     .openapi(createRoute({
         method: "post",
@@ -64,22 +69,23 @@ export const seenRouter = createRouter()
             400: errorResponse("Invalid request body"),
         },
     }), async (c) => {
+        const db = c.get("db");
         const { videoId, revision } = c.req.valid("json");
-        const userId = userIdOf(await authorizeVideo(c.req.raw, ["viewer", "admin"], videoId));
+        const userId = userIdOf(await authorizeVideo(c.req.raw, "team:use", videoId));
 
-        const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
+        const user = await db.user.findUnique({ where: { id: userId }, select: { id: true } });
         if (!user) {
             return c.json({ ok: true }, 200);
         }
 
-        await prisma.userVideoReadStatus.upsert({
+        await db.userVideoReadStatus.upsert({
             where: { userId_videoId: { userId, videoId } },
             create: { userId, videoId, lastSeenRevision: revision },
             update: {},
         });
 
         // Only ever moves forward, so going back to an older revision keeps the newer one seen.
-        await prisma.userVideoReadStatus.updateMany({
+        await db.userVideoReadStatus.updateMany({
             where: { userId, videoId, OR: [{ lastSeenRevision: null }, { lastSeenRevision: { lt: revision } }] },
             data: { lastSeenRevision: revision },
         });

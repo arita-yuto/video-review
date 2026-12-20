@@ -9,22 +9,26 @@ const prismaMock = vi.hoisted(() => ({
 const authorizeMock = vi.hoisted(() => vi.fn());
 
 vi.mock("@/server/lib/db", () => ({ prisma: prismaMock }));
-vi.mock("@/server/lib/token", () => ({ authorize: authorizeMock }));
+vi.mock("@/server/lib/token", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/server/lib/token")>()),
+    authorize: authorizeMock,
+}));
 
-import { usersExportRouter } from "@/server/routes/admin/users-export";
+import { api } from "@/server";
+import { jwtCaller } from "@tests/mocks/authorize";
 
 describe("GET /users/export", () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        authorizeMock.mockResolvedValue({ type: "jwt", decoded: { id: "admin-1", role: "admin" } });
+        authorizeMock.mockResolvedValue(jwtCaller("admin", { id: "admin-1" }));
         prismaMock.user.findMany.mockResolvedValue([
-            { id: "user-1", displayName: "Kita", email: "kita@example.com", role: "admin", active: true },
-            { id: "user-2", displayName: "Yamada, Ryo", email: "ryo@example.com", role: "viewer", active: false },
+            { id: "user-1", displayName: "Kita", email: "kita@example.com", roles: [{ name: "admin" }], active: true },
+            { id: "user-2", displayName: "Yamada, Ryo", email: "ryo@example.com", roles: [{ name: "viewer" }], active: false },
         ]);
     });
 
     it("lists only password users, with the pass column left empty", async () => {
-        const res = await usersExportRouter.request("http://localhost/");
+        const res = await api("/admin/users/export");
 
         expect(res.status).toBe(200);
         const bytes = new Uint8Array(await res.arrayBuffer());

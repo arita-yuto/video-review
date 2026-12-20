@@ -13,7 +13,14 @@ const prismaMock = vi.hoisted(() => ({
 }));
 
 vi.mock("@/server/lib/db", () => ({ prisma: prismaMock }));
-vi.mock("@/server/lib/token", () => ({ signToken: vi.fn(async () => "token") }));
+vi.mock("@/server/lib/token", () => ({
+    signToken: vi.fn(async () => "token"),
+    tokenClaims: vi.fn(async (subject: object) => ({ ...subject, roles: [] })),
+}));
+vi.mock("@/server/lib/roles/find-roles", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/server/lib/roles/find-roles")>()),
+    findRoles: vi.fn(async () => []),
+}));
 
 import { loginOidcUser } from "@/server/lib/login/oidc";
 
@@ -29,12 +36,12 @@ describe("loginOidcUser", () => {
         prismaMock.user.create.mockImplementation(async ({ data }: { data: object }) => ({ ...USER, id: "user-new", ...data }));
     });
 
-    it("keeps the user whose identity has the sub, even with a new email, with the role the user list gives", async () => {
+    it("keeps the user whose identity has the sub, even with a new email", async () => {
         prismaMock.identity.findUnique.mockResolvedValue({ user: USER });
 
         const res = await loginOidcUser(OIDC_USER);
 
-        expect(res).toMatchObject({ id: "user-1", role: "admin", provider: "oidc" });
+        expect(res).toMatchObject({ id: "user-1", provider: "oidc" });
         expect(prismaMock.user.findUnique).not.toHaveBeenCalled();
         expect(prismaMock.user.create).not.toHaveBeenCalled();
     });

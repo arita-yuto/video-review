@@ -1,14 +1,11 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { prisma } from "@/server/lib/db";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
 import { authorize } from "@/server/lib/token";
-import { MAX_FOLDER_KEY_LENGTH } from "@/lib/folder-path";
-
-// Drops empty segments and the spaces around them, so "/a//b/" and "a / b" both mean "a/b".
-const folderKey = z.string().max(MAX_FOLDER_KEY_LENGTH)
-    .transform(s => s.split("/").map(part => part.trim()).filter(Boolean).join("/"))
-    .pipe(z.string().min(1));
+import { renameRoleFolders } from "@/server/lib/roles/role-definitions";
+import { ServerError } from "@/server/lib/server-error";
+import { assertGrantedInFolders, assertGrantedSubtrees, grantedFolders } from "@/server/lib/videos/role-scope";
+import { folderKeySchema as folderKey, folderMoveWrites, subtreeFolders } from "@/server/lib/videos/folders";
 
 const BodySchema = z.object({
     videos: z.array(z.object({ id: z.string().min(1), folderKey })).default([]),
@@ -24,6 +21,7 @@ export const moveRouter = createRouter()
         summary: "Move videos and folders",
         description: [
             "Moves videos to other folders and folders under other folders in one go: either everything moves or nothing does.",
+            "A folder a video leaves stays, empty; an empty folder moves like any other.",
             "A video inside a folder that is also being moved goes with its folder.",
             "Uploads that still send the old folder key create new videos.",
         ].join(" "),
@@ -49,7 +47,8 @@ export const moveRouter = createRouter()
             },
         },
     }), async (c) => {
-        await authorize(c.req.raw, ["admin"]);
+        const db = c.get("db");
+        const auth = await authorize(c.req.raw, "videos:manage");
         const body = c.req.valid("json");
 
         if (body.videos.length === 0 && body.folders.length === 0) {
@@ -72,11 +71,29 @@ export const moveRouter = createRouter()
         const folders = requested.filter(f => !requested.some(other => other.from !== f.from && isIn(f.from, other.from)));
         const leaving = (key: string) => folders.some(f => isIn(key, f.from));
 
+        assertGrantedSubtrees(auth.roles, "videos:manage", body.folders.flatMap(f => [f.from, f.to]));
+        assertGrantedInFolders(auth.roles, "videos:manage", body.videos.map(v => v.folderKey));
+
         // Deleted videos count too: they move with their folder like the rest.
-        const all = await prisma.video.findMany({ select: { id: true, folderKey: true, title: true } });
+        const all = await db.video.findMany({ select: { id: true, folderKey: true, title: true } });
         const byId = new Map(all.map(v => [v.id, v]));
 
-        if (body.videos.some(v => !byId.has(v.id)) || folders.some(f => !all.some(v => isIn(v.folderKey, f.from)))) {
+        const sources = body.videos.map(v => byId.get(v.id)?.folderKey);
+        const knownSources = sources.filter(source => source !== undefined);
+        const hasUnknownVideo = knownSources.length < sources.length;
+
+        // 403 as for a video outside the caller's folders, so the answer does not say whether the video exists.
+        if (hasUnknownVideo && grantedFolders(auth.roles, "videos:manage") !== null) {
+            throw new ServerError("forbidden", 403);
+        }
+
+        assertGrantedInFolders(auth.roles, "videos:manage", knownSources);
+
+        // A folder is there by its own row or by a video in it.
+        const folderPaths = await subtreeFolders(db, folders.map(f => f.from));
+        const exists = (folder: string) => [...folderPaths, ...all.map(v => v.folderKey)].some(key => isIn(key, folder));
+
+        if (hasUnknownVideo || folders.some(f => !exists(f.from))) {
             return c.json({ error: "a video or folder to move does not exist" }, 404);
         }
 
@@ -114,10 +131,15 @@ export const moveRouter = createRouter()
         }
 
         const moves = [...destination].filter(([id, to]) => byId.get(id)!.folderKey !== to);
-        await prisma.$transaction(moves.map(([id, to]) => prisma.video.update({
-            where: { id },
-            data: { folderKey: to },
-        })));
+        await db.$transaction([
+            ...moves.map(([id, to]) => db.video.update({
+                where: { id },
+                data: { folderKey: to },
+            })),
+            ...folderMoveWrites(db, folders, folderPaths),
+        ]);
+
+        await renameRoleFolders(folders);
 
         return c.json({ moved: moves.length }, 200);
     });

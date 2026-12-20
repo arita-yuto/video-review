@@ -1,22 +1,23 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/server/lib/token", () => {
-    return {
-        verifyToken: vi.fn(),
-    };
-});
+vi.mock("@/server/lib/token", async (importOriginal) => ({
+    ...await importOriginal<typeof import("@/server/lib/token")>(),
+    verifyOrRenewToken: vi.fn(),
+}));
 
-import { verifyRouter } from "@/server/routes/auth/verify";
-import { verifyToken } from "@/server/lib/token";
+import { api } from "@/server";
+import { verifyOrRenewToken } from "@/server/lib/token";
+import { builtInRoleId } from "@tests/mocks/authorize";
 
 describe("verifyRouter", () => {
     it("returns 200 when token is valid", async () => {
-        vi.mocked(verifyToken).mockResolvedValueOnce({
+        const adminRoleId = await builtInRoleId("admin");
+        vi.mocked(verifyOrRenewToken).mockResolvedValueOnce({
             userId: "test-user-id",
-            role: "admin",
+            roles: [adminRoleId],
         } as any);
 
-        const res = await verifyRouter.request("http://localhost/", {
+        const res = await api("/auth/verify", {
             method: "POST",
             headers: {
                 "content-type": "application/json",
@@ -29,13 +30,14 @@ describe("verifyRouter", () => {
             valid: true,
             decoded: {
                 userId: "test-user-id",
-                role: "admin",
+                permissions: ["videos:review", "team:use", "videos:manage", "comments:manage", "super:admin"],
+                roles: [{ id: adminRoleId, name: "admin" }],
             },
         });
     });
 
     it("returns 400 when token is missing", async () => {
-        const res = await verifyRouter.request("http://localhost/", {
+        const res = await api("/auth/verify", {
             method: "POST",
             headers: {
                 "content-type": "application/json",

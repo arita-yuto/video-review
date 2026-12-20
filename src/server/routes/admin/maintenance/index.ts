@@ -1,11 +1,8 @@
 import { PrismaTypes } from "@/lib/db-types";
-import { prisma } from "@/server/lib/db";
 import { VideoReviewStorage } from "@/server/lib/storage";
-import { authorize, getSecret, getApiSecretHash, invalidateSecret, isInitialized, Secrets } from "@/server/lib/token";
-import { ServerError } from "@/server/lib/server-error";
+import { getApiSecretHash, invalidateSecret, Secrets } from "@/server/lib/token";
 import { createRoute } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
-import { ContentfulStatusCode } from "hono/utils/http-status";
 import { z } from "zod";
 import { hash, randomBytes } from "crypto";
 import { getResolutionPresets } from "@/server/lib/integrations/general";
@@ -52,15 +49,7 @@ export const maintenanceRouter = createRouter()
             }
         },
     }), async (c) => {
-        try {
-            await authorize(c.req.raw, ["admin"]);
-        } catch (e) {
-            if (e instanceof ServerError) {
-                return c.json({ error: e.message }, e.status as ContentfulStatusCode);
-            }
-            return c.json({ error: "unauthorized" }, { status: 401 });
-        }
-
+        const db = c.get("db");
         const body = c.req.valid("json");
         const { videoId, deleted } = body;
 
@@ -68,7 +57,7 @@ export const maintenanceRouter = createRouter()
             return c.json({ error: "missing required fields" }, 400);
         }
 
-        const video = await prisma.video.findUnique({
+        const video = await db.video.findUnique({
             where: { id: videoId },
         });
 
@@ -76,7 +65,7 @@ export const maintenanceRouter = createRouter()
             return c.json({ error: "video not found" }, 404);
         }
 
-        await prisma.video.update({
+        await db.video.update({
             where: { id: videoId },
             data: { deleted },
         });
@@ -109,15 +98,7 @@ export const maintenanceRouter = createRouter()
             }
         },
     }), async (c) => {
-        try {
-            await authorize(c.req.raw, ["admin"]);
-        } catch (e) {
-            if (e instanceof ServerError) {
-                return c.json({ error: e.message }, e.status as ContentfulStatusCode);
-            }
-            return c.json({ error: "unauthorized" }, { status: 401 });
-        }
-
+        const db = c.get("db");
         const body = c.req.valid("json");
         const { videoId, revision } = body;
 
@@ -129,7 +110,7 @@ export const maintenanceRouter = createRouter()
             videoId_revision: { videoId, revision },
         }
 
-        const videoRevision = await prisma.videoRevision.findUnique({
+        const videoRevision = await db.videoRevision.findUnique({
             where: whereVideoRevision,
         });
 
@@ -137,10 +118,10 @@ export const maintenanceRouter = createRouter()
             return c.json({ error: "video not found" }, 404);
         }
 
-        await prisma.$transaction(async (tx) => {
+        await db.$transaction(async (tx) => {
             // Concurrent purges on the same video would each miss the other's revision and
             // write a wrong pointer below.
-            // eslint-disable-next-line no-restricted-syntax -- Prisma has no row lock (FOR UPDATE)
+            // eslint-disable-next-line no-restricted-syntax, local/raw-sql-visibility -- Prisma has no row lock (FOR UPDATE); admin only, and the lock returns no row to the caller
             await tx.$executeRaw`SELECT id FROM "Video" WHERE id = ${videoId} FOR UPDATE`;
 
             await tx.videoRevision.update({
@@ -221,11 +202,10 @@ export const maintenanceRouter = createRouter()
             404: errorResponse("Video not found"),
         },
     }), async (c) => {
-        await authorize(c.req.raw, ["admin"]);
-
+        const db = c.get("db");
         const { videoId } = c.req.valid("json");
 
-        const video = await prisma.video.findUnique({
+        const video = await db.video.findUnique({
             where: { id: videoId },
             select: { deleted: true },
         });
@@ -235,7 +215,7 @@ export const maintenanceRouter = createRouter()
         }
 
         // A revision without a job is skipped: the worker takes it as a new upload.
-        const jobs = await prisma.videoProcessingJob.findMany({
+        const jobs = await db.videoProcessingJob.findMany({
             where: { videoRevision: { videoId, deleted: false } },
             select: {
                 id: true,
@@ -247,7 +227,7 @@ export const maintenanceRouter = createRouter()
         });
 
         // A running step is left alone, so the worker on it is not joined by a second encode.
-        const updated = await prisma.videoProcessingStep.updateMany({
+        const updated = await db.videoProcessingStep.updateMany({
             where: {
                 jobId: { in: jobs.map((job) => job.id) },
                 kind: ProcessingStepKind.downscaled,
@@ -257,7 +237,7 @@ export const maintenanceRouter = createRouter()
         });
 
         // Jobs that had not succeeded when steps were introduced have no downscaled row.
-        const created = await prisma.videoProcessingStep.createMany({
+        const created = await db.videoProcessingStep.createMany({
             data: jobs
                 .filter((job) => job.steps.length === 0)
                 .map((job) => ({ jobId: job.id, kind: ProcessingStepKind.downscaled, status: JobStatus.pending })),
@@ -284,18 +264,10 @@ export const maintenanceRouter = createRouter()
             500: errorResponse("Auth configuration is missing"),
         },
     }), async (c) => {
-        try {
-            await authorize(c.req.raw, ["admin"]);
-        } catch (e) {
-            if (e instanceof ServerError) {
-                return c.json({ error: e.message }, e.status as 401 | 403 | 500);
-            }
-            return c.json({ error: "unauthorized" }, 401);
-        }
-
+        const db = c.get("db");
         const apiToken = randomBytes(32).toString("hex");
         const tokenHash = hash("sha256", apiToken);
-        await prisma.systemSecret.upsert({
+        await db.systemSecret.upsert({
             where: { key: "API_TOKEN" },
             update: { valueHash: tokenHash },
             create: { key: "API_TOKEN", valueHash: tokenHash },
@@ -321,47 +293,6 @@ export const maintenanceRouter = createRouter()
             403: errorResponse("Forbidden"),
         },
     }), async (c) => {
-        try {
-            await authorize(c.req.raw, ["admin"]);
-        } catch (e) {
-            if (e instanceof ServerError) {
-                return c.json({ error: e.message }, e.status as 401 | 403);
-            }
-            return c.json({ error: "unauthorized" }, 401);
-        }
-
         const configured = (await getApiSecretHash()) !== undefined;
         return c.json({ configured }, 200);
-    })
-    .openapi(createRoute({
-        method: "get",
-        summary: "check status",
-        path: "/status",
-        responses: {
-            200: {
-                description: "check initialized",
-                content: {
-                    "application/json": {
-                        schema: z.object({
-                            hasAdmin: z.boolean(),
-                            hasJwt: z.boolean(),
-                            initialized: z.boolean(),
-                        }),
-                    },
-                },
-            },
-            500: errorResponse("Unknown error"),
-        },
-    }), async (c) => {
-        try {
-            const hasAdmin = await prisma.user.count({ where: { role: "admin" } }) > 0;
-            const hasJwt = await getSecret(Secrets.JWT) !== undefined;
-            return c.json({
-                hasAdmin,
-                hasJwt,
-                initialized: await isInitialized(),
-            }, 200);
-        } catch (e) {
-            return c.json({ error: e instanceof ServerError ? e.message : "unknown error" }, 500);
-        }
     });

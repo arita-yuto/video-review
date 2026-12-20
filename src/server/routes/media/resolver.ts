@@ -25,7 +25,7 @@ export const resolverRouter = createRouter()
         },
     }), async (c) => {
         const key = c.req.param("path");
-        await authorizeStorageKey(c.req.raw, ["guest", "viewer", "admin"], key);
+        await authorizeStorageKey(c.req.raw, "videos:review", key);
 
         try {
             const url = await VideoReviewStorage.fallbackURL(key);

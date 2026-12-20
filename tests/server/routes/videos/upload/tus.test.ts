@@ -12,13 +12,17 @@ const root = path.join(os.tmpdir(), `videoreview-tus-route-${randomUUID()}`);
 fs.mkdirSync(root, { recursive: true });
 const driver = new LocalDriver(root);
 
-vi.mock("@/server/lib/token", () => ({ authorize: vi.fn() }));
+vi.mock("@/server/lib/token", async (importOriginal) => ({
+    ...await importOriginal<typeof import("@/server/lib/token")>(),
+    authorize: vi.fn(),
+}));
 vi.mock("@/server/lib/storage", () => ({
     VideoReviewStorage: { getDriver: () => driver },
 }));
 
 import { authorize } from "@/server/lib/token";
-import { tusRouter } from "@/server/routes/videos/upload/tus";
+import { app } from "@/server";
+import { apiTokenCaller } from "@tests/mocks/authorize";
 import { TUS_PATH } from "@/server/lib/storage/tus/server";
 
 const payload = Buffer.from(Array.from({ length: 250_000 }, (_, i) => i % 251));
@@ -38,7 +42,7 @@ async function createSession() {
 }
 
 function create(sessionId: string, size: number) {
-    return tusRouter.request(`http://localhost${TUS_PATH}`, {
+    return app.request(`http://localhost${TUS_PATH}`, {
         method: "POST",
         headers: {
             "Tus-Resumable": "1.0.0",
@@ -49,7 +53,7 @@ function create(sessionId: string, size: number) {
 }
 
 beforeEach(() => {
-    vi.mocked(authorize).mockResolvedValue({ type: "api-token", role: "admin" } as never);
+    vi.mocked(authorize).mockResolvedValue(apiTokenCaller);
 });
 
 afterAll(async () => {
@@ -67,7 +71,7 @@ describe("videos upload tusRouter", () => {
         const location = created.headers.get("location")!;
         let offset = 0;
         while (offset < payload.length) {
-            const res = await tusRouter.request(location, {
+            const res = await app.request(location, {
                 method: "PATCH",
                 headers: {
                     "Tus-Resumable": "1.0.0",
@@ -88,7 +92,7 @@ describe("videos upload tusRouter", () => {
         const session = await createSession();
         const location = (await create(session.id, payload.length)).headers.get("location")!;
 
-        const res = await tusRouter.request(location, {
+        const res = await app.request(location, {
             method: "PATCH",
             headers: {
                 "Tus-Resumable": "1.0.0",
@@ -110,7 +114,7 @@ describe("videos upload tusRouter", () => {
     });
 
     it("answers 404 for an upload that does not exist, instead of a server error", async () => {
-        const res = await tusRouter.request(`http://localhost${TUS_PATH}/videos/nothing/here.mp4`, {
+        const res = await app.request(`http://localhost${TUS_PATH}/videos/nothing/here.mp4`, {
             method: "HEAD",
             headers: { "Tus-Resumable": "1.0.0" },
         });
@@ -122,7 +126,7 @@ describe("videos upload tusRouter", () => {
         const session = await createSession();
         const location = (await create(session.id, payload.length)).headers.get("location")!;
 
-        await tusRouter.request(location, {
+        await app.request(location, {
             method: "PATCH",
             headers: {
                 "Tus-Resumable": "1.0.0",
@@ -132,7 +136,7 @@ describe("videos upload tusRouter", () => {
             body: payload,
         });
 
-        const head = await tusRouter.request(location, {
+        const head = await app.request(location, {
             method: "HEAD",
             headers: { "Tus-Resumable": "1.0.0" },
         });
@@ -147,7 +151,7 @@ describe("videos upload tusRouter", () => {
 
         vi.mocked(authorize).mockRejectedValue(new ServerError("invalid token", 401));
 
-        const res = await tusRouter.request(location, {
+        const res = await app.request(location, {
             method: "PATCH",
             headers: {
                 "Tus-Resumable": "1.0.0",

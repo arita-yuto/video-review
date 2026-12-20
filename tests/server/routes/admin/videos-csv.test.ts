@@ -1,11 +1,10 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/server/lib/db";
-import { videosExportRouter } from "@/server/routes/admin/videos-export";
-import { videosImportRouter } from "@/server/routes/admin/videos-import";
+import { api } from "@/server";
 
 vi.mock("@/server/lib/token", async (importOriginal) => {
-    const { withAuthorizePass } = await import("../../../mocks/authorize");
+    const { withAuthorizePass } = await import("@tests/mocks/authorize");
     return withAuthorizePass(await importOriginal<typeof import("@/server/lib/token")>());
 });
 
@@ -20,11 +19,11 @@ async function createVideo(folderKey: string, title: string) {
 }
 
 async function exportCsv() {
-    return (await videosExportRouter.request("http://localhost/")).text();
+    return (await api("/admin/videos/export")).text();
 }
 
 function importCsv(csv: string) {
-    return videosImportRouter.request("http://localhost/", {
+    return api("/admin/videos/import", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ csv }),
@@ -34,6 +33,7 @@ function importCsv(csv: string) {
 describe("video CSV export and import (DB)", () => {
     afterAll(async () => {
         await prisma.video.deleteMany({ where: { id: { in: createdVideoIds } } });
+        await prisma.folder.deleteMany({ where: { path: { contains: unique } } });
     });
 
     it("changes nothing when the exported file is imported as it is", async () => {

@@ -2,17 +2,22 @@ import { createRoute, z } from "@hono/zod-openapi";
 import { getCookie } from "hono/cookie";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { AUTH_COOKIE, verifyToken } from "@/server/lib/token";
+import { AUTH_COOKIE, renewedTokenOf, tokenRoles, verifyOrRenewToken } from "@/server/lib/token";
 import { prisma } from "@/server/lib/db";
+import { roleAccess } from "@/server/lib/videos/role-scope";
 import { ServerError } from "@/server/lib/server-error";
-import { ROLES } from "@/lib/role";
+import { PERMISSIONS } from "@/lib/role";
 import { LOGIN_TYPES } from "@/lib/auth-types";
 
 const ClaimsSchema = z.object({
     id: z.string(),
     displayName: z.string(),
-    role: z.enum(ROLES),
     provider: z.enum(LOGIN_TYPES),
+});
+
+const AccessSchema = z.object({
+    permissions: z.array(z.enum(PERMISSIONS)),
+    roles: z.array(z.object({ id: z.string(), name: z.string() })),
 });
 
 // After a sign-in that ends in a redirect the browser only holds the cookie, while the app keeps its
@@ -27,7 +32,7 @@ export const sessionRouter = createRouter()
                 description: "The same fields a login returns",
                 content: {
                     "application/json": {
-                        schema: ClaimsSchema.extend({ token: z.string(), email: z.string().nullable() }),
+                        schema: ClaimsSchema.extend(AccessSchema.shape).extend({ token: z.string(), email: z.string().nullable() }),
                     },
                 },
             },
@@ -39,17 +44,18 @@ export const sessionRouter = createRouter()
             throw new ServerError("not logged in", 401);
         }
 
-        let claims: z.infer<typeof ClaimsSchema>;
-        try {
-            claims = ClaimsSchema.parse(await verifyToken(token));
-        } catch (e) {
-            // A missing signing secret is the server's fault; a bad or expired token is a 401.
-            if (e instanceof ServerError) {
-                throw e;
-            }
+        const decoded = await verifyOrRenewToken(c.req.raw, token);
+        const parsed = ClaimsSchema.safeParse(decoded);
+        if (!parsed.success) {
             throw new ServerError("not logged in", 401);
         }
+        const claims = parsed.data;
 
         const user = await prisma.user.findUnique({ where: { id: claims.id }, select: { email: true } });
-        return c.json({ ...claims, token, email: user?.email ?? null }, 200);
+        return c.json({
+            ...claims,
+            ...roleAccess(await tokenRoles(decoded)),
+            token: renewedTokenOf(c.req.raw) ?? token,
+            email: user?.email ?? null,
+        }, 200);
     });

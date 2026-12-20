@@ -1,12 +1,11 @@
 import { afterAll, beforeAll, afterEach, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
-import { OpenAPIHono as Hono } from "@hono/zod-openapi";
 import { prisma } from "@/server/lib/db";
-import { videoByIdRouter } from "@/server/routes/videos/[id]";
+import { api } from "@/server";
 import { startOfUTCDay } from "@/server/lib/vcs/cache";
 
 vi.mock("@/server/lib/token", async (importOriginal) => {
-    const { withAuthorizePass } = await import("../../../mocks/authorize");
+    const { withAuthorizePass } = await import("@tests/mocks/authorize");
     return withAuthorizePass(await importOriginal<typeof import("@/server/lib/token")>());
 });
 
@@ -59,9 +58,6 @@ async function createTestVideo(opts: { vcsWatchPaths?: string[] } = {}) {
 // ---------------------------------------------------------------------------
 
 describe("GET /videos/:id/vcs-changes", () => {
-    const app = new Hono();
-    app.route("/videos/:id", videoByIdRouter);
-
     let videoId = "";
     let rev1Id  = "";
     let rev2Id  = "";
@@ -170,7 +166,7 @@ describe("GET /videos/:id/vcs-changes", () => {
             vi.stubEnv("VIDEO_REVIEW_VCS_GITHUB_REPO", "repo");
             vi.stubEnv("VIDEO_REVIEW_VCS_GITHUB_TOKEN", "test-token");
 
-            const res = await app.request(`http://localhost/videos/${videoId}/vcs-changes?to=${rev2Id}&from=${rev1Id}`);
+            const res = await api(`/videos/${videoId}/vcs-changes?to=${rev2Id}&from=${rev1Id}`);
             expect(res.status).toBe(200);
 
             const body = await res.json() as {
@@ -187,7 +183,7 @@ describe("GET /videos/:id/vcs-changes", () => {
         });
 
         it("serves cached changes with only 'to' when the revision was fetched before", async () => {
-            const res = await app.request(`http://localhost/videos/${videoId}/vcs-changes?to=${rev2Id}`);
+            const res = await api(`/videos/${videoId}/vcs-changes?to=${rev2Id}`);
             expect(res.status).toBe(200);
 
             const body = await res.json() as { pullRequests: { title: string }[]; fromCache: boolean };
@@ -196,7 +192,7 @@ describe("GET /videos/:id/vcs-changes", () => {
         });
 
         it("returns 400 with only 'to' when nothing is cached for that revision", async () => {
-            const res = await app.request(`http://localhost/videos/${videoId}/vcs-changes?to=${rev1Id}`);
+            const res = await api(`/videos/${videoId}/vcs-changes?to=${rev1Id}`);
             expect(res.status).toBe(400);
         });
 
@@ -206,7 +202,7 @@ describe("GET /videos/:id/vcs-changes", () => {
             vi.stubEnv("VIDEO_REVIEW_VCS_GITHUB_REPO", "repo");
             vi.stubEnv("VIDEO_REVIEW_VCS_GITHUB_TOKEN", "test-token");
 
-            const res = await app.request(`http://localhost/videos/${randomUUID()}/vcs-changes`);
+            const res = await api(`/videos/${randomUUID()}/vcs-changes`);
             expect(res.status).toBe(404);
         });
     });

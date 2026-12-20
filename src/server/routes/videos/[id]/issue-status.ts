@@ -1,9 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
-import { prisma } from "@/server/lib/db";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { authorizeVideo } from "@/server/lib/videos/guest-access";
-import { roleOf } from "@/server/lib/token";
+import { rolesGrantInFolder } from "@/server/lib/videos/role-scope";
 import { issueTracker } from "@/server/lib/issue-tracker";
 import { IssueSchema, type Issue } from "@/lib/issue-types";
 
@@ -22,12 +20,14 @@ export const issueStatusRouter = createRouter()
             403: errorResponse("Forbidden"),
         },
     }), async (c) => {
+        const db = c.get("db");
         const videoId = c.req.param("id") as string;
-        const auth = await authorizeVideo(c.req.raw, ["guest", "viewer", "admin"], videoId);
-        // A guest sees the status icon but not the title, which may have been written in the tracker for the team only.
-        const guest = roleOf(auth) === "guest";
+        const auth = c.get("auth");
+        const video = await db.video.findUnique({ where: { id: videoId }, select: { folderKey: true } });
+        // Without team:use on the video's folder the caller gets the status but not the title, which may be written for the team only.
+        const hidesTitle = !video || !rolesGrantInFolder(auth.roles, "team:use", video.folderKey);
 
-        const linked = await prisma.videoComment.findMany({
+        const linked = await db.videoComment.findMany({
             where: { videoId, deleted: false, issueId: { not: null } },
             select: { issueId: true },
             distinct: ["issueId"],
@@ -44,7 +44,7 @@ export const issueStatusRouter = createRouter()
         await Promise.all(keys.map(async (key) => {
             const issue = await tracker.getIssue(key).catch(() => null);
             if (issue) {
-                issues[key] = guest ? { ...issue, summary: "" } : issue;
+                issues[key] = hidesTitle ? { ...issue, summary: "" } : issue;
             }
         }));
 

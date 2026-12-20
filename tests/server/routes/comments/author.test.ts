@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const prismaMock = vi.hoisted(() => ({
+    // A guest's scoped client is this same mock.
+    $extends() {
+        return this;
+    },
     videoComment: {
         findUnique: vi.fn(),
         update: vi.fn(),
@@ -22,18 +26,13 @@ vi.mock("@/server/lib/token", async (importOriginal) => ({
 }));
 vi.mock("@/server/lib/storage", () => ({ VideoReviewStorage: { deleteObject: vi.fn(async () => true) } }));
 
-import { OpenAPIHono } from "@hono/zod-openapi";
-import { handleServerError } from "@/server/lib/server-error";
-import { commentsRouter } from "@/server/routes/comments";
+import { api } from "@/server";
+import { jwtCaller } from "@tests/mocks/authorize";
 
-// The 403 is a thrown ServerError, which the app's error handler turns into a response.
-const app = new OpenAPIHono().route("/", commentsRouter);
-app.onError(handleServerError);
-
-const viewer = (id: string) => ({ type: "jwt" as const, decoded: { id, role: "viewer" } });
+const viewer = (id: string) => jwtCaller("viewer", { id });
 
 function patch(body: object) {
-    return app.request("http://localhost/", {
+    return api("/comments", {
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ id: "comment-1", ...body }),
@@ -67,9 +66,9 @@ describe("comment author", () => {
     });
 
     it("records the caller as the author of a new comment", async () => {
-        authorizeMock.mockResolvedValue({ type: "jwt", decoded: { id: "guest-1", role: "guest" } });
+        authorizeMock.mockResolvedValue(jwtCaller("guest", { id: "guest-1", provider: "guest" }));
 
-        const res = await app.request("http://localhost/", {
+        const res = await api("/comments", {
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ videoId: "video-1", videoRevNum: 1, userName: "visitor", userEmail: "", comment: "hi", time: 1 }),

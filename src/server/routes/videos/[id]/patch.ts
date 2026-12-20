@@ -1,7 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
-import { prisma } from "@/server/lib/db";
-import { authorize } from "@/server/lib/token";
+import { authorize, type AuthIdentity } from "@/server/lib/token";
+import { assertGrantedInFolders } from "@/server/lib/videos/role-scope";
 import { ServerError } from "@/server/lib/server-error";
 import { ContentfulStatusCode } from "hono/utils/http-status";
 
@@ -35,12 +35,15 @@ export const patchVideoRouter = createRouter()
             200: { description: "Video updated" },
             400: { description: "Bad request" },
             401: { description: "Unauthorized" },
+            403: { description: "Forbidden" },
             404: { description: "Video not found" },
             409: { description: "Another video already has this title in this folder" },
         },
     }), async (c) => {
+        const db = c.get("db");
+        let auth: AuthIdentity;
         try {
-            await authorize(c.req.raw, ["admin"]);
+            auth = await authorize(c.req.raw, "videos:manage");
         } catch (e) {
             if (e instanceof ServerError) {
                 return c.json({ error: e.message }, e.status as ContentfulStatusCode);
@@ -55,22 +58,25 @@ export const patchVideoRouter = createRouter()
             return c.json({ error: "no fields to update" }, { status: 400 });
         }
 
-        const video = await prisma.video.findUnique({ where: { id: videoId } });
+        const video = await db.video.findUnique({ where: { id: videoId } });
         if (!video) {
             return c.json({ error: "Video not found" }, { status: 404 });
         }
 
         const title = body.title ?? video.title;
         const folderKey = body.folderKey ?? video.folderKey;
+
+        assertGrantedInFolders(auth.roles, "videos:manage", [video.folderKey, folderKey]);
+
         // Uploads find their video by title and folder, so two videos may not share the pair.
         if (title !== video.title || folderKey !== video.folderKey) {
-            const taken = await prisma.video.findFirst({ where: { title, folderKey, id: { not: videoId } }, select: { id: true } });
+            const taken = await db.video.findFirst({ where: { title, folderKey, id: { not: videoId } }, select: { id: true } });
             if (taken) {
                 return c.json({ error: "another video already has this title in this folder" }, { status: 409 });
             }
         }
 
-        const updated = await prisma.video.update({
+        const updated = await db.video.update({
             where: { id: videoId },
             data: {
                 ...(body.vcsWatchPaths !== undefined && { vcsWatchPaths: body.vcsWatchPaths }),

@@ -12,16 +12,20 @@ const prismaMock = vi.hoisted(() => ({
 }));
 
 vi.mock("@/server/lib/db", () => ({ prisma: prismaMock }));
-vi.mock("@/server/lib/token", async (importOriginal) => ({
-    ...(await importOriginal<typeof import("@/server/lib/token")>()),
-    authorize: vi.fn(async () => ({ type: "jwt", decoded: { id: "u", role: "viewer" } })),
-}));
+vi.mock("@/server/lib/token", async (importOriginal) => {
+    const { jwtCaller } = await import("@tests/mocks/authorize");
+
+    return {
+        ...(await importOriginal<typeof import("@/server/lib/token")>()),
+        authorize: vi.fn(async () => jwtCaller("viewer", { id: "u" })),
+    };
+});
 vi.mock("@/server/lib/storage", () => ({ VideoReviewStorage: { deleteObject: deleteObjectMock } }));
 
-import { commentsRouter } from "@/server/routes/comments";
+import { api } from "@/server";
 
 function patch(body: object) {
-    return commentsRouter.request("http://localhost/", {
+    return api("/comments", {
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ id: "comment-1", ...body }),

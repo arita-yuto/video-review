@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { OpenAPIHono } from "@hono/zod-openapi";
 
 // Both tables live in memory, and the real settings modules and encryption run against them.
 const db = vi.hoisted(() => ({
@@ -19,12 +18,28 @@ const envMock = vi.hoisted(() => ({
 
 const authorizeMock = vi.hoisted(() => vi.fn());
 const sendMailMock = vi.hoisted(() => vi.fn(async () => ({})));
+const slackMock = vi.hoisted(() => ({
+    authTest: vi.fn(),
+    getUploadURLExternal: vi.fn(),
+    postMessage: vi.fn(),
+    completeUploadExternal: vi.fn(),
+}));
 
 type Where = { where: { key: string } };
 
 vi.mock("@/server/lib/env", () => ({ env: envMock }));
-vi.mock("@/server/lib/token", () => ({ authorize: authorizeMock }));
+vi.mock("@/server/lib/token", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/server/lib/token")>()),
+    authorize: authorizeMock,
+}));
 vi.mock("nodemailer", () => ({ default: { createTransport: () => ({ sendMail: sendMailMock }) } }));
+vi.mock("@slack/web-api", () => ({
+    WebClient: class {
+        auth = { test: slackMock.authTest };
+        files = { getUploadURLExternal: slackMock.getUploadURLExternal, completeUploadExternal: slackMock.completeUploadExternal };
+        chat = { postMessage: slackMock.postMessage };
+    },
+}));
 vi.mock("@/server/lib/db", () => ({
     prisma: {
         systemSetting: {
@@ -53,13 +68,13 @@ vi.mock("@/server/lib/db", () => ({
 
 const TOKEN = "jira-token-abc123";
 
-let app: OpenAPIHono;
+let api: typeof import("@/server").api;
 let ServerError: typeof import("@/server/lib/server-error").ServerError;
 let workDir: string;
 let getJiraConfig: typeof import("@/server/lib/integrations/jira").getJiraConfig;
 
 function testAndSave(body: object, name = "jira") {
-    return app.request(`/settings/${name}/test-and-save`, {
+    return api(`/admin/settings/${name}/test-and-save`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
@@ -67,7 +82,7 @@ function testAndSave(body: object, name = "jira") {
 }
 
 function put(body: object) {
-    return app.request("/settings/jira", {
+    return api("/admin/settings/jira", {
         method: "PUT",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
@@ -80,7 +95,6 @@ describe("admin integration settings", () => {
         db.settings.clear();
         db.secrets.clear();
         envMock.JIRA_API_TOKEN = undefined;
-        authorizeMock.mockReset().mockResolvedValue({ type: "jwt" });
 
         // The encryption key file is created under the working directory, so point that at a scratch folder.
         workDir = fs.mkdtempSync(path.join(os.tmpdir(), "jira-settings-"));
@@ -88,13 +102,14 @@ describe("admin integration settings", () => {
 
         // Re-imported per test so the settings caches and the key file path start fresh.
         vi.resetModules();
-        const { settingsRouter } = await import("@/server/routes/admin/settings");
+        ({ api } = await import("@/server"));
+
+        const { apiTokenCaller } = await import("@tests/mocks/authorize");
+        authorizeMock.mockReset().mockResolvedValue(apiTokenCaller);
         // Taken from the same fresh module graph, so the error handler recognises the errors the routes throw.
         const serverError = await import("@/server/lib/server-error");
         ServerError = serverError.ServerError;
         ({ getJiraConfig } = await import("@/server/lib/integrations/jira"));
-        app = new OpenAPIHono().route("/settings", settingsRouter);
-        app.onError(serverError.handleServerError);
     });
 
     afterEach(() => {
@@ -106,7 +121,7 @@ describe("admin integration settings", () => {
     it("never sends the saved token back", async () => {
         await put({ token: TOKEN });
 
-        const res = await app.request("/settings/jira");
+        const res = await api("/admin/settings/jira");
 
         expect(res.status).toBe(200);
         const body = await res.text();
@@ -144,7 +159,7 @@ describe("admin integration settings", () => {
         envMock.JIRA_API_TOKEN = "env-token";
         await put({ baseUrl: "https://saved.example.com", token: TOKEN, project: "VR" });
 
-        const res = await app.request("/settings/jira", { method: "DELETE" });
+        const res = await api("/admin/settings/jira", { method: "DELETE" });
 
         expect(res.status).toBe(200);
         expect(await getJiraConfig()).toMatchObject({ baseUrl: "https://saved.example.com", token: undefined, project: "VR" });
@@ -153,7 +168,7 @@ describe("admin integration settings", () => {
     it("refuses anyone but an admin", async () => {
         authorizeMock.mockRejectedValue(new ServerError("forbidden", 403));
 
-        expect((await app.request("/settings/jira")).status).toBe(403);
+        expect((await api("/admin/settings/jira")).status).toBe(403);
         expect((await put({ token: TOKEN })).status).toBe(403);
         expect(db.secrets.size).toBe(0);
     });
@@ -188,7 +203,7 @@ describe("admin integration settings", () => {
     });
 
     it("sends the email test to the entered address, then saves", async () => {
-        const res = await app.request("/settings/email/test-and-save", {
+        const res = await api("/admin/settings/email/test-and-save", {
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ enable: "true", host: "relay.example", port: "25", from: "noreply@example.com", testTo: "admin@example.com" }),
@@ -197,6 +212,67 @@ describe("admin integration settings", () => {
         expect((await res.json()).result.ok).toBe(true);
         expect(sendMailMock).toHaveBeenCalledWith(expect.objectContaining({ to: "admin@example.com", from: "noreply@example.com" }));
         expect(db.settings.get("email.host")).toBe("relay.example");
+    });
+
+    describe("slack", () => {
+        const SLACK_TOKEN = "xoxb-test-token";
+
+        beforeEach(() => {
+            slackMock.authTest.mockReset().mockResolvedValue({ ok: true, team: "studio" });
+            slackMock.getUploadURLExternal.mockReset().mockResolvedValue({ ok: true, upload_url: "https://files.slack.example/upload", file_id: "F1" });
+            slackMock.postMessage.mockReset().mockResolvedValue({ ok: true, ts: "1700000000.000100", channel: "C123" });
+            slackMock.completeUploadExternal.mockReset().mockResolvedValue({ ok: true });
+            vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200 })));
+        });
+
+        it("posts a test message with a file to the entered channel, then saves", async () => {
+            const res = await testAndSave({ token: SLACK_TOKEN, channel: "C123" }, "slack");
+
+            expect((await res.json()).result).toEqual({ ok: true, team: "studio" });
+            expect(slackMock.postMessage).toHaveBeenCalledWith(expect.objectContaining({ channel: "C123" }));
+            expect(slackMock.completeUploadExternal).toHaveBeenCalledWith(expect.objectContaining({ channel_id: "C123" }));
+            expect(db.settings.get("slack.channel")).toBe("C123");
+            expect(db.secrets.get("slack.token")).toBeDefined();
+        });
+
+        it("saves nothing when the channel refuses the post, and says what to do", async () => {
+            slackMock.postMessage.mockRejectedValue(Object.assign(new Error("not_in_channel"), { data: { error: "not_in_channel" } }));
+
+            const res = await testAndSave({ token: SLACK_TOKEN, channel: "C123" }, "slack");
+
+            const { result } = await res.json();
+            expect(result.ok).toBe(false);
+            expect(result.error).toContain("invite the Slack app to the channel");
+            expect(db.settings.size).toBe(0);
+            expect(db.secrets.has("slack.token")).toBe(false);
+        });
+
+        it("names the scope the Slack app lacks", async () => {
+            slackMock.getUploadURLExternal.mockRejectedValue(Object.assign(new Error("missing_scope"), { data: { error: "missing_scope", needed: "files:write" } }));
+
+            const res = await testAndSave({ token: SLACK_TOKEN, channel: "C123" }, "slack");
+
+            expect((await res.json()).result.error).toContain("files:write");
+            expect(slackMock.postMessage).not.toHaveBeenCalled();
+        });
+
+        it("saves a token without a channel after checking the token alone", async () => {
+            const res = await testAndSave({ token: SLACK_TOKEN }, "slack");
+
+            expect((await res.json()).result.ok).toBe(true);
+            expect(slackMock.postMessage).not.toHaveBeenCalled();
+            expect(db.secrets.get("slack.token")).toBeDefined();
+        });
+
+        it("checks the connection dot without posting again", async () => {
+            await testAndSave({ token: SLACK_TOKEN, channel: "C123" }, "slack");
+            slackMock.postMessage.mockClear();
+
+            const res = await api("/admin/settings/slack/status");
+
+            expect(await res.json()).toEqual({ configured: true, ok: true });
+            expect(slackMock.postMessage).not.toHaveBeenCalled();
+        });
     });
 
     it("never sends the env token to a url sent in Test & save", async () => {

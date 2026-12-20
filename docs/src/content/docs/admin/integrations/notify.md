@@ -22,10 +22,17 @@ Open Administration → Integrations → Slack.
 | Field | Meaning |
 |---|---|
 | Token | The Slack app's bot token |
-| Channel | The ID of the channel to post to |
+| Channel ID | The ID of the channel to post to, such as `C0123ABCD` |
 | Team | The Slack team name (with it, VideoReview links straight to the Slack message) |
 
-Press Test & save; the settings are saved once Slack accepts the connection.
+The Slack app needs the `chat:write` and `files:write` bot token scopes.
+Add the Slack app to the channel beforehand (`/invite @app-name` in the channel).
+
+Press Test & save and a test message and an image arrive in the channel.
+The settings are saved only when it was sent.
+When it was not, the reason Slack gave is shown.
+
+Note: with Channel ID empty, only the token is checked and nothing is posted.
 
 Note: once the token is saved it cannot be changed; press Reset to drop it and enter it again.
 

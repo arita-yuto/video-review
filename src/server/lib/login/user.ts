@@ -1,8 +1,9 @@
-import { signToken } from "@/server/lib/token";
+import { signToken, tokenClaims } from "@/server/lib/token";
 import bcrypt from "bcrypt";
 import { LoginRequest, LoginResponse } from "@/lib/auth-types"
 import { prisma } from "@/server/lib/db";
-import { Role } from "@/lib/role";
+import { findRoles } from "@/server/lib/roles/find-roles";
+import { roleAccess } from "@/server/lib/videos/role-scope";
 import { ServerError } from "@/server/lib/server-error";
 
 export async function loginUser(c: LoginRequest): Promise<LoginResponse> {
@@ -31,20 +32,11 @@ export async function loginUser(c: LoginRequest): Promise<LoginResponse> {
         throw new ServerError("user disabled", 403);
     }
 
-    let tokenPayload: Record<string, any> = {
-        id: identity.user.id, displayName: identity.user.displayName, role: identity.user.role, provider: "password"
-    };
+    const claims = await tokenClaims({ id: identity.user.id, displayName: identity.user.displayName, provider: "password" });
 
-    let token: string | undefined = undefined;
-    try{
-        token = await signToken(tokenPayload);
-    } catch(e){
-        throw e;
-    }
-    
     return {
-        token,
-        role: identity.user.role as Role,
+        token: await signToken(claims),
+        ...roleAccess(await findRoles(claims.roles)),
         email: c.email,
         displayName: identity.user.displayName,
         id: identity.user.id,

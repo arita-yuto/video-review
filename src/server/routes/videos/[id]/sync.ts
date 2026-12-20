@@ -1,9 +1,7 @@
 import { createRoute } from "@hono/zod-openapi";
 import { z } from "zod";
-import { prisma } from "@/server/lib/db";
 import { createRouter } from "@/server/lib/openapi/router";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { authorizeVideo } from "@/server/lib/videos/guest-access";
 import { updatePresenter, updateSyncState } from "@/server/lib/video-stream";
 
 const SyncStateBody = z.object({
@@ -39,12 +37,12 @@ export const syncRouter = createRouter()
             409: errorResponse("Someone else is presenting, or the connection is not in the sync session"),
         },
     }), async (c) => {
+        const db = c.get("db");
         const id = c.req.param("id") as string;
-        await authorizeVideo(c.req.raw, ["guest", "viewer", "admin"], id);
 
         const state = c.req.valid("json");
         // A foreign revision would leave every follower unable to find it and stop following.
-        const revision = await prisma.videoRevision.findFirst({ where: { id: state.revisionId, videoId: id }, select: { id: true } });
+        const revision = await db.videoRevision.findFirst({ where: { id: state.revisionId, videoId: id }, select: { id: true } });
         if (!revision) {
             return c.json({ error: "revision does not belong to this video" }, 400);
         }
@@ -80,7 +78,6 @@ export const syncRouter = createRouter()
         },
     }), async (c) => {
         const id = c.req.param("id") as string;
-        await authorizeVideo(c.req.raw, ["guest", "viewer", "admin"], id);
 
         const { connectionId, presenting } = c.req.valid("json");
         if (!updatePresenter(id, connectionId, presenting)) {

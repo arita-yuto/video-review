@@ -19,17 +19,22 @@ const authorizeMock = vi.hoisted(() => vi.fn());
 const storageMock = vi.hoisted(() => ({ deleteObject: vi.fn() }));
 
 vi.mock("@/server/lib/db", () => ({ prisma: prismaMock }));
-vi.mock("@/server/lib/token", () => ({
+vi.mock("@/server/lib/token", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/server/lib/token")>()),
     authorize: authorizeMock,
     getApiSecretHash: vi.fn(),
 }));
 vi.mock("@/server/lib/storage", () => ({ VideoReviewStorage: storageMock }));
-vi.mock("@/server/lib/integrations/general", () => ({ getResolutionPresets: vi.fn(async () => []) }));
+vi.mock("@/server/lib/integrations/general", async (importOriginal) => ({
+    ...await importOriginal<typeof import("@/server/lib/integrations/general")>(),
+    getResolutionPresets: vi.fn(async () => []),
+}));
 
-import { maintenanceRouter } from "@/server/routes/admin/maintenance";
+import { api } from "@/server";
+import { apiTokenCaller } from "@tests/mocks/authorize";
 
 function purgeRequest(revision = 2) {
-    return maintenanceRouter.request("http://localhost/video/purge", {
+    return api("/admin/maintenance/video/purge", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ videoId: "video-1", revision: String(revision) }),
@@ -39,7 +44,7 @@ function purgeRequest(revision = 2) {
 describe("POST /video/purge", () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        authorizeMock.mockResolvedValue({ type: "jwt" });
+        authorizeMock.mockResolvedValue(apiTokenCaller);
         prismaMock.videoRevision.findUnique.mockResolvedValue({
             id: "rev-2",
             videoId: "video-1",

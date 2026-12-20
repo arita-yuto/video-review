@@ -1,6 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { OpenAPIHono as Hono } from "@hono/zod-openapi";
-import { handleServerError } from "@/server/lib/server-error";
 
 const prismaMock = vi.hoisted(() => ({
     videoComment: { findUnique: vi.fn() },
@@ -16,12 +14,12 @@ const envMock = vi.hoisted(() => ({
 
 vi.mock("@/server/lib/db", () => ({ prisma: prismaMock }));
 vi.mock("@/server/lib/env", () => ({ env: envMock }));
-vi.mock("@/server/lib/token", async (importOriginal) => ({
-    ...(await importOriginal<typeof import("@/server/lib/token")>()),
-    authorize: vi.fn(async () => ({ type: "api-token", role: "admin" })),
-}));
+vi.mock("@/server/lib/token", async (importOriginal) => {
+    const { withAuthorizePass } = await import("@tests/mocks/authorize");
+    return withAuthorizePass(await importOriginal<typeof import("@/server/lib/token")>());
+});
 
-import { commentsRouter } from "@/server/routes/comments";
+import { api } from "@/server";
 
 describe("POST /comments/:id/transitions", () => {
     beforeEach(() => {
@@ -40,9 +38,8 @@ describe("POST /comments/:id/transitions", () => {
             status: 400,
             json: async () => ({ errorMessages: ["Transition id '41' is not valid for this issue."] }),
         })));
-        const app = new Hono().onError(handleServerError).route("/", commentsRouter);
 
-        const res = await app.request("http://localhost/comment-1/transitions", {
+        const res = await api("/comments/comment-1/transitions", {
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ transitionId: "41" }),

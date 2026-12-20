@@ -92,12 +92,21 @@
             },
             "move": {
                 "title": "이동",
-                "emptied": "{folders} 폴더가 비어 목록에서 사라집니다",
-                "cancel": "취소",
-                "confirm": "이동",
-                "close": "확인",
                 "clash": "이동할 위치에 같은 이름의 동영상이 이미 있습니다",
                 "failed": "이동하지 못했습니다"
+            },
+            "dialog": {
+                "cancel": "취소",
+                "close": "확인"
+            },
+            "create": {
+                "failed": "폴더를 만들지 못했습니다"
+            },
+            "delete": {
+                "action": "폴더 삭제",
+                "title": "폴더 삭제",
+                "confirm": "{folder} 폴더와 그 안의 빈 폴더 삭제",
+                "failed": "폴더를 삭제하지 못했습니다"
             }
         }
     },
@@ -310,6 +319,7 @@
         "sections": {
             "general": "General",
             "users": "Users",
+            "roles": "Roles",
             "apiToken": "API Token",
             "integrations": "Integrations",
             "videos": "Videos"
@@ -333,17 +343,13 @@
             "columns": {
                 "displayName": "표시 이름",
                 "email": "이메일",
-                "role": "권한",
+                "role": "역할",
                 "createdAt": "생성일",
                 "actions": "작업",
                 "active": "활성"
             },
-            "roles": {
-                "viewer": "뷰어",
-                "admin": "관리자"
-            },
+            "rolesLabel": "{name}의 역할",
             "loadFailed": "사용자를 불러오지 못했습니다",
-            "updateFailed": "권한 변경에 실패했습니다",
             "create": {
                 "title": "사용자 생성",
                 "displayName": "표시 이름",
@@ -382,6 +388,40 @@
             "created": "사용자를 생성했습니다",
             "activeLabel": "{name} 로그인 허용",
             "activeFailed": "로그인 허용 변경에 실패했습니다"
+        },
+        "roles": {
+            "columns": {
+                "name": "이름",
+                "permissions": "권한",
+                "accessFolders": "접근 폴더",
+                "actions": "작업"
+            },
+            "builtIn": {
+                "admin": "최고 관리자",
+                "viewer": "뷰어",
+                "guest": "게스트"
+            },
+            "permissions": {
+                "review": { "label": "리뷰", "covers": "기본 권한: 시청, 댓글, 그리기" },
+                "team": { "label": "팀", "covers": "티켓, 다운로드, AI 채팅, MCP, 반응, 읽지 않음, 알림, 프로필 편집" },
+                "manage": { "label": "동영상", "covers": "제목, 태그, 썸네일, 이동, 폴더, 업로드" },
+                "comments": { "label": "댓글", "covers": "다른 사람의 댓글 수정, 삭제" },
+                "superAdmin": { "label": "관리 화면", "covers": "모든 작업과 관리 화면" }
+            },
+            "allFolders": "모든 폴더",
+            "guestFolders": "게스트에게 공개된 동영상",
+            "noFolders": "폴더 없음",
+            "folderVideos": "이 폴더의 동영상",
+            "newRole": "새 역할",
+            "name": "역할 이름",
+            "editFolders": "폴더 편집",
+            "editFoldersLabel": "{name}의 폴더 편집",
+            "delete": "삭제",
+            "deleteLabel": "{name} 삭제",
+            "holders": "이 역할의 사용자: {count}명",
+            "destination": "이동할 역할",
+            "submit": "확인",
+            "cancel": "취소"
         },
         "apiToken": {
             "description": "REST API와 유지보수 CLI에서 사용하는 토큰입니다",
@@ -436,7 +476,10 @@
                 "submit": "삭제",
                 "cancel": "취소",
                 "failed": "파일 삭제에 실패했습니다",
-                "filesLeft": "동영상 삭제에 실패했습니다"
+                "filesLeft": "동영상 삭제에 실패했습니다",
+                "emptyFolder": "비게 된 폴더도 삭제",
+                "emptyFolderCaution": "역할의 접근 폴더에서도 제외",
+                "folderFailed": "폴더 삭제에 실패했습니다"
             }
         },
         "integrations": {
@@ -467,7 +510,7 @@
             "slack": {
                 "title": "Slack",
                 "token": "토큰",
-                "channel": "채널",
+                "channel": "채널 ID",
                 "team": "팀"
             },
             "testAndSave": "테스트 후 저장",
@@ -507,6 +550,8 @@
                 "inUse": "사용 중",
                 "owner": "소유자",
                 "repo": "저장소",
+                "baseUrl": "URL",
+                "project": "프로젝트",
                 "token": "토큰",
                 "branch": "브랜치",
                 "switchFailed": "프로바이더 전환에 실패했습니다",

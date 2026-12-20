@@ -1,6 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { OpenAPIHono as Hono } from "@hono/zod-openapi";
-import { handleServerError } from "@/server/lib/server-error";
 
 // Prisma and Jira are mocked: the tests check how the route treats Jira's answers about a key, not Jira itself.
 const prismaMock = vi.hoisted(() => ({
@@ -9,6 +7,7 @@ const prismaMock = vi.hoisted(() => ({
         update: vi.fn(),
     },
     videoCommentReaction: { findMany: vi.fn(async () => []) },
+    video: { findUnique: vi.fn(async () => ({ folderKey: "folder" })) },
     systemSetting: { findUnique: vi.fn().mockResolvedValue(null) },
     systemSecret: { findUnique: vi.fn().mockResolvedValue(null) },
 }));
@@ -21,12 +20,12 @@ const envMock = vi.hoisted(() => ({
 
 vi.mock("@/server/lib/db", () => ({ prisma: prismaMock }));
 vi.mock("@/server/lib/env", () => ({ env: envMock }));
-vi.mock("@/server/lib/token", async (importOriginal) => ({
-    ...(await importOriginal<typeof import("@/server/lib/token")>()),
-    authorize: vi.fn(async () => ({ type: "api-token", role: "admin" })),
-}));
+vi.mock("@/server/lib/token", async (importOriginal) => {
+    const { withAuthorizePass } = await import("@tests/mocks/authorize");
+    return withAuthorizePass(await importOriginal<typeof import("@/server/lib/token")>());
+});
 
-import { commentsRouter } from "@/server/routes/comments";
+import { api } from "@/server";
 
 const COMMENT = {
     id: "comment-1",
@@ -44,8 +43,7 @@ function stubJiraWithoutIssues() {
 }
 
 function patch(body: object) {
-    const app = new Hono().onError(handleServerError).route("/", commentsRouter);
-    return app.request("http://localhost/", {
+    return api("/comments", {
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ id: "comment-1", ...body }),

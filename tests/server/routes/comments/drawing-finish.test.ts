@@ -14,10 +14,10 @@ const prismaMock = vi.hoisted(() => ({
     videoCommentReaction: { findMany: vi.fn(async () => []) },
 }));
 
-vi.mock("@/server/lib/token", async (importOriginal) => ({
-    ...(await importOriginal<typeof import("@/server/lib/token")>()),
-    authorize: vi.fn(async () => ({ type: "api-token" as const, role: "admin" as const })),
-}));
+vi.mock("@/server/lib/token", async (importOriginal) => {
+    const { withAuthorizePass } = await import("@tests/mocks/authorize");
+    return withAuthorizePass(await importOriginal<typeof import("@/server/lib/token")>());
+});
 vi.mock("@/server/lib/upload-session", () => ({
     getSession: vi.fn(async () => ({ id: "session-1", storageKey: sessionKey.value })),
     deleteSession: deleteSessionMock,
@@ -25,10 +25,10 @@ vi.mock("@/server/lib/upload-session", () => ({
 vi.mock("@/server/lib/storage", () => ({ VideoReviewStorage: { deleteObject: deleteObjectMock } }));
 vi.mock("@/server/lib/db", () => ({ prisma: prismaMock }));
 
-import { commentsRouter } from "@/server/routes/comments";
+import { api } from "@/server";
 
 function finish() {
-    return commentsRouter.request("http://localhost/comment-1/drawing/finish?session_id=session-1", { method: "POST" });
+    return api("/comments/comment-1/drawing/finish?session_id=session-1", { method: "POST" });
 }
 
 describe("comment drawing finish", () => {

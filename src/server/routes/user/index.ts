@@ -1,12 +1,11 @@
-import { prisma } from "@/server/lib/db";
 import { createRoute, z } from "@hono/zod-openapi";
 import { createRouter } from "@/server/lib/openapi/router";
 import bcrypt from "bcrypt";
 import { UserSchema } from "@/schema/zod";
 import { errorResponse } from "@/server/lib/openapi/error-response";
-import { authorize } from "@/server/lib/token";
 import { ServerError } from "@/server/lib/server-error";
 import { MIN_PASSWORD_LENGTH } from "@/lib/auth-types";
+import { revokeSubjectSessions } from "@/server/lib/login/auth-session";
 
 const UpdateProfileBody = z.object({
     userId: z.string().optional(),
@@ -16,7 +15,7 @@ const UpdateProfileBody = z.object({
     currentPass: z.string().optional(),
 });
 
-export const userRouter = createRouter()
+export const userRouter = createRouter("team:use")
     .openapi(createRoute({
         method: "patch",
         summary: "Update Profile",
@@ -35,7 +34,7 @@ export const userRouter = createRouter()
                 description: "Profile update successfully",
                 content: {
                     "application/json": {
-                        schema: UserSchema,
+                        schema: UserSchema.omit({ role: true }),
                     },
                 },
             },
@@ -44,9 +43,8 @@ export const userRouter = createRouter()
             410: errorResponse("invalid userid"),
         },
     }), async (c) => {
-        // Guests are excluded: only a signed-in viewer/admin may edit a profile.
-        // A failure throws to app.onError, like the other guarded routes.
-        const auth = await authorize(c.req.raw, ["viewer", "admin"]);
+        const db = c.get("db");
+        const auth = c.get("auth");
 
         const body = c.req.valid("json");
         const {
@@ -64,13 +62,14 @@ export const userRouter = createRouter()
             return c.json({ error: "forbidden" }, 403);
         }
 
-        const updated = await prisma.$transaction(async (tx) => {
+        const updated = await db.$transaction(async (tx) => {
             const user = await tx.user.update({
                 where: { id: userId },
                 data: {
                     ...(email ? { email } : {}),
                     ...(displayName ? { displayName } : {}),
                 },
+                omit: { role: true },
             });
 
             if (pass) {
@@ -94,5 +93,10 @@ export const userRouter = createRouter()
 
             return user;
         });
+
+        if (pass) {
+            await revokeSubjectSessions(userId, c.req.raw);
+        }
+
         return c.json(updated, 200);
     });

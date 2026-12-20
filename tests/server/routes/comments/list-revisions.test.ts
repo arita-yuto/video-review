@@ -9,22 +9,22 @@ const prismaMock = vi.hoisted(() => ({
     },
     videoCommentReaction: { findMany: vi.fn(async () => []) },
 }));
-const authorizeMock = vi.hoisted(() => vi.fn(async () => ({ type: "jwt" as const, decoded: { id: "viewer-1", role: "viewer" } })));
 
 vi.mock("@/server/lib/db", () => ({ prisma: prismaMock }));
-vi.mock("@/server/lib/token", async (importOriginal) => ({
-    ...(await importOriginal<typeof import("@/server/lib/token")>()),
-    authorize: authorizeMock,
-}));
+vi.mock("@/server/lib/token", async (importOriginal) => {
+    const { jwtCaller } = await import("@tests/mocks/authorize");
+
+    return {
+        ...(await importOriginal<typeof import("@/server/lib/token")>()),
+        authorize: vi.fn(async () => jwtCaller("viewer", { id: "viewer-1" })),
+    };
+});
 vi.mock("@/server/lib/storage", () => ({ VideoReviewStorage: { deleteObject: vi.fn(async () => true) } }));
 
-import { OpenAPIHono } from "@hono/zod-openapi";
-import { commentsRouter } from "@/server/routes/comments";
-
-const app = new OpenAPIHono().route("/", commentsRouter);
+import { api } from "@/server";
 
 function list(query: Record<string, string>) {
-    return app.request("http://localhost/?" + new URLSearchParams({ videoId: "video-1", ...query }));
+    return api("/comments?" + new URLSearchParams({ videoId: "video-1", ...query }));
 }
 
 function revisionCondition() {

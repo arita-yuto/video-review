@@ -19,12 +19,12 @@ const prismaMock = vi.hoisted(() => ({
 
 vi.mock("@/server/lib/db", () => ({ prisma: prismaMock }));
 
-import { adminRouter } from "@/server/routes/admin";
+import { api } from "@/server";
 
 const VALID = { email: "admin@example.com", pass: "bootstrap-pass" };
 
 function bootstrapRequest(body: unknown) {
-    return adminRouter.request("http://localhost/bootstrap", {
+    return api("/admin/bootstrap", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
@@ -48,7 +48,7 @@ describe("POST /bootstrap", () => {
 
         expect(prismaMock.user.create).toHaveBeenCalledTimes(1);
         const created = prismaMock.user.create.mock.calls[0][0].data;
-        expect(created.role).toBe("admin");
+        expect(created.roles).toEqual({ connect: { name: "admin" } });
         expect(created.email).toBe(VALID.email);
         // The password is stored hashed, never in the clear.
         expect(created.identities.create.secretHash).not.toBe(VALID.pass);
@@ -73,7 +73,7 @@ describe("POST /bootstrap", () => {
     });
 
     it("keeps bootstrap closed when users exist but none is an admin", async () => {
-        prismaMock.user.count.mockImplementation(async (args) => (args?.where?.role === "admin" ? 0 : 1));
+        prismaMock.user.count.mockImplementation(async (args) => (args?.where?.roles?.some?.name === "admin" ? 0 : 1));
 
         const res = await bootstrapRequest(VALID);
 
@@ -110,10 +110,10 @@ describe("POST /bootstrap", () => {
 
 describe("GET /maintenance/status", () => {
     it("reports an instance with users but no admin as initialized", async () => {
-        prismaMock.user.count.mockImplementation(async (args) => (args?.where?.role === "admin" ? 0 : 1));
+        prismaMock.user.count.mockImplementation(async (args) => (args?.where?.roles?.some?.name === "admin" ? 0 : 1));
         prismaMock.systemSecret.findUnique.mockResolvedValue(null);
 
-        const res = await adminRouter.request("http://localhost/maintenance/status");
+        const res = await api("/admin/maintenance/status");
 
         expect(res.status).toBe(200);
         await expect(res.json()).resolves.toMatchObject({ initialized: true, hasAdmin: false });

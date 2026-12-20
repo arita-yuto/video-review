@@ -8,6 +8,7 @@ import { LoadingBadge } from "@/components/controls/loading-badge";
 import { SeekBar } from "@/components/review/player/timeline/seek-bar";
 import { PlayButton, VolumeControl, TimeDisplay, PlaybackRateSelect } from "@/components/review/player/control-panel/playback";
 import { PlaybackStoreProvider } from "@/components/review/stores/playback-store";
+import { usePlaybackKeys } from "@/components/review/hooks/use-playback-keys";
 import { useDiffViewStore } from "@/components/review/diff/stores/diff-view-store";
 import { useDiffSync } from "./use-diff-sync";
 import { CommentSide, useRevisionComments } from "./comment-side";
@@ -126,6 +127,7 @@ function DiffWorkspace({ video, revisions }: { video: Video, revisions: VideoRev
         setSelectedCommentId(comment.id);
         seek(comment.time);
     };
+    usePlaybackKeys({ videoRef: primaryRef, revision: sides[PRIMARY].revision, comments: [...sides.left.comments, ...sides.right.comments], selectComment });
 
     const commentSide = (side: Side) => (
         <CommentSide
@@ -168,6 +170,7 @@ function DiffWorkspace({ video, revisions }: { video: Video, revisions: VideoRev
                     />
                     {showDiffImage && (
                         <DiffImage
+                            video={video}
                             primaryRef={primaryRef}
                             compareRef={sides[COMPARE].videoRef}
                             controlsSlot={diffControls}

@@ -12,15 +12,19 @@ const prismaMock = vi.hoisted(() => ({
 const authorizeMock = vi.hoisted(() => vi.fn());
 
 vi.mock("@/server/lib/db", () => ({ prisma: prismaMock }));
-vi.mock("@/server/lib/token", () => ({ authorize: authorizeMock }));
+vi.mock("@/server/lib/token", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/server/lib/token")>()),
+    authorize: authorizeMock,
+}));
 
-import { adminRouter } from "@/server/routes/admin";
+import { api } from "@/server";
+import { apiTokenCaller } from "@tests/mocks/authorize";
 
 const FIRST = {
     id: "user-1",
     email: "admin@example.com",
     displayName: "admin",
-    role: "admin",
+    roles: [{ id: "role-admin", name: "admin" }],
     avatarPath: null,
     createdAt: new Date("2026-01-01T00:00:00.000Z"),
     active: true,
@@ -30,20 +34,20 @@ const SECOND = {
     id: "user-2",
     email: null,
     displayName: "sso-user",
-    role: "viewer",
+    roles: [{ id: "role-viewer", name: "viewer" }],
     avatarPath: "avatars/user-2.png",
     createdAt: new Date("2026-02-01T00:00:00.000Z"),
     active: false,
 };
 
 function listRequest() {
-    return adminRouter.request("http://localhost/users");
+    return api("/admin/users");
 }
 
 describe("GET /users", () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        authorizeMock.mockResolvedValue({ type: "jwt" });
+        authorizeMock.mockResolvedValue(apiTokenCaller);
         prismaMock.user.findMany.mockResolvedValue([FIRST, SECOND]);
     });
 
@@ -57,7 +61,7 @@ describe("GET /users", () => {
             id: "user-1",
             email: "admin@example.com",
             displayName: "admin",
-            role: "admin",
+            roles: [{ id: "role-admin", name: "admin" }],
             avatarPath: null,
             createdAt: "2026-01-01T00:00:00.000Z",
             active: true,

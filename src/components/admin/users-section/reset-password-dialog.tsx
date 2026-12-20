@@ -9,7 +9,7 @@ import { Input } from "@/ui/input";
 import { Label } from "@/ui/label";
 import { MIN_PASSWORD_LENGTH } from "@/lib/auth-types";
 
-export function ResetPasswordDialog({ user, onClose }: { user: User; onClose: () => void }) {
+export function ResetPasswordDialog({ user, onClose }: { user: Pick<User, "id" | "displayName">; onClose: () => void }) {
     const t = useTranslations("admin-settings");
 
     const [password, setPassword] = useState("");

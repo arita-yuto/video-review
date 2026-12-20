@@ -40,7 +40,7 @@ describe("authorize with x-api-token", () => {
         vi.resetModules();
         ({ authorize } = await import("@/server/lib/token"));
 
-        await expect(authorize(withApiToken(state.dbHash), ["admin"])).rejects.toMatchObject({ status: 401, message: "invalid api token" });
+        await expect(authorize(withApiToken(state.dbHash), "super:admin")).rejects.toMatchObject({ status: 401, message: "invalid api token" });
     });
 
     it("accepts the plain token set in env when the DB has none", async () => {
@@ -48,7 +48,7 @@ describe("authorize with x-api-token", () => {
         vi.resetModules();
         ({ authorize } = await import("@/server/lib/token"));
 
-        await expect(authorize(withApiToken("env-token"), ["admin"])).resolves.toMatchObject({ type: "api-token" });
+        await expect(authorize(withApiToken("env-token"), "super:admin")).resolves.toMatchObject({ type: "api-token" });
     });
 });
 

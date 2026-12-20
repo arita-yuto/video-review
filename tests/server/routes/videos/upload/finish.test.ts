@@ -6,7 +6,8 @@ const mocks = vi.hoisted(() => ({
     hasObject: vi.fn(),
 }));
 
-vi.mock("@/server/lib/token", () => ({
+vi.mock("@/server/lib/token", async (importOriginal) => ({
+    ...await importOriginal<typeof import("@/server/lib/token")>(),
     authorize: vi.fn(),
 }));
 
@@ -17,7 +18,8 @@ vi.mock("@/server/lib/storage", () => ({
 }));
 
 import { authorize } from "@/server/lib/token";
-import { finishRouter } from "@/server/routes/videos/upload/finish";
+import { apiTokenCaller, authorizeAs } from "@tests/mocks/authorize";
+import { api } from "@/server";
 
 const createdVideoIds: string[] = [];
 const createdSessionIds: string[] = [];
@@ -84,12 +86,14 @@ describe("videos upload finishRouter (DB)", () => {
                 where: { id: { in: createdVideoIds } },
             });
         }
+
+        await prisma.folder.deleteMany({ where: { path: { startsWith: "upload-tests-" } } });
     });
 
     it("returns 401 when authorization fails", async () => {
-        vi.mocked(authorize).mockRejectedValueOnce(new Error("unauthorized"));
+        authorizeAs(null);
 
-        const res = await finishRouter.request("http://localhost/?session_id=dummy", {
+        const res = await api("/videos/upload/finish?session_id=dummy", {
             method: "POST",
         });
 
@@ -98,9 +102,9 @@ describe("videos upload finishRouter (DB)", () => {
     });
 
     it("returns 400 when session_id is missing", async () => {
-        vi.mocked(authorize).mockResolvedValueOnce({ type: "api-token", role: "admin" });
+        authorizeAs(apiTokenCaller);
 
-        const res = await finishRouter.request("http://localhost/", {
+        const res = await api("/videos/upload/finish", {
             method: "POST",
         });
 
@@ -109,9 +113,9 @@ describe("videos upload finishRouter (DB)", () => {
     });
 
     it("returns 400 when upload session does not exist", async () => {
-        vi.mocked(authorize).mockResolvedValueOnce({ type: "api-token", role: "admin" });
+        authorizeAs(apiTokenCaller);
 
-        const res = await finishRouter.request(`http://localhost/?session_id=${randomUUID()}`, {
+        const res = await api(`/videos/upload/finish?session_id=${randomUUID()}`, {
             method: "POST",
         });
 
@@ -120,7 +124,7 @@ describe("videos upload finishRouter (DB)", () => {
     });
 
     it("returns 409 and keeps the video unpublished when the file is not in storage", async () => {
-        vi.mocked(authorize).mockResolvedValueOnce({ type: "api-token", role: "admin" });
+        authorizeAs(apiTokenCaller);
         mocks.hasObject.mockResolvedValue(false);
 
         const title = `Upload Finish ${randomUUID().slice(0, 8)}`;
@@ -138,7 +142,7 @@ describe("videos upload finishRouter (DB)", () => {
             storageKey,
         });
 
-        const res = await finishRouter.request(`http://localhost/?session_id=${sessionId}`, {
+        const res = await api(`/videos/upload/finish?session_id=${sessionId}`, {
             method: "POST",
         });
 
@@ -160,7 +164,7 @@ describe("videos upload finishRouter (DB)", () => {
     });
 
     it("creates revision, publishes video, and deletes upload session", async () => {
-        vi.mocked(authorize).mockResolvedValueOnce({ type: "api-token", role: "admin" });
+        authorizeAs(apiTokenCaller);
 
         const title = `Upload Finish ${randomUUID().slice(0, 8)}`;
         const folderKey = `upload-tests-${randomUUID().slice(0, 8)}`;
@@ -178,7 +182,7 @@ describe("videos upload finishRouter (DB)", () => {
             storageKey,
         });
 
-        const res = await finishRouter.request(`http://localhost/?session_id=${sessionId}`, {
+        const res = await api(`/videos/upload/finish?session_id=${sessionId}`, {
             method: "POST",
         });
 
@@ -188,6 +192,8 @@ describe("videos upload finishRouter (DB)", () => {
         expect(body.videoId).toBe(video.id);
         expect(body.revision).toBe(1);
         expect(body.filePath).toBe(storageKey);
+
+        expect(await prisma.folder.findUnique({ where: { path: folderKey } })).not.toBeNull();
 
         const revision = await prisma.videoRevision.findUnique({
             where: { id: sessionId },
