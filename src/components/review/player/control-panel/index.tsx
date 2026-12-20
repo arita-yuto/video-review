@@ -49,7 +49,7 @@ export default function VideoControlPanel() {
                         <PlaybackSettingsMenu settings={settings} />
                         {/* Without team:use a person watches only; saving frames or files would take the footage out. */}
                         {!isMobile && canUseTeam && <ScreenshotButton title={selectedVideo?.title ?? null} time={currentTime} />}
-                        {!isMobile && <OpenSceneButton scenePath={selectedVideo?.scenePath ?? null} />}
+                        {!isMobile && <OpenSceneButton videoId={selectedVideo?.id ?? null} scenePath={selectedVideo?.scenePath ?? null} />}
                         {!isMobile && canUseTeam && <DownloadButton videoId={selectedVideo?.id ?? null} videoRevId={selectedRevision?.id ?? null} />}
                         {!isMobile && <ShareLinkButton url={createLink()} />}
                         <FullscreenButton />

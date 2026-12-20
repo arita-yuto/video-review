@@ -44,15 +44,16 @@ export function createVideoTimeLink(baseURL: string, videoId: string | null, tim
 }
 
 // template is the General settings' URL scheme, passed in because the server and the client read it from different places.
-export function createOpenSceneLink(template: string | null | undefined, scenePath: string): string | null {
+export function createOpenSceneLink(template: string | null | undefined, scenePath: string, videoId: string): string | null {
     if (!template) {
         return null;
     }
-    if (template.includes("{scenePath}")) {
-        return template.replace("{scenePath}", scenePath);
+    const filled = template.replace("{videoId}", videoId);
+    if (filled.includes("{scenePath}")) {
+        return filled.replace("{scenePath}", scenePath);
     }
-    const sep = template.endsWith("/") ? "" : "/";
-    return `${template}${sep}${scenePath}`;
+    const sep = filled.endsWith("/") ? "" : "/";
+    return `${filled}${sep}${scenePath}`;
 }
 
 export function createVideoEventLink(baseURL: string, videoId: string | null, videoRevId: string | null, eventId: string | null): string | null {

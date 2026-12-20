@@ -85,6 +85,30 @@ var commands = map[string]Command{
 		Run:  RunPatchVideo,
 		Desc: "Update mutable video metadata (e.g. vcsWatchPaths)",
 	},
+	"check-connection": {
+		Run:  RunCheckConnection,
+		Desc: "Check that the server URL and API token reach the server",
+	},
+	"get-issue-status": {
+		Run:  RunGetIssueStatus,
+		Desc: "Get the tracker status of the issues on a video's comments",
+	},
+	"get-issue-transitions": {
+		Run:  RunGetIssueTransitions,
+		Desc: "List the transitions of a comment's issue",
+	},
+	"transition-issue": {
+		Run:  RunTransitionIssue,
+		Desc: "Move a comment's issue with a transition",
+	},
+	"get-external-links": {
+		Run:  RunGetExternalLinks,
+		Desc: "Get the tracker links of a comment",
+	},
+	"get-avatar": {
+		Run:  RunGetAvatar,
+		Desc: "Write a user's avatar to a file",
+	},
 	"upgrade": {
 		Run:      RunUpgrade,
 		Desc:     "Update a zip install or a docker compose install to the latest release",
@@ -131,6 +155,10 @@ func main() {
 	}
 
 	args := fs.Args()
+	if len(args) == 0 {
+		printUsage()
+		os.Exit(1)
+	}
 	cmd := args[0]
 
 	c, ok := commands[cmd]
@@ -151,11 +179,13 @@ func main() {
 		}
 
 		if baseURL == "" {
-			panic("VIDEO_REVIEW_SERVER_URL is not set")
+			fmt.Fprintln(os.Stderr, "VIDEO_REVIEW_SERVER_URL is not set")
+			os.Exit(1)
 		}
 
 		if apiToken == "" {
-			panic("VIDEO_REVIEW_API_TOKEN is not set")
+			fmt.Fprintln(os.Stderr, "VIDEO_REVIEW_API_TOKEN is not set")
+			os.Exit(1)
 		}
 
 		GlobalConfig = Config{
@@ -168,8 +198,8 @@ func main() {
 }
 
 func printUsage() {
-	fmt.Println("Usage:")
+	fmt.Fprintln(os.Stderr, "Usage:")
 	for name, c := range commands {
-		fmt.Printf("  %s\t%s\n", name, c.Desc)
+		fmt.Fprintf(os.Stderr, "  %s\t%s\n", name, c.Desc)
 	}
 }

@@ -33,6 +33,7 @@ FVideoReviewCommandResult FVideoReviewAPIExecute::Run(
     }
 
     EnsureExecutablePermission(ExecutablePath);
+    RemoveQuarantine(ExecutablePath);
 
     FString Arguments = BuildArguments(Command, Args, ServerUrl, ApiToken);
     Result.Command = Arguments;
@@ -112,8 +113,12 @@ FString FVideoReviewAPIExecute::ResolveExecutablePath(const FString& CliRootOver
     }
 
     FString PlatformDir = FPaths::Combine(Root, TEXT("bin"), GetPlatformDirectoryName());
-    checkf(IFileManager::Get().DirectoryExists(*PlatformDir),
-        TEXT("VideoReview CLI directory not found: %s"), *PlatformDir);
+
+    // A missing bin/<OS> is reported the same way as an empty one.
+    if (!IFileManager::Get().DirectoryExists(*PlatformDir))
+    {
+        return FString();
+    }
 
     // The binary as the release names it comes first, so a downloaded one works without renaming.
     const FString ReleaseName = GetReleaseBinaryName();
@@ -189,6 +194,17 @@ void FVideoReviewAPIExecute::EnsureExecutablePermission(const FString& Executabl
     int32 ReturnCode = 0;
     FString StdOut, StdErr;
     FPlatformProcess::ExecProcess(TEXT("/bin/chmod"), *Params, &ReturnCode, &StdOut, &StdErr);
+#endif
+}
+
+void FVideoReviewAPIExecute::RemoveQuarantine(const FString& ExecutablePath)
+{
+#if PLATFORM_MAC
+    // A zip downloaded in a browser marks the CLI quarantined, and Gatekeeper blocks the unnotarized binary.
+    FString Params = FString::Printf(TEXT("-d com.apple.quarantine %s"), *QuoteArg(ExecutablePath));
+    int32 ReturnCode = 0;
+    FString StdOut, StdErr;
+    FPlatformProcess::ExecProcess(TEXT("/usr/bin/xattr"), *Params, &ReturnCode, &StdOut, &StdErr);
 #endif
 }
 

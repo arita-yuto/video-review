@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using VideoReview.Editor.CommentWindow;
 using VideoReview.Editor.Utility;
 
 namespace VideoReview.Editor.Receiver.Actions
@@ -10,8 +11,10 @@ namespace VideoReview.Editor.Receiver.Actions
     {
         public string Action => "open";
 
-        public void Handle(string scenePath)
+        public void Handle(Message message)
         {
+            var scenePath = message.scene;
+
              FocusWindow.Run();
 
             if (!scenePath.StartsWith("Assets/"))
@@ -34,6 +37,8 @@ namespace VideoReview.Editor.Receiver.Actions
 
             EditorSceneManager.OpenScene(scenePath);
             Debug.Log($"[VideoReview] opened scene: {scenePath}");
+
+            VideoReviewCommentWindow.OpenVideo(message.video);
         }
     }
 }
