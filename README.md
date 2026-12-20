@@ -67,7 +67,7 @@
 </table>
 
 **Runs on-premises**: review unreleased footage without it ever leaving your infrastructure. You can also store it in your own S3 bucket or Nextcloud.  
-**Frame stepping**: check one frame at a time with ← / → (↑ / ↓ jump between comments, Space plays and pauses)  
+**[Frame stepping](https://arita-yuto.github.io/video-review/features/frame-stepping/)**: check one frame at a time with ← / → (↑ / ↓ jump between comments, Space plays and pauses)  
 **Also**: search · [AI chat search](https://arita-yuto.github.io/video-review/features/ai/#2-use-chat-search-in-the-app) · [MCP](https://arita-yuto.github.io/video-review/features/ai/#3-search-from-ai-agents) · [maintenance CLI](https://arita-yuto.github.io/video-review/features/maintenance-cli/)
 
 ## Quick Start (Docker)

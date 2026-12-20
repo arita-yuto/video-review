@@ -67,7 +67,7 @@
 </table>
 
 **オンプレミスで動く**：未公開の映像を社外に出さずにレビューできます（S3 や Nextcloud にも置けます）  
-**フレームステップ**：← / → で 1 フレームずつ確認できます（↑ / ↓ でコメント間を移動、Space で再生と一時停止）  
+**[フレームステップ](https://arita-yuto.github.io/video-review/ja/features/frame-stepping/)**：← / → で 1 フレームずつ確認できます（↑ / ↓ でコメント間を移動、Space で再生と一時停止）  
 **他機能**：検索 · [AI チャット検索](https://arita-yuto.github.io/video-review/ja/features/ai/#2-アプリ内のチャット検索) · [MCP](https://arita-yuto.github.io/video-review/ja/features/ai/#3-ai-エージェントから検索) · [メンテナンス CLI](https://arita-yuto.github.io/video-review/ja/features/maintenance-cli/)
 
 ## Quick Start (Docker)
