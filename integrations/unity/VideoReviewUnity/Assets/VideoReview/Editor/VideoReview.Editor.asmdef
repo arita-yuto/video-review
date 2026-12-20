@@ -1,0 +1,26 @@
+{
+    "name": "VideoReview.Editor",
+    "rootNamespace": "",
+    "references": [
+        "VideoReview.Runtime",
+        "Unity.Timeline",
+        "Unity.Timeline.Editor"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [
+        {
+            "name": "com.unity.timeline",
+            "expression": "1.7.0",
+            "define": "VIDEOREVIEW_TIMELINE"
+        }
+    ],
+    "noEngineReferences": false
+}

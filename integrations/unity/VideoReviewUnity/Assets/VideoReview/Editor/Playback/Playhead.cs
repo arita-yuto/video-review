@@ -1,7 +1,6 @@
 using System;
 using System.Linq;
 using UnityEditor;
-using UnityEditor.Timeline;
 using UnityEngine;
 using UnityEngine.Playables;
 using Object = UnityEngine.Object;
@@ -78,8 +77,10 @@ namespace VideoReview.Editor.Playback
 
             if (!IsPlayingDirector(_playingDirector))
             {
-                _playingDirector = IsPlayingDirector(TimelineEditor.masterDirector)
-                    ? TimelineEditor.masterDirector
+                var windowDirector = TimelinePlayhead.WindowDirector();
+
+                _playingDirector = IsPlayingDirector(windowDirector)
+                    ? windowDirector
                     : FindPlaying<PlayableDirector>(IsPlayingDirector, ref _nextDirectorSearchTime);
             }
 

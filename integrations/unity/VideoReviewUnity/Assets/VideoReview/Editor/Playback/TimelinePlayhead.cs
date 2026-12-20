@@ -1,4 +1,8 @@
+using UnityEngine.Playables;
+// Defined by VideoReview.Editor.asmdef when a com.unity.timeline with TimelinePlaybackControls is installed.
+#if VIDEOREVIEW_TIMELINE
 using UnityEditor.Timeline;
+#endif
 
 namespace VideoReview.Editor.Playback
 {
@@ -6,6 +10,7 @@ namespace VideoReview.Editor.Playback
     {
         public static bool TryMovePreview(double seconds)
         {
+#if VIDEOREVIEW_TIMELINE
             var window = TimelineEditor.GetWindow();
 
             if (window == null || TimelineEditor.masterAsset == null)
@@ -18,12 +23,15 @@ namespace VideoReview.Editor.Playback
             TimelineEditor.Refresh(RefreshReason.WindowNeedsRedraw);
 
             return true;
+#else
+            return false;
+#endif
         }
 
         // A director has a playable graph only while the Timeline window previews it or it plays.
         public static bool TryGetPreviewTime(out double seconds)
         {
-            var director = TimelineEditor.masterDirector;
+            var director = WindowDirector();
 
             if (director == null || !director.playableGraph.IsValid())
             {
@@ -34,6 +42,15 @@ namespace VideoReview.Editor.Playback
             seconds = director.time;
 
             return true;
+        }
+
+        public static PlayableDirector WindowDirector()
+        {
+#if VIDEOREVIEW_TIMELINE
+            return TimelineEditor.masterDirector;
+#else
+            return null;
+#endif
         }
     }
 }
