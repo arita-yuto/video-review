@@ -1,0 +1,2 @@
+# The standalone output copies .env, which would bake a local build's secrets into the image.
+.env*

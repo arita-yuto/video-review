@@ -14,12 +14,13 @@ FROM node:24.22.3-slim AS runner
 WORKDIR /app
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ffmpeg postgresql-client \
+ && apt-get install -y --no-install-recommends ffmpeg \
  && rm -rf /var/lib/apt/lists/*
 
 ENV NODE_ENV=production
 
-COPY --from=deps /app/node_modules ./node_modules
+# The worker is bundled; the Prisma client is the only module the bundle leaves out (build.ts).
+COPY --from=builder /app/node_modules/@prisma/client ./node_modules/@prisma/client
 COPY --from=builder /app/integrations/video-processing/dist ./integrations/video-processing/dist
 COPY --from=builder /app/package*.json ./
 COPY --from=builder /app/prisma ./prisma

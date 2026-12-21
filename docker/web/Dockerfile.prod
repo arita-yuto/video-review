@@ -14,11 +14,18 @@ FROM deps AS builder
 WORKDIR /app
 
 ENV CI_BUILD=true
+ENV VIDEO_REVIEW_BUILD_STANDALONE=true
 ARG VIDEO_REVIEW_BUILD_VERSION
 
 COPY . .
 RUN npm run prisma:generate
 RUN npm run build
+
+# Migrating on start needs the prisma CLI, which the standalone output leaves out.
+RUN mkdir /migrate \
+ && cd /migrate \
+ && npm init -y > /dev/null \
+ && npm install --no-audit --no-fund --no-bin-links "prisma@$(node -p "require('/app/node_modules/prisma/package.json').version")"
 
 
 FROM node:24.22.3-slim AS runner
@@ -29,15 +36,17 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 ENV NODE_ENV=production
+# server.js reads these; Docker sets HOSTNAME to the container's name, which would be the only address it listens on.
+ENV HOSTNAME=0.0.0.0
+ENV PORT=3489
 
-COPY --from=deps /app/node_modules ./node_modules
-COPY --from=builder /app/.next ./.next
+COPY --from=builder /migrate/node_modules ./migrate/node_modules
+COPY --from=builder /app/.next/standalone ./
+COPY --from=builder /app/.next/static ./.next/static
 COPY --from=builder /app/public ./public
-COPY --from=builder /app/package*.json ./
 COPY --from=builder /app/prisma ./prisma
-COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
 
 EXPOSE 3000
 
 # compose starts this once the database accepts connections (the db healthcheck).
-CMD ["sh", "-c", "npm run prisma:deploy && exec npm run start"]
+CMD ["sh", "-c", "node migrate/node_modules/prisma/build/index.js migrate deploy && exec node server.js"]
