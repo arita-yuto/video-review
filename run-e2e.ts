@@ -37,6 +37,7 @@ async function main() {
     run("npm run prisma:generate");
 
     console.log("[e2e] building app (next build)...");
+    run("npm run service-worker:build");
     run("npx next build");
 
     if (target) {

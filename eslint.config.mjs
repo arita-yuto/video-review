@@ -372,6 +372,18 @@ export default defineConfig([
         },
     },
     {
+        // The service worker is its own bundle, built apart from the app.
+        files: ["src/service-worker/**/*.ts"],
+        rules: {
+            "no-restricted-imports": ["error", {
+                patterns: [
+                    { group: uiAliases, message: "the service worker does not import the UI" },
+                    { group: serverAliases, message: "the service worker does not import the server" },
+                ],
+            }],
+        },
+    },
+    {
         files: ["src/server/**/*.{ts,tsx}"],
         rules: {
             "no-restricted-imports": ["error", { patterns: serverImportPatterns }],

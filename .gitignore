@@ -54,6 +54,9 @@ public/img/login-bg/*
 
 # swagger.json
 public/swagger.json
+
+# service worker bundle (npm run service-worker:build)
+public/service-worker.js
 prisma/schemas/**
 src/schema/**
 

@@ -18,6 +18,7 @@ async function build() {
     mkdirSync("public", { recursive: true });
     execSync("npm install", { stdio: "inherit" });
     execSync("npm run prisma:generate", { stdio: "inherit" });
+    execSync("npm run service-worker:build", { stdio: "inherit" });
     execSync("next build", { stdio: "inherit" });
     execSync("npm run video-processing:build", { stdio: "inherit" });
 }
