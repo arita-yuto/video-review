@@ -2,6 +2,8 @@
 export const SYNC_PARAM = "sync";
 // The shared link asks before joining, so the click that answers also lets the browser play.
 export const JOIN_PARAM = "join";
+// A media URL with this query parameter is a list preview, which the service worker does not read ahead.
+export const PREVIEW_PARAM = "preview";
 
 export function createVideoSyncLink(baseURL: string, videoId: string): string {
     return `${baseURL}/video-review/review/${videoId}?${SYNC_PARAM}=1`;

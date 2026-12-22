@@ -1,12 +1,16 @@
 import { useEffect } from "react";
 import { resolveMediaUrl } from "@/lib/media-url";
 import { downscaledVideoKey } from "@/lib/storage-key";
+import { PREVIEW_PARAM } from "@/lib/url";
 import { useConfigStore } from "@/components/stores/config-store";
 import { useThumbnailGridStore } from "@/components/review/browser/stores/thumbnail-grid-store";
 
 // The smallest preset is enough for a preview.
 const previewKey = (filePath: string, presets: number[]) =>
     presets.length === 0 ? undefined : downscaledVideoKey(filePath, Math.min(...presets));
+
+// A URL that has a query is left as it is: a presigned URL stops working when a parameter is added.
+const markPreview = (url: string) => (url.includes("?") ? url : `${url}?${PREVIEW_PARAM}`);
 
 // Resolves the preview variant's URL once per key; a resolver miss is remembered as undefined so it is not retried.
 function usePreviewUrl(filePath: string | undefined): { url: string | undefined; forget: () => void } {
@@ -22,7 +26,7 @@ function usePreviewUrl(filePath: string | undefined): { url: string | undefined;
         resolveMediaUrl(key).then(url => cacheUrl(key, url));
     }, [key]);
 
-    return { url, forget: () => key && forgetUrl(key) };
+    return { url: url && markPreview(url), forget: () => key && forgetUrl(key) };
 }
 
 type Props = {

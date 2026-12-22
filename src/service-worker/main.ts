@@ -1,3 +1,4 @@
+import { VideoReadAhead } from "./video-read-ahead";
 import type { WorkerService } from "./worker-service";
 
 declare const self: ServiceWorkerGlobalScope;
@@ -29,4 +30,4 @@ class ServiceWorkerHost {
     }
 }
 
-new ServiceWorkerHost(self, []).start();
+new ServiceWorkerHost(self, [new VideoReadAhead(self.location.origin)]).start();
