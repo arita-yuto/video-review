@@ -1,6 +1,7 @@
 "use client";
 import { usePlayback } from "@/components/review/stores/playback-store";
-import { Slider } from "@/ui/slider";
+import { useLoadedRanges } from "@/components/review/stores/loaded-ranges-store";
+import { Slider, SliderBand } from "@/ui/slider";
 import { usePresenterLock } from "@/components/review/sync-session";
 import { useElementWidth } from "@/components/review/player/timeline/hooks/use-element-width";
 import { Marker } from "@/components/review/player/timeline/seek-bar/marker";
@@ -18,6 +19,7 @@ export function SeekBar({ markerSources, onMarkerClick }: {
     markerSources: MarkerSource[],
     onMarkerClick: (time: number) => void,
 }) {
+    const sourceUrl = usePlayback((s) => s.sourceUrl);
     const timelineTime = usePlayback((s) => s.timelineTime);
     const currentTime = usePlayback((s) => s.currentTime);
     const duration = usePlayback((s) => s.duration);
@@ -25,10 +27,17 @@ export function SeekBar({ markerSources, onMarkerClick }: {
     const setTimelineTime = usePlayback((s) => s.setTimelineTime);
     const setScrubbing = usePlayback((s) => s.setScrubbing);
     const locked = usePresenterLock();
+    const loadedRanges = useLoadedRanges(sourceUrl);
     const [bar, width] = useElementWidth<HTMLDivElement>();
+    // Seconds; a loaded range's start comes from decode times, which run a few frames off the time the thumb shows.
+    const LOADED_RANGE_TOLERANCE = 0.2;
 
     // Slider API expects an array even for a single thumb.
     const value = [timelineTime ?? currentTime];
+    const thumbShare = duration > 0 ? value[0] / duration : null;
+    const loadedRange = thumbShare === null ? undefined : loadedRanges.find(({ start, end }) => (
+        start - LOADED_RANGE_TOLERANCE / duration <= thumbShare && thumbShare < end
+    ));
     const markerLists = useMemo(
         () => markerSources.map((source) => sourceMarkers(source, duration, width)),
         [markerSources, duration, width],
@@ -57,7 +66,9 @@ export function SeekBar({ markerSources, onMarkerClick }: {
                     setScrubbing(false);
                 }}
                 className="w-full"
-            />
+            >
+                {thumbShare !== null && loadedRange && <SliderBand start={thumbShare} end={loadedRange.end} />}
+            </Slider>
         </div>
     );
 }

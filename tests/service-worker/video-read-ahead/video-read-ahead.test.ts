@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { VIDEOS_ON_SCREEN } from "@/lib/url";
 import { VideoReadAhead } from "@/service-worker/video-read-ahead";
 
 const MIB = 1024 * 1024;
@@ -67,12 +68,17 @@ function startServer(): Server {
     return server;
 }
 
-function rangeRequest(range: string): Request {
-    return new Request(VIDEO_URL, { headers: { Range: range } });
+function rangeRequest(range: string, videoUrl = VIDEO_URL): Request {
+    return new Request(videoUrl, { headers: { Range: range } });
 }
 
-async function open(readAhead: VideoReadAhead, range: string): Promise<ReadableStreamDefaultReader<Uint8Array>> {
-    const response = await readAhead.respond(rangeRequest(range));
+async function open(
+    readAhead: VideoReadAhead,
+    range: string,
+    videoUrl = VIDEO_URL,
+    clientId = "",
+): Promise<ReadableStreamDefaultReader<Uint8Array>> {
+    const response = await readAhead.respond(rangeRequest(range, videoUrl), clientId);
 
     expect(response.status).toBe(206);
 
@@ -101,6 +107,14 @@ async function read(reader: ReadableStreamDefaultReader<Uint8Array>, byteCount: 
 function expectSourceBytes(bytes: Buffer, start: number, length: number): void {
     expect(bytes.length).toBe(length);
     expect(bytes.equals(source.subarray(start, start + length))).toBe(true);
+}
+
+// Leaves the timers the fake server's streams run on real.
+function useFakeTime(): void {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    onTestFinished(() => {
+        vi.useRealTimers();
+    });
 }
 
 describe("VideoReadAhead", () => {
@@ -224,5 +238,67 @@ describe("VideoReadAhead", () => {
         expect(readAhead.handles(new Request(VIDEO_URL))).toBe(false);
         expect(readAhead.handles(new Request("https://other.test/api/v1/media/local/videos/a.mp4", range))).toBe(false);
         expect(readAhead.handles(new Request(`${ORIGIN}/api/v1/media/local/videos/a.jpg`, range))).toBe(false);
+    });
+
+    it("ends the open response of a video that left the screen with an error, and loads it from the server again when it is reopened", { timeout: HANG_TIMEOUT_MS }, async () => {
+        useFakeTime();
+
+        const server = startServer();
+        const readAhead = new VideoReadAhead(ORIGIN);
+
+        server.hangAfterBytes = 4 * MIB;
+
+        const opened = await open(readAhead, "bytes=0-", VIDEO_URL, "tab");
+
+        await read(opened, MIB);
+        await readAhead.receive({ type: VIDEOS_ON_SCREEN, videoUrls: [VIDEO_URL] }, "tab");
+
+        vi.advanceTimersByTime(30_000);
+        await readAhead.receive({ type: VIDEOS_ON_SCREEN, videoUrls: [] }, "tab");
+
+        await expect(read(opened, SIZE)).rejects.toThrow();
+
+        const fetchCount = server.ranges.length;
+        const reopened = await open(readAhead, "bytes=0-", VIDEO_URL, "tab");
+        const bytes = await read(reopened, MIB);
+
+        await reopened.cancel();
+
+        expect(server.ranges.length).toBeGreaterThan(fetchCount);
+        expect(bytes.length).toBeGreaterThanOrEqual(MIB);
+        expectSourceBytes(bytes, 0, bytes.length);
+    });
+
+    it("drops a closed tab's video on the next message from another tab, and keeps the sender's", { timeout: HANG_TIMEOUT_MS }, async () => {
+        useFakeTime();
+
+        const server = startServer();
+        const mineUrl = VIDEO_URL;
+        const otherUrl = `${ORIGIN}/api/v1/media/local/videos/b.mp4`;
+        let liveClientIds = ["tab1", "tab2"];
+        const readAhead = new VideoReadAhead(ORIGIN, async () => [...liveClientIds]);
+
+        server.hangAfterBytes = 4 * MIB;
+
+        const mine = await open(readAhead, "bytes=0-", mineUrl, "tab1");
+        const other = await open(readAhead, "bytes=0-", otherUrl, "tab2");
+        const mineFirstPart = await read(mine, MIB);
+
+        await read(other, MIB);
+        await readAhead.receive({ type: VIDEOS_ON_SCREEN, videoUrls: [mineUrl] }, "tab1");
+        await readAhead.receive({ type: VIDEOS_ON_SCREEN, videoUrls: [otherUrl] }, "tab2");
+
+        liveClientIds = ["tab1"];
+        vi.advanceTimersByTime(30_000);
+        await readAhead.receive({ type: VIDEOS_ON_SCREEN, videoUrls: [mineUrl] }, "tab1");
+
+        await expect(read(other, SIZE)).rejects.toThrow();
+
+        const mineSecondPart = await read(mine, MIB);
+
+        await mine.cancel();
+
+        expect(mineSecondPart.length).toBeGreaterThanOrEqual(MIB);
+        expectSourceBytes(mineSecondPart, mineFirstPart.length, mineSecondPart.length);
     });
 });

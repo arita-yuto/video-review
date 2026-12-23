@@ -26,6 +26,7 @@ function Slider({
   value,
   min = 0,
   max = 100,
+  children,
   ...props
 }: React.ComponentProps<typeof SliderPrimitive.Root> & {
   variant?: keyof typeof sliderVariants
@@ -62,6 +63,7 @@ function Slider({
           "relative grow overflow-hidden rounded-full data-[orientation=horizontal]:h-1.5 data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-1.5"
         )}
       >
+        {children}
         <SliderPrimitive.Range
           data-slot="slider-range"
           className={cn(
@@ -84,4 +86,15 @@ function Slider({
   )
 }
 
-export { Slider }
+// A child of Slider: shades the track from start to end (0 to 1), under the range.
+function SliderBand({ start, end }: { start: number; end: number }) {
+  return (
+    <div
+      data-slot="slider-band"
+      className="slider-band"
+      style={{ "--band-start": start, "--band-end": end } as React.CSSProperties}
+    />
+  )
+}
+
+export { Slider, SliderBand }

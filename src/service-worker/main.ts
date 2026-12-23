@@ -24,10 +24,31 @@ class ServiceWorkerHost {
 
             // Without respondWith the browser handles the request itself.
             if (service) {
-                event.respondWith(service.respond(event.request));
+                event.respondWith(service.respond(event.request, event.clientId));
+            }
+        });
+
+        this.globalScope.addEventListener("message", (event) => {
+            const { source, data } = event;
+
+            if (source instanceof Client) {
+                event.waitUntil(Promise.all(this.services.map((service) => service.receive?.(data, source.id))));
             }
         });
     }
 }
 
-new ServiceWorkerHost(self, [new VideoReadAhead(self.location.origin)]).start();
+const listLiveClients = async () => {
+    // A client missing from this list loses its videos, so the list is the widest one.
+    const clients = await self.clients.matchAll({ includeUncontrolled: true, type: "all" });
+
+    return clients.map((client) => client.id);
+};
+
+const postToClient = async (clientId: string, message: unknown) => {
+    const client = await self.clients.get(clientId);
+
+    client?.postMessage(message);
+};
+
+new ServiceWorkerHost(self, [new VideoReadAhead(self.location.origin, listLiveClients, postToClient)]).start();

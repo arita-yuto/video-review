@@ -260,6 +260,13 @@
   background-repeat: no-repeat;
 }
 
+/* A stretch of a horizontal slider's track, from --band-start to --band-end (0 to 1) on the scale of its range. */
+@utility slider-band {
+  @apply absolute inset-y-0 bg-background/30 pointer-events-none;
+  left: calc(var(--band-start) * 100%);
+  right: calc((1 - var(--band-end)) * 100%);
+}
+
 /* Room above the seek bar for a seek-marker, so it stays off the video; the video-stage's mb-3 is the rest of its height. */
 @utility seek-marker-room {
   @apply pt-6;

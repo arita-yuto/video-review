@@ -9,6 +9,12 @@ type LoadedRange = {
     pieces: Piece[];
 };
 
+// end is exclusive.
+export type ByteRange = {
+    start: number;
+    end: number;
+};
+
 function lastStartIndex(sortedByStart: { start: number }[], position: number): number {
     let low = 0;
     let high = sortedByStart.length;
@@ -51,6 +57,14 @@ export class LoadedRanges {
         }
     }
 
+    clear(): void {
+        this.ranges.length = 0;
+    }
+
+    byteRanges(): ByteRange[] {
+        return this.ranges.map(({ start, end }) => ({ start, end }));
+    }
+
     isLoaded(position: number): boolean {
         return this.rangeAt(position) !== null;
     }
@@ -65,6 +79,29 @@ export class LoadedRanges {
         const piece = range.pieces[lastStartIndex(range.pieces, position)];
 
         return piece.bytes.subarray(position - piece.start);
+    }
+
+    // A copy across pieces, unlike read; null unless every one of the bytes is loaded.
+    readExact(position: number, length: number): Uint8Array | null {
+        const range = this.rangeAt(position);
+
+        if (!range || range.end < position + length) {
+            return null;
+        }
+
+        const bytes = new Uint8Array(length);
+        let copied = 0;
+
+        for (let index = lastStartIndex(range.pieces, position); copied < length; index++) {
+            const piece = range.pieces[index];
+            const pieceOffset = position + copied - piece.start;
+            const part = piece.bytes.subarray(pieceOffset, pieceOffset + length - copied);
+
+            bytes.set(part, copied);
+            copied += part.length;
+        }
+
+        return bytes;
     }
 
     nextGap(position: number, size: number): number | null {
