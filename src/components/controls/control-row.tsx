@@ -1,5 +1,5 @@
 // A label-and-control row for the filter panes: the label column gives way, the control keeps its width.
-export function ControlRow(label: string, control: () => React.ReactElement, collaped?: boolean) {
+export function ControlRow(label: string, control: () => React.ReactElement, collaped?: boolean, hint?: string) {
     if(collaped === true) {
         return;
     }
@@ -10,6 +10,7 @@ export function ControlRow(label: string, control: () => React.ReactElement, col
                 <span className="text-sm text-foreground">
                     {label}
                 </span>
+                {hint && <span className="truncate text-xs text-muted-foreground">{hint}</span>}
             </div>
 
             <div className="flex-shrink-0 flex justify-end">

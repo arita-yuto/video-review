@@ -27,3 +27,8 @@ export function trimTrailingSlashes(path: string): string {
     }
     return path.slice(0, end);
 }
+
+// Drops empty segments and the spaces around them, so "/a//b/" and "a / b" both mean "a/b".
+export function normalizedFolderKey(path: string): string {
+    return path.split("/").map((part) => part.trim()).filter(Boolean).join("/");
+}

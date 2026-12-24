@@ -164,6 +164,7 @@ describe("videos upload initRouter (DB)", () => {
             folderKey,
             scenePath,
             vcsWatchPaths: [],
+            originalFileName: null,
             storageKey: expectedStorageKey,
             storage: "local",
         });
@@ -239,6 +240,98 @@ describe("videos upload initRouter (DB)", () => {
 
         expect(res.status).toBe(403);
         expect(await prisma.video.count({ where: { title, folderKey } })).toBe(0);
+        expect(mocks.createSession).not.toHaveBeenCalled();
+    });
+
+    it("adds a revision to the video named by videoId, whatever title and folderKey the form carries", async () => {
+        authorizeAs(apiTokenCaller);
+
+        const unique = randomUUID().slice(0, 8);
+        const videoId = randomUUID();
+        const title = `init-existing-title-${unique}`;
+        const folderKey = `init-existing-folder-${unique}`;
+        const formTitle = `init-form-title-${unique}`;
+        const formFolderKey = `init-form-folder-${unique}`;
+
+        await prisma.video.create({
+            data: { id: videoId, title, folderKey, deleted: false, latestRevisionNum: null },
+        });
+        createdVideoIds.push(videoId);
+        await prisma.videoRevision.create({
+            data: { videoId, revision: 1, filePath: `videos/${videoId}/rev_001.mp4` },
+        });
+        await prisma.video.update({
+            where: { id: videoId },
+            data: { latestRevisionNum: 1 },
+        });
+
+        mocks.createSession.mockImplementationOnce(async ({ storageKey }: { storageKey: string }) => ({
+            id: "session-init-revision",
+            title,
+            folderKey,
+            nextRev: 2,
+            storage: "local",
+            storageKey,
+        }));
+
+        const { body, contentType } = multipartBody({
+            videoId,
+            title: formTitle,
+            folderKey: formFolderKey,
+        });
+
+        const res = await api("/videos/upload/init", {
+            method: "POST",
+            headers: { "content-type": contentType },
+            body,
+        });
+
+        expect(res.status).toBe(200);
+        expect(mocks.createSession).toHaveBeenCalledTimes(1);
+        expect(mocks.createSession).toHaveBeenCalledWith(
+            expect.objectContaining({
+                nextRev: 2,
+                title,
+                folderKey,
+                storageKey: `videos/${videoId}/rev_002.mp4`,
+            }),
+        );
+        expect(await prisma.video.count({ where: { title: formTitle } })).toBe(0);
+    });
+
+    it("refuses a revision for a video in a folder outside the caller's roles, even when the form names a managed folder", async () => {
+        const unique = randomUUID().slice(0, 8);
+        const videoId = randomUUID();
+        const title = `init-title-${unique}`;
+        const managedFolderKey = `init-managed-${unique}`;
+        const manager = {
+            id: "a-manager",
+            name: "a-manager",
+            permissions: ["videos:manage"],
+            allFolders: false,
+            folders: [managedFolderKey],
+            exactFolders: [],
+        };
+        authorizeAs({ ...jwtCaller("viewer"), roles: [builtInRoles.viewer, manager] });
+
+        await prisma.video.create({
+            data: { id: videoId, title, folderKey: `init-outside-${unique}`, deleted: false, latestRevisionNum: null },
+        });
+        createdVideoIds.push(videoId);
+
+        const { body, contentType } = multipartBody({
+            videoId,
+            title,
+            folderKey: managedFolderKey,
+        });
+
+        const res = await api("/videos/upload/init", {
+            method: "POST",
+            headers: { "content-type": contentType },
+            body,
+        });
+
+        expect(res.status).toBe(403);
         expect(mocks.createSession).not.toHaveBeenCalled();
     });
 });

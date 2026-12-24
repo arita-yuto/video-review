@@ -35,7 +35,9 @@ test.describe("uploading a video from the browser", () => {
             mimeType: "video/mp4",
             buffer: fs.readFileSync(VIDEO),
         });
-        await dialog.getByPlaceholder("Folder key", { exact: false }).fill(folderKey);
+        await dialog.getByRole("combobox", { name: "Folder", exact: true }).click();
+        await page.getByPlaceholder("Folder key", { exact: false }).fill(folderKey);
+        await page.getByRole("option", { name: folderKey }).click();
 
         // Without this the test would also pass on the single-request route.
         const chunk = page.waitForRequest((req) =>

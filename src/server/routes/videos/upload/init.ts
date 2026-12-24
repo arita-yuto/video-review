@@ -12,12 +12,23 @@ import { videoRevisionKey } from "@/lib/storage-key";
 import Busboy from "busboy";
 import { Readable } from "stream";
 import { ContentfulStatusCode } from "hono/utils/http-status";
+import type { Video } from "@prisma/client";
+
+// Keeps the base name only: a client may send a path, with either separator.
+function originalFileBaseName(fileName: string | undefined): string | null {
+    const maxLength = 255;
+    const baseName = (fileName ?? "").split(/[\\/]/).at(-1) ?? "";
+
+    return baseName.trim().slice(0, maxLength) || null;
+}
 
 export const initRouter = createRouter()
     .openapi(createRoute({
         method: "post",
         summary: "Init upload",
-        description: "Initializes an upload session and provides a pre-signed URL for uploading the video.",
+        description: "Initializes an upload session and provides a pre-signed URL for uploading the video. "
+            + "The multipart fields are title and folderKey, or videoId to add a revision to that video (title and folderKey are then ignored), "
+            + "plus the optional scenePath, vcsWatchPaths and originalFileName (the name the file has on the uploader's machine).",
         path: "/",
         requestBody: {
             required: true,
@@ -48,6 +59,9 @@ export const initRouter = createRouter()
             },
             403: {
                 description: "Forbidden",
+            },
+            404: {
+                description: "Video not found",
             },
         },
     }), async (c) => {
@@ -87,13 +101,27 @@ export const initRouter = createRouter()
 
             busboy.on('finish', async function () {
                 try {
-                    const title = fields["title"];
-                    const folderKey = fields["folderKey"];
+                    const targetVideoId = fields["videoId"];
+                    const originalFileName = originalFileBaseName(fields["originalFileName"]);
+                    let title = fields["title"];
+                    let folderKey = fields["folderKey"];
                     const scenePath = fields["scenePath"];
                     const vcsWatchPaths = fields["vcsWatchPaths"]
                         ? fields["vcsWatchPaths"].split(",").map(p => p.trim()).filter(Boolean)
                         : [];
-                    console.log("[upload.init] fields", { title, folderKey, scenePath, vcsWatchPaths });
+                    let video: Video | null = null;
+                    console.log("[upload.init] fields", { targetVideoId, title, folderKey, scenePath, vcsWatchPaths });
+
+                    if (targetVideoId) {
+                        video = await db.video.findFirst({ where: { id: targetVideoId, deleted: false } });
+                        if (!video) {
+                            complete(c.json({ error: "video not found" }, { status: 404 }));
+                            return;
+                        }
+
+                        title = video.title;
+                        folderKey = video.folderKey;
+                    }
 
                     if (!title || !folderKey) {
                         complete(c.json({ error: "missing parameter" }, { status: 400 }));
@@ -106,7 +134,10 @@ export const initRouter = createRouter()
                     }
 
                     let nextRev = 1;
-                    let video = await db.video.findFirst({ where: { title, folderKey } });
+                    if (!video) {
+                        video = await db.video.findFirst({ where: { title, folderKey } });
+                    }
+
                     if (!video) {
                         console.log("[upload.init] create video (draft)", { title, folderKey });
                         video = await db.video.create({
@@ -156,6 +187,7 @@ export const initRouter = createRouter()
                         folderKey,
                         scenePath,
                         vcsWatchPaths,
+                        originalFileName,
                         storageKey,
                         storage: type as UploadStorageType,
                     });
