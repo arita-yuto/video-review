@@ -38,6 +38,7 @@
         "newVideo": "새 동영상",
         "clearVideo": "동영상 선택 해제",
         "name": "이름",
+        "nameTaken": "이 이름의 동영상이 이미 있습니다. 새 리비전으로 추가됩니다",
         "file": "파일",
         "selectFile": "동영상 파일 선택",
         "folderKeyPlaceholder": "폴더 키 (예: projectA/scene01)",

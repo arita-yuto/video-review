@@ -13,8 +13,8 @@ export interface DownloadFileNameSource {
 
 export interface DownloadFileNameChoices {
     base: DownloadFileNameBase;
-    rev: boolean;
-    date: boolean;
+    revisionSuffixed: boolean;
+    dateSuffixed: boolean;
 }
 
 const truncateBytes = (text: string, maxBytes: number) => {
@@ -58,10 +58,16 @@ export function dateSuffix(source: DownloadFileNameSource): string {
 
 export function downloadFileName(source: DownloadFileNameSource, choices: DownloadFileNameChoices): string {
     const FALLBACK_BASE = "video";
+    // Only a video extension is dropped, so a dot inside a name such as "shot_v1.2" stays.
+    const VIDEO_EXTENSIONS = [".mp4", ".m4v", ".mov", ".webm", ".mkv", ".avi"];
+    const WINDOWS_RESERVED_NAME = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
     let base = "";
 
     if (choices.base === "originalFileName" && source.originalFileName !== null) {
-        base = safeBaseName(source.originalFileName.replace(/\.[^.]*$/, ""));
+        const fileName = source.originalFileName;
+        const extension = VIDEO_EXTENSIONS.find((candidate) => fileName.toLowerCase().endsWith(candidate)) ?? "";
+
+        base = safeBaseName(fileName.slice(0, fileName.length - extension.length));
     }
     if (base === "") {
         base = safeBaseName(source.title) || FALLBACK_BASE;
@@ -69,14 +75,19 @@ export function downloadFileName(source: DownloadFileNameSource, choices: Downlo
 
     let name = base;
 
-    if (choices.rev) {
+    if (choices.revisionSuffixed) {
         name += revisionSuffix(source);
     }
-    if (choices.date) {
+    if (choices.dateSuffixed) {
         name += dateSuffix(source);
     }
     if (source.width !== null) {
         name += `_${source.width}p`;
+    }
+
+    // Windows refuses to save a file whose name is a device name.
+    if (WINDOWS_RESERVED_NAME.test(name)) {
+        name += "_";
     }
 
     return `${name}.mp4`;

@@ -4,20 +4,20 @@ import type { DownloadFileNameBase, DownloadFileNameChoices } from "@/lib/downlo
 
 interface DownloadFileNameStore extends DownloadFileNameChoices {
     setBase: (base: DownloadFileNameBase) => void;
-    setRev: (rev: boolean) => void;
-    setDate: (date: boolean) => void;
+    setRevisionSuffixed: (revisionSuffixed: boolean) => void;
+    setDateSuffixed: (dateSuffixed: boolean) => void;
 }
 
 export const useDownloadFileNameStore = create<DownloadFileNameStore>()(
     persist(
         (set) => ({
             base: "videoName",
-            rev: true,
-            date: false,
+            revisionSuffixed: true,
+            dateSuffixed: false,
 
             setBase: (base) => set({ base }),
-            setRev: (rev) => set({ rev }),
-            setDate: (date) => set({ date }),
+            setRevisionSuffixed: (revisionSuffixed) => set({ revisionSuffixed }),
+            setDateSuffixed: (dateSuffixed) => set({ dateSuffixed }),
         }),
         {
             name: "download-file-name",

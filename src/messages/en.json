@@ -38,6 +38,7 @@
         "newVideo": "New video",
         "clearVideo": "Clear video selection",
         "name": "Name",
+        "nameTaken": "A video with this name already exists. This upload will be added as a new revision.",
         "file": "File",
         "selectFile": "Select a video file",
         "folderKeyPlaceholder": "Folder key (e.g. projectA/scene01)",

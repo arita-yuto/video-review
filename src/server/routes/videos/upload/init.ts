@@ -19,7 +19,8 @@ function originalFileBaseName(fileName: string | undefined): string | null {
     const maxLength = 255;
     const baseName = (fileName ?? "").split(/[\\/]/).at(-1) ?? "";
 
-    return baseName.trim().slice(0, maxLength) || null;
+    // Postgres rejects a text value that holds a NUL.
+    return baseName.replace(/\p{Cc}/gu, "").trim().slice(0, maxLength) || null;
 }
 
 export const initRouter = createRouter()

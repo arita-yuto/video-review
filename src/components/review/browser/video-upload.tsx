@@ -103,6 +103,7 @@ export default function VideoUploadDialog({ open, preselect, onClose }: {
         [videos, selectedFolderKey],
     );
     const selectedVideo = folderVideos.find((video) => video.id === selectedVideoId) ?? null;
+    const nameTaken = !selectedVideo && folderVideos.some((video) => video.title === name.trim());
 
     const videoOptions: { value: string | null; label: string }[] = [
         { value: null, label: t("newVideo") },
@@ -287,6 +288,7 @@ export default function VideoUploadDialog({ open, preselect, onClose }: {
                                     setNameTyped(e.target.value !== "");
                                 }}
                             />
+                            {nameTaken && <p className="text-sm text-warning">{t("nameTaken")}</p>}
                         </Field>
                     )}
 

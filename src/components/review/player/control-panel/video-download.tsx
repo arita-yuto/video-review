@@ -4,7 +4,7 @@ import React, { useEffect, useId, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import ComboBox from "@/components/controls/combo-box";
-import { ControlRow } from "@/components/controls/control-row";
+import { ControlRow, HintedControlRow } from "@/components/controls/control-row";
 import { FormDialog } from "@/components/controls/form-dialog";
 import { Label } from "@/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/ui/radio-group";
@@ -48,11 +48,11 @@ export function VideoDownloadDialog({ videoId, videoRevId, open, onClose }: { vi
     const video = useVideoStore(s => s.videos.find(x => x.id === videoId));
     const videoRev = useVideoStore(s => s.revisions.find(x => x.id === videoRevId));
     const storedBase = useDownloadFileNameStore(s => s.base);
-    const rev = useDownloadFileNameStore(s => s.rev);
-    const date = useDownloadFileNameStore(s => s.date);
+    const revisionSuffixed = useDownloadFileNameStore(s => s.revisionSuffixed);
+    const dateSuffixed = useDownloadFileNameStore(s => s.dateSuffixed);
     const setBase = useDownloadFileNameStore(s => s.setBase);
-    const setRev = useDownloadFileNameStore(s => s.setRev);
-    const setDate = useDownloadFileNameStore(s => s.setDate);
+    const setRevisionSuffixed = useDownloadFileNameStore(s => s.setRevisionSuffixed);
+    const setDateSuffixed = useDownloadFileNameStore(s => s.setDateSuffixed);
     const resolutions = useMemo(() => {
         const res: Record<string, number | undefined> = {};
         res["original"] = undefined;
@@ -75,7 +75,7 @@ export function VideoDownloadDialog({ videoId, videoRevId, open, onClose }: { vi
 
     if (video && videoRev) {
         source = { title: video.title, revision: videoRev.revision, uploadedAt: new Date(videoRev.uploadedAt), originalFileName, width: selectedResolution ?? null };
-        filename = downloadFileName(source, { base, rev, date });
+        filename = downloadFileName(source, { base, revisionSuffixed, dateSuffixed });
     }
 
     const handleDownload = async () => {
@@ -123,13 +123,13 @@ export function VideoDownloadDialog({ videoId, videoRevId, open, onClose }: { vi
                     <div className="flex flex-col gap-3 border-t border-border pt-4">
                         <span className="text-sm text-muted-foreground">{t("suffixOptions")}</span>
 
-                        {ControlRow(t("rev"), () => {
-                            return <Switch aria-label={t("rev")} checked={rev} onCheckedChange={setRev} />;
-                        }, false, source ? revisionSuffix(source) : undefined)}
+                        {HintedControlRow(t("rev"), source ? revisionSuffix(source) : undefined, () => {
+                            return <Switch aria-label={t("rev")} checked={revisionSuffixed} onCheckedChange={setRevisionSuffixed} />;
+                        })}
 
-                        {ControlRow(t("date"), () => {
-                            return <Switch aria-label={t("date")} checked={date} onCheckedChange={setDate} />;
-                        }, false, source ? dateSuffix(source) : undefined)}
+                        {HintedControlRow(t("date"), source ? dateSuffix(source) : undefined, () => {
+                            return <Switch aria-label={t("date")} checked={dateSuffixed} onCheckedChange={setDateSuffixed} />;
+                        })}
                     </div>
 
                     {filename !== null && (

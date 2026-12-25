@@ -38,6 +38,7 @@
         "newVideo": "新しい動画",
         "clearVideo": "動画の選択を解除",
         "name": "名前",
+        "nameTaken": "この名前の動画は既にあります。新しいリビジョンとして追加されます",
         "file": "ファイル",
         "selectFile": "動画ファイルを選択",
         "folderKeyPlaceholder": "Folder key（例: projectA/scene01）",
