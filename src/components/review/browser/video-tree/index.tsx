@@ -46,7 +46,7 @@ export function VideoTree({ folders, slot, header, item, children }: Props) {
     };
 
     return (
-        <div ref={containerRef} data-slot={slot} className="min-h-0 flex-1 overflow-y-auto">
+        <div ref={containerRef} data-slot={slot} className="min-h-0 flex-1 overflow-y-auto px-0.5">
             <TreeScrollContext value={containerRef}>
                 <SidebarMenu>
                     {children}

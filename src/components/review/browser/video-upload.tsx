@@ -29,10 +29,12 @@ function Field({ label, htmlFor, children }: { label: string; htmlFor: string; c
     );
 }
 
+// The folder, and the video in it, that are already chosen when the dialog opens.
+export type UploadPreselect = { folderKey: string; videoId?: string };
+
 export default function VideoUploadDialog({ open, preselect, onClose }: {
     open: boolean;
-    // The folder, and the video in it, that are already chosen when the dialog opens.
-    preselect?: { folderKey: string; videoId?: string };
+    preselect?: UploadPreselect;
     /** Carries the video that was just uploaded, so the list can reveal it. */
     onClose: (uploadedVideoId?: string) => void;
 }) {

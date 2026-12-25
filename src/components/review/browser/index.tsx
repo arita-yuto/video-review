@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Sidebar, SidebarContent, SidebarFooter, useSidebar } from "@/ui/sidebar"
 import { AccountMenu } from "@/components/account/setting";
-import VideoUploadDialog from "@/components/review/browser/video-upload";
+import VideoUploadDialog, { type UploadPreselect } from "@/components/review/browser/video-upload";
 import VideoListPanelHeader from "@/components/review/browser/header";
 import { VideoSearchDialog } from "@/components/review/browser/video-search";
 import VideoThumbnailsPanel from "@/components/review/browser/video-thumbnails-panel";
@@ -35,6 +35,7 @@ export default function VideoListPanel() {
     const canUseTeamSelectedVideo = useCan("team:use", selectedVideo);
     const [searchDialogOpen, setSearchDialogOpen] = useState(false);
     const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
+    const [uploadPreselect, setUploadPreselect] = useState<UploadPreselect>();
     const [thumbnailsOpen, setThumbnailsOpen] = useState(false);
     const markContext = useMarkContext();
     const canvasEditing = useDrawingStore((s) => s.canvasEditing);
@@ -50,6 +51,11 @@ export default function VideoListPanel() {
     const openVideo = (id: string) => {
         router.replace(`/video-review/review/${id}`);
         setOpenMobile(false);
+    };
+
+    const openUploadDialog = (preselect?: UploadPreselect) => {
+        setUploadPreselect(preselect);
+        setUploadDialogOpen(true);
     };
 
     useEffect(() => {
@@ -87,7 +93,7 @@ export default function VideoListPanel() {
                 <div className={canvasEditing ? "hidden" : "contents"}>
                     <VideoListPanelHeader
                         onSearchDialogShow={() => setSearchDialogOpen(true)}
-                        onUploadDialogShow={() => setUploadDialogOpen(true)}
+                        onUploadDialogShow={() => openUploadDialog()}
                         onThumbnailsToggle={() => setThumbnailsOpen((open) => !open)}
                         thumbnailsOpen={thumbnailsOpen}
                     />
@@ -101,6 +107,7 @@ export default function VideoListPanel() {
                                 markContext={markContext}
                                 selectedVideoId={selectedVideo?.id ?? null}
                                 onSelectVideo={openVideo}
+                                onUploadDialogShow={isMobile ? undefined : openUploadDialog}
                             />
                         )}
                     </SidebarContent>
@@ -114,7 +121,7 @@ export default function VideoListPanel() {
                 </div>
 
                 <VideoSearchDialog open={searchDialogOpen} onClose={() => setSearchDialogOpen(false)} />
-                <VideoUploadDialog open={uploadDialogOpen} onClose={async (uploadedVideoId) => {
+                <VideoUploadDialog open={uploadDialogOpen} preselect={uploadPreselect} onClose={async (uploadedVideoId) => {
                     setUploadDialogOpen(false);
                     await reloadOnDataChange();
 
