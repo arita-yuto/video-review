@@ -16,9 +16,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - name: Use Node.js
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
-          node-version: "24.22.3"
+          node-version: "24.24.0"
           cache: "npm"
       - name: Install dependencies
         run: npm ci
@@ -44,9 +44,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - name: Use Node.js
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
-          node-version: "24.22.3"
+          node-version: "24.24.0"
           cache: "npm"
       - name: Install dependencies
         run: npm ci
@@ -70,7 +70,7 @@ jobs:
           npm run test:hono -- --ignore="tests/server/routes/videos/vcs-summary.integration.test.ts" --ignore="tests/server/lib/storage/tus-nextcloud.integration.test.ts"
       - name: Publish test report
         if: always()
-        uses: dorny/test-reporter@v3.2.0
+        uses: dorny/test-reporter@v3.3.3
         with:
           name: Hono Tests
           path: tests/test-results/junit.xml
@@ -88,9 +88,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - name: Use Node.js
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
-          node-version: "24.22.3"
+          node-version: "24.24.0"
           cache: "npm"
       - name: Install dependencies
         run: npm ci
@@ -127,7 +127,7 @@ jobs:
           STORAGE_TESTS_REQUIRED: "1"
       - name: Publish test report
         if: always()
-        uses: dorny/test-reporter@v3.2.0
+        uses: dorny/test-reporter@v3.3.3
         with:
           name: Storage Tests
           path: tests/test-results/junit.xml
@@ -160,9 +160,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - name: Use Node.js
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
-          node-version: "24.22.3"
+          node-version: "24.24.0"
           cache: "npm"
       - name: Install dependencies
         run: npm ci
@@ -197,7 +197,7 @@ jobs:
           SSO_TESTS_REQUIRED: "1"
       - name: Publish test report
         if: always()
-        uses: dorny/test-reporter@v3.2.0
+        uses: dorny/test-reporter@v3.3.3
         with:
           name: E2E Tests
           path: tests/test-results/e2e-junit*.xml
