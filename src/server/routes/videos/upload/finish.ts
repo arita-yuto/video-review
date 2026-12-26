@@ -73,6 +73,7 @@ export const finishRouter = createRouter()
                         videoId: video.id,
                         revision: nextRev,
                         filePath: storageKey,
+                        originalFileName: session.originalFileName,
                     },
                 });
 

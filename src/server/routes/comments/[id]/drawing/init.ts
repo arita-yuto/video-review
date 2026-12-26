@@ -42,6 +42,7 @@ export const initRouter = createRouter()
             folderKey: "",
             scenePath: "",
             vcsWatchPaths: [],
+            originalFileName: null,
             storageKey,
             storage: type as UploadStorageType,
         });

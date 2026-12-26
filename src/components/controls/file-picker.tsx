@@ -6,7 +6,8 @@ import { Button } from "@/ui/button";
 
 // The native file input keeps its own "Choose file" caption next to the chosen name, in the browser's language.
 // This shows only the placeholder or the chosen name.
-export function FilePicker({ accept, file, placeholder, onChange }: {
+export function FilePicker({ id, accept, file, placeholder, onChange }: {
+    id?: string;
     accept: string;
     file: File | null;
     placeholder: string;
@@ -16,7 +17,7 @@ export function FilePicker({ accept, file, placeholder, onChange }: {
 
     return (
         <>
-            <Button type="button" variant="outline" className="w-full justify-start" onClick={() => inputRef.current?.click()}>
+            <Button id={id} type="button" variant="outline" className="w-full justify-start" onClick={() => inputRef.current?.click()}>
                 <FileUp />
                 <span className="truncate">{file ? file.name : placeholder}</span>
             </Button>

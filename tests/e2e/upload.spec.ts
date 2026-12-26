@@ -26,7 +26,7 @@ test.describe("uploading a video from the browser", () => {
 
         await page.getByRole("button", { name: "Upload video" }).click();
 
-        const dialog = page.getByRole("dialog");
+        const dialog = page.getByRole("dialog", { name: "Upload video" });
         await expect(dialog).toBeVisible();
 
         // The file input is hidden behind its label, so set the file on the input itself.
@@ -35,7 +35,9 @@ test.describe("uploading a video from the browser", () => {
             mimeType: "video/mp4",
             buffer: fs.readFileSync(VIDEO),
         });
-        await dialog.getByPlaceholder("Folder key", { exact: false }).fill(folderKey);
+        await dialog.getByRole("combobox", { name: "Folder", exact: true }).click();
+        await page.getByPlaceholder("Folder key", { exact: false }).fill(folderKey);
+        await page.getByRole("option", { name: folderKey }).click();
 
         // Without this the test would also pass on the single-request route.
         const chunk = page.waitForRequest((req) =>
