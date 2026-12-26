@@ -20,7 +20,7 @@ async function loginAsAdmin(page: Page) {
 // Uploading the same title into the same folder again adds a revision to that video.
 async function upload(page: Page, title: string, folderKey: string) {
     await page.getByRole("button", { name: "Upload video" }).click();
-    const dialog = page.getByRole("dialog");
+    const dialog = page.getByRole("dialog", { name: "Upload video" });
     await dialog.locator('input[type="file"]').setInputFiles({
         name: `${title}.mp4`,
         mimeType: "video/mp4",

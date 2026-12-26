@@ -26,7 +26,7 @@ test.describe("uploading a video from the browser", () => {
 
         await page.getByRole("button", { name: "Upload video" }).click();
 
-        const dialog = page.getByRole("dialog");
+        const dialog = page.getByRole("dialog", { name: "Upload video" });
         await expect(dialog).toBeVisible();
 
         // The file input is hidden behind its label, so set the file on the input itself.
