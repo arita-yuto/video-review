@@ -45,7 +45,7 @@ export function VideoDownloadDialog({ videoId, videoRevId, open, onClose }: { vi
     const id = useId();
     const [selectedResolution, setSelectedResolution] = useState<number | undefined>(undefined);
     const presets = useConfigStore(s => s.resolutionPresets);
-    const video = useVideoStore(s => s.videos.find(x => x.id === videoId));
+    const video = useVideoStore(s => s.selectedVideo?.id === videoId ? s.selectedVideo : null);
     const videoRev = useVideoStore(s => s.revisions.find(x => x.id === videoRevId));
     const storedBase = useDownloadFileNameStore(s => s.base);
     const revisionSuffixed = useDownloadFileNameStore(s => s.revisionSuffixed);

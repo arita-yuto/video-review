@@ -9,19 +9,11 @@ import { getUploadChunkMb } from "@/server/lib/integrations/general";
 import { createSession } from "@/server/lib/upload-session";
 import { UploadStorageType } from "@/lib/db-types";
 import { videoRevisionKey } from "@/lib/storage-key";
+import { normalizedFileName, normalizedFolderKey } from "@/lib/folder-path";
 import Busboy from "busboy";
 import { Readable } from "stream";
 import { ContentfulStatusCode } from "hono/utils/http-status";
 import type { Video } from "@prisma/client";
-
-// Keeps the base name only: a client may send a path, with either separator.
-function originalFileBaseName(fileName: string | undefined): string | null {
-    const maxLength = 255;
-    const baseName = (fileName ?? "").split(/[\\/]/).at(-1) ?? "";
-
-    // Postgres rejects a text value that holds a NUL.
-    return baseName.replace(/\p{Cc}/gu, "").trim().slice(0, maxLength) || null;
-}
 
 export const initRouter = createRouter()
     .openapi(createRoute({
@@ -103,11 +95,11 @@ export const initRouter = createRouter()
             busboy.on('finish', async function () {
                 try {
                     const targetVideoId = fields["videoId"];
-                    const originalFileName = originalFileBaseName(fields["originalFileName"]);
+                    const originalFileName = normalizedFileName(fields["originalFileName"]);
                     let title = fields["title"];
-                    let folderKey = fields["folderKey"];
-                    const scenePath = fields["scenePath"];
-                    const vcsWatchPaths = fields["vcsWatchPaths"]
+                    let folderKey = normalizedFolderKey(fields["folderKey"] ?? "");
+                    let scenePath = fields["scenePath"];
+                    let vcsWatchPaths = fields["vcsWatchPaths"]
                         ? fields["vcsWatchPaths"].split(",").map(p => p.trim()).filter(Boolean)
                         : [];
                     let video: Video | null = null;
@@ -122,6 +114,14 @@ export const initRouter = createRouter()
 
                         title = video.title;
                         folderKey = video.folderKey;
+
+                        // finish writes both onto the video, so an upload that sends neither keeps what the video has.
+                        if (fields["scenePath"] === undefined && video.scenePath !== null) {
+                            scenePath = video.scenePath;
+                        }
+                        if (fields["vcsWatchPaths"] === undefined) {
+                            vcsWatchPaths = video.vcsWatchPaths;
+                        }
                     }
 
                     if (!title || !folderKey) {
@@ -136,7 +136,16 @@ export const initRouter = createRouter()
 
                     let nextRev = 1;
                     if (!video) {
-                        video = await db.video.findFirst({ where: { title, folderKey } });
+                        // An older upload may have stored the key as sent, such as "a/b/", so stored keys are compared normalized.
+                        const titled = await db.video.findMany({ where: { title } });
+                        video = titled.find((candidate) => candidate.folderKey === folderKey)
+                            ?? titled.find((candidate) => normalizedFolderKey(candidate.folderKey) === folderKey)
+                            ?? null;
+
+                        // finish finds the video by the session's title and folderKey.
+                        if (video) {
+                            folderKey = video.folderKey;
+                        }
                     }
 
                     if (!video) {
