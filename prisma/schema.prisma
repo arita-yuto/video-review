@@ -115,6 +115,7 @@ model VideoRevision {
   video          Video    @relation("VideoRevisions", fields: [videoId], references: [id])
   revision       Int
   filePath       String
+  originalFileName String?
   uploadedAt     DateTime @default(now())
   deleted        Boolean  @default(false)
   tags           String[] @default([])
@@ -268,6 +269,7 @@ model UploadSession {
   folderKey     String
   scenePath     String?
   vcsWatchPaths String[]          @default([])
+  originalFileName String?
   nextRev       Int
   createdAt     DateTime          @default(now())
 }
