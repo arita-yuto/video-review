@@ -27,3 +27,17 @@ export function trimTrailingSlashes(path: string): string {
     }
     return path.slice(0, end);
 }
+
+// Drops empty segments and the spaces around them, so "/a//b/" and "a / b" both mean "a/b".
+export function normalizedFolderKey(path: string): string {
+    return path.split("/").map((part) => part.trim()).filter(Boolean).join("/");
+}
+
+// Keeps the last segment, since a client may send a whole path with either separator, and drops control characters.
+export function normalizedFileName(fileName: string | undefined): string | null {
+    const maxLength = 255;
+    const baseName = (fileName ?? "").split(/[\\/]/).at(-1) ?? "";
+
+    // Postgres rejects a text value that holds a NUL.
+    return baseName.replace(/\p{Cc}/gu, "").trim().slice(0, maxLength) || null;
+}

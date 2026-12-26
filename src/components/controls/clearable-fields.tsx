@@ -1,4 +1,5 @@
 "use client";
+import React from "react";
 import { X } from "lucide-react";
 import { Button } from "@/ui/button";
 import { Input } from "@/ui/input";
@@ -19,17 +20,15 @@ export function ClearableTextField({ value, onChange, onClear, placeholder }: {
     );
 }
 
-export function ClearableComboBox<T>({ options, value, setValue, onClear, placeholder }: {
-    options: { value: T; label: string }[];
-    value: T | undefined;
-    setValue: (value: T) => void;
+export function ClearableComboBox<T>({ onClear, clearLabel, clearable = true, ...comboBox }: React.ComponentProps<typeof ComboBox<T>> & {
     onClear: () => void;
-    placeholder?: string;
+    clearLabel?: string;
+    clearable?: boolean;
 }) {
     return (
         <div className="flex gap-2">
-            <ComboBox options={options} value={value} setValue={setValue} placeholder={placeholder} />
-            <Button variant="outline" size="icon-sm" onClick={onClear}><X /></Button>
+            <ComboBox {...comboBox} />
+            {clearable && <Button variant="outline" size="icon-sm" aria-label={clearLabel} onClick={onClear}><X /></Button>}
         </div>
     );
 }
